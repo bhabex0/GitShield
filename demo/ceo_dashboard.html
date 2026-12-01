@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitShield - Executive Dashboard</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Oxygen', 'Ubuntu', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; min-height: 100vh; padding: 24px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 1px solid #334155; }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+    .logo-text { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+    .badge { background: #10b981; color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .status-indicator { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 32px; }
+    .metric-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px; backdrop-filter: blur(10px); transition: transform 0.2s; }
+    .metric-card:hover { transform: translateY(-2px); border-color: rgba(59,130,246,0.3); }
+    .metric-label { font-size: 13px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; font-weight: 600; }
+    .metric-value { font-size: 36px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; }
+    .metric-trend { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .trend-up { color: #ef4444; } .trend-down { color: #22c55e; } .trend-neutral { color: #64748b; }
+    .section { margin-bottom: 32px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .section-title { font-size: 18px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+    .section-icon { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .icon-critical { background: #7f1d1d; color: #fecaca; }
+    .icon-high { background: #7c2d12; color: #fed7aa; }
+    .icon-medium { background: #713f12; color: #fde68a; }
+    .icon-info { background: #1e3a8a; color: #bfdbfe; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; background: rgba(255,255,255,0.02); border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06); }
+    th { background: rgba(255,255,255,0.05); color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 16px 20px; text-align: left; }
+    td { padding: 18px 20px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 14px; color: #e2e8f0; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover { background: rgba(255,255,255,0.03); }
+    .severity-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .sev-critical { background: #7f1d1d; color: #fecaca; border: 1px solid #991b1b; }
+    .sev-high { background: #7c2d12; color: #fed7aa; border: 1px solid #9a3412; }
+    .sev-medium { background: #713f12; color: #fde68a; border: 1px solid #b45309; }
+    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+    .status-new { background: #3b82f6; color: white; }
+    .status-triaged { background: #f59e0b; color: white; }
+    .status-notified { background: #8b5cf6; color: white; }
+    .status-false { background: #64748b; color: white; }
+    .hash-cell { font-family: 'Courier New', monospace; font-size: 11px; color: #94a3b8; }
+    .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #334155; color: #64748b; font-size: 12px; display: flex; justify-content: space-between; }
+    .alert-banner { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; }
+    .alert-icon { width: 32px; height: 32px; background: #ef4444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .alert-text strong { color: #fecaca; }
+    .alert-text span { color: #f1f5f9; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div class="logo">
+            <div class="logo-icon">GLM</div>
+            <div class="logo-text">GitShield</div>
+        </div>
+        <div class="status-indicator">
+            <div class="dot"></div>
+            <span>System Active - Last scan: 2 minutes ago</span>
+        </div>
+    </header>
+
+    <div class="alert-banner">
+        <div class="alert-icon">!</div>
+        <div class="alert-text">
+            <strong>ATTENTION:</strong> <span>1 critical finding correlated with dark web threat intel (ZeroFox). IRM team notified.</span>
+        </div>
+    </div>
+
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <div class="metric-label">Total Findings</div>
+            <div class="metric-value">6</div>
+            <div class="metric-trend"><span class="trend-up">▲ 2 new since last scan</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Critical</div>
+            <div class="metric-value" style="color: #fecaca;">2</div>
+            <div class="metric-trend"><span class="trend-up">▲ Requires immediate action</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Users Monitored</div>
+            <div class="metric-value">3</div>
+            <div class="metric-trend"><span class="trend-neutral">Approved scope</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Repos Scanned</div>
+            <div class="metric-value">4</div>
+            <div class="metric-trend"><span class="trend-neutral">Public repos only</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Dark Web Matches</div>
+            <div class="metric-value" style="color: #fca5a5;">2</div>
+            <div class="metric-trend"><span class="trend-up">▲ ZeroFox + SpyCloud</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Scan Files</div>
+            <div class="metric-value">47</div>
+            <div class="metric-trend"><span class="trend-neutral">SHA-256 tracked</span></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title"><span class="section-icon icon-critical">🚨</span>Active Data Leakage Findings</div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 10%">Severity</th>
+                    <th style="width: 14%">Company User</th>
+                    <th style="width: 12%">GitHub User</th>
+                    <th style="width: 18%">Repository</th>
+                    <th style="width: 16%">File</th>
+                    <th style="width: 14%">Rule Detected</th>
+                    <th style="width: 16%">File Hash (SHA-256)</th>
+                    <th style="width: 10%">Status</th>
+                    <th style="width: 14%">First Seen</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="severity-badge sev-critical">Critical</span></td>
+                    <td>Sarah Dev (EMP-1001)</td>
+                    <td>sarah-dev</td>
+                    <td>infrastructure-scripts</td>
+                    <td>config/prod.env</td>
+                    <td>AWS Access Key</td>
+                    <td class="hash-cell">a1b2c3d4...e9f0</td>
+                    <td><span class="status-badge status-new">New</span></td>
+                    <td>2 min ago</td>
+                </tr>
+                <tr>
+                    <td><span class="severity-badge sev-critical">Critical</span></td>
+                    <td>Mike Ops (EMP-1002)</td>
+                    <td>mike-ops</td>
+                    <td>deployment-configs</td>
+                    <td>docker/db-backup.env</td>
+                    <td>Private Key</td>
+                    <td class="hash-cell">e5f6a7b8...f6a7</td>
+                    <td><span class="status-badge status-new">New</span></td>
+                    <td>2 min ago</td>
+                </tr>
+                <tr>
+                    <td><span class="severity-badge sev-high">High</span></td>
+                    <td>Sarah Dev (EMP-1001)</td>
+                    <td>sarah-dev</td>
+                    <td>customer-export-tool</td>
+                    <td>scripts/export_customers.py</td>
+                    <td>Customer ID Pattern</td>
+                    <td class="hash-cell">b2c3d4e5...b2c3</td>
+                    <td><span class="status-badge status-new">New</span></td>
+                    <td>2 min ago</td>
+                </tr>
+                <tr>
+                    <td><span class="severity-badge sev-high">High</span></td>
+                    <td>Mike Ops (EMP-1002)</td>
+                    <td>mike-ops</td>
+                    <td>deployment-configs</td>
+                    <td>k8s/secrets.yaml</td>
+                    <td>GitHub Token</td>
+                    <td class="hash-cell">c3d4e5f6...c3d4</td>
+                    <td><span class="status-badge status-triaged">Triaged</span></td>
+                    <td>2 min ago</td>
+                </tr>
+                <tr>
+                    <td><span class="severity-badge sev-medium">Medium</span></td>
+                    <td>Jen Analytics (EMP-1003)</td>
+                    <td>jen-analytics</td>
+                    <td>customer-segmentation</td>
+                    <td>notebooks/analysis.ipynb</td>
+                    <td>Email Address (PII)</td>
+                    <td class="hash-cell">d4e5f6a7...d4e5</td>
+                    <td><span class="status-badge status-notified">Notified</span></td>
+                    <td>2 min ago</td>
+                </tr>
+                <tr>
+                    <td><span class="severity-badge sev-medium">Medium</span></td>
+                    <td>Jen Analytics (EMP-1003)</td>
+                    <td>jen-analytics</td>
+                    <td>customer-segmentation</td>
+                    <td>data/sample_customers.csv</td>
+                    <td>Internal Domain</td>
+                    <td class="hash-cell">f6a7b8c9...b8</td>
+                    <td><span class="status-badge status-false">False Positive</span></td>
+                    <td>2 min ago</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title"><span class="section-icon icon-info">🌐</span>Dark Web Correlation (Approved Providers)</div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 16%">Provider</th>
+                    <th style="width: 20%">Alert ID</th>
+                    <th style="width: 18%">Indicator Type</th>
+                    <th style="width: 20%">Matched GitHub Finding</th>
+                    <th style="width: 16%">Confidence</th>
+                    <th style="width: 10%">Correlation</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><span class="status-badge" style="background:#0ea5e9;color:white">ZeroFox</span></td>
+                    <td>ZF-2026-00123</td>
+                    <td>File Hash</td>
+                    <td>AWS Access Key → sarah-dev/infrastructure-scripts</td>
+                    <td><span class="status-badge" style="background:#dc2626;color:white">High</span></td>
+                    <td><span class="status-badge status-new">Correlated</span></td>
+                </tr>
+                <tr>
+                    <td><span class="status-badge" style="background:#0ea5e9;color:white">SpyCloud</span></td>
+                    <td>SC-2026-00456</td>
+                    <td>Credential</td>
+                    <td>Private Key → mike-ops/deployment-configs</td>
+                    <td><span class="status-badge" style="background:#dc2626;color:white">High</span></td>
+                    <td><span class="status-badge status-new">Correlated</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="footer">
+        <div>GitShield v0.2.0 &nbsp;|&nbsp; Internal Security Tool</div>
+        <div>IRM Alerting • SHA-256 Hash Tracking • Audit Logging • Approved Provider Dark Web Integration</div>
+    </div>
+</div>
+</body>
+</html>

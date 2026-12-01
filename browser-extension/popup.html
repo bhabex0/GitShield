@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitShield</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      width: 320px;
+      padding: 16px;
+      background-color: #f5f5f5;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .logo {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    .title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #64748b;
+      margin-bottom: 16px;
+    }
+    .btn {
+      width: 100%;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    .btn-primary {
+      background-color: #3b82f6;
+      color: white;
+    }
+    .btn-primary:hover {
+      background-color: #2563eb;
+    }
+    .btn-secondary {
+      background-color: #f1f5f9;
+      color: #475569;
+      margin-top: 8px;
+    }
+    .btn-secondary:hover {
+      background-color: #e2e8f0;
+    }
+    .status {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 8px;
+      background-color: #f1f5f9;
+    }
+    .status-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 8px;
+    }
+    .status-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .status-value {
+      font-weight: 600;
+    }
+    .severity-critical { color: #ef4444; }
+    .severity-high { color: #f97316; }
+    .severity-medium { color: #f59e0b; }
+    .severity-low { color: #84cc16; }
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: #64748b;
+    }
+    .empty-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">GS</div>
+    <div class="title">GitShield</div>
+  </div>
+
+  <div class="subtitle">Scan GitHub repositories for data leakage</div>
+
+  <button class="btn btn-primary" id="scanBtn">
+    🛡️ Scan Current Page
+  </button>
+
+  <button class="btn btn-secondary" id="dashboardBtn">
+    Open Dashboard
+  </button>
+
+  <div class="status">
+    <div class="status-title">Scan Status</div>
+    <div class="status-item">
+      <span>Last Scan:</span>
+      <span class="status-value" id="lastScan">--</span>
+    </div>
+    <div class="status-item">
+      <span>Findings:</span>
+      <span class="status-value severity-medium" id="findingsCount">--</span>
+    </div>
+    <div class="status-item">
+      <span>Critical:</span>
+      <span class="status-value severity-critical" id="criticalCount">0</span>
+    </div>
+  </div>
+
+  <div class="empty-state" id="emptyState" style="display: none;">
+    <div class="empty-icon">🛡️</div>
+    <p>No findings yet. Scan a repository to get started.</p>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

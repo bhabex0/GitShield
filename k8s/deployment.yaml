@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitshield-worker
+  namespace: gitshield
+  labels:
+    app: gitshield
+    component: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitshield
+      component: worker
+  template:
+    metadata:
+      labels:
+        app: gitshield
+        component: worker
+    spec:
+      containers:
+        - name: worker
+          image: your-registry/gitshield:0.2.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: gitshield-config
+            - secretRef:
+                name: gitshield-secrets
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: gitshield-config
+                  key: DATABASE_URL
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: config
+              mountPath: /app/src/config.example.yaml
+              subPath: config.example.yaml
+              readOnly: true
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: gitshield-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitshield-dashboard
+  namespace: gitshield
+  labels:
+    app: gitshield
+    component: dashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitshield
+      component: dashboard
+  template:
+    metadata:
+      labels:
+        app: gitshield
+        component: dashboard
+    spec:
+      containers:
+        - name: dashboard
+          image: your-registry/gitshield:0.2.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: gitshield-config
+            - secretRef:
+                name: gitshield-secrets
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+          command:
+            - "python"
+            - "-m"
+            - "uvicorn"
+            - "src.dashboard.app:app"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - "8080"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          emptyDir: {}

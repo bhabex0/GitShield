@@ -1,0 +1,38 @@
+{{- if .Values.cronJob.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "gitshield.fullname" . }}-scan
+  labels:
+    {{- include "gitshield.labels" . | nindent 4 }}
+    component: scan-cron
+spec:
+  schedule: {{ .Values.cronJob.schedule | quote }}
+  concurrencyPolicy: {{ .Values.cronJob.concurrencyPolicy }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: scan
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              envFrom:
+                - configMapRef:
+                    name: {{ include "gitshield.fullname" . }}-config
+                - secretRef:
+                    name: {{ include "gitshield.fullname" . }}-secrets
+              command:
+                - "python"
+                - "-m"
+                - "src.main"
+                - "--config"
+                - "src/config.example.yaml"
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+          restartPolicy: OnFailure
+          volumes:
+            - name: data
+              emptyDir: {}
+{{- end }}

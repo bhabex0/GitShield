@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Environment/secrets
+.env
+*.env.local
+secrets/
+
+# Runtime data
+data/*
+!data/users.example.csv
+*.db
+*.sqlite
+*.sqlite3
+logs/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Helm
+helm/*.tgz

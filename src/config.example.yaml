@@ -1,0 +1,79 @@
+# GitShield - example configuration
+
+monitoring:
+  org_name: "Example Company"
+  scan_interval_hours: 6
+  max_file_size_kb: 512
+  ignore_extensions: [".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".exe", ".dll"]
+  ignore_paths: ["node_modules/", "vendor/", "dist/", "build/", ".git/"]
+  users:
+    - company_user_id: "43708"
+      github_username: "bhabex0"
+      email: "bhabeshkumar.das@citiustech.com"
+      department: "Cybersecurity"
+      approved_by: "security-manager"
+      approved_at: "2026-11-25"
+  # Optional: load users from CSV instead of/in addition to inline list
+  # users_csv: data/users.example.csv
+
+detection:
+  enable_external_scanners: false   # Set true if trufflehog/gitleaks/betterleaks binary is installed
+  enable_entropy: true               # Shannon entropy analysis for high-entropy secrets
+  entropy_threshold: 3.5             # Bits per character (3.0-4.5 typical)
+  verify_credentials: false          # Verify live credentials via provider APIs (requires boto3/requests)
+  rules:
+    - id: "SEC-001"
+      name: "AWS Access Key"
+      category: "secret"
+      severity: "critical"
+      pattern: "AKIA[0-9A-Z]{16}"
+    - id: "SEC-002"
+      name: "Generic Private Key"
+      category: "secret"
+      severity: "critical"
+      pattern: "-----BEGIN (RSA|EC|OPENSSH|DSA) PRIVATE KEY-----"
+    - id: "SEC-003"
+      name: "GitHub Token"
+      category: "secret"
+      severity: "high"
+      pattern: "gh[pousr]_[A-Za-z0-9_]{36,}"
+    - id: "CUS-001"
+      name: "Customer ID Pattern"
+      category: "customer_data"
+      severity: "high"
+      pattern: "CUST-[0-9]{6,}"
+    - id: "CUS-002"
+      name: "Email Address"
+      category: "pii"
+      severity: "medium"
+      pattern: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
+    - id: "COMP-001"
+      name: "Internal Domain"
+      category: "company_confidential"
+      severity: "medium"
+      pattern: "([a-z0-9-]+\\.)*internal\\.company\\.example"
+
+  allowlist:
+    - rule_id: "CUS-002"
+      file_path_contains: "test"
+      reason: "Test fixture emails"
+      expires_at: "2027-01-01"
+
+alerting:
+  enabled: true
+  min_severity: "medium" # low/medium/high/critical
+  channels:
+    email:
+      enabled: false
+      to: ["irm-team@company.example"]
+    slack:
+      enabled: false
+      webhook_env: "SLACK_WEBHOOK_URL"
+    teams:
+      enabled: false
+      webhook_env: "TEAMS_WEBHOOK_URL"
+
+dark_web:
+  enabled: false
+  provider: ""
+  notes: "Use approved threat-intel provider only. No unauthorized crawling."

@@ -1,0 +1,109 @@
+# GitShield - Helm values
+
+replicaCount: 1
+
+image:
+  repository: your-registry/gitshield
+  pullPolicy: IfNotPresent
+  tag: "0.2.0"
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: false
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: leak-monitor.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  worker:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+  dashboard:
+    limits:
+      cpu: 250m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Environment configuration
+env:
+  DATABASE_URL: "sqlite:////app/data/gitshield.db"
+  LOG_LEVEL: "INFO"
+  JSON_LOGS: "false"
+  SCAN_SCHEDULE_CRON: "0 */6 * * *"
+  DASHBOARD_HOST: "0.0.0.0"
+  DASHBOARD_PORT: "8080"
+  ENABLE_EXTERNAL_SCANNERS: "false"
+  ENABLE_ENTROPY: "true"
+  ENTROPY_THRESHOLD: "3.5"
+  VERIFY_CREDENTIALS: "false"
+  MAX_FILE_SIZE_KB: "512"
+
+# Secrets (fill these in before deployment)
+secrets:
+  GITHUB_TOKEN: ""
+  GITHUB_APP_ID: ""
+  GITHUB_APP_INSTALLATION_ID: ""
+  GITHUB_APP_PRIVATE_KEY: ""
+  SMTP_PASSWORD: ""
+  SLACK_WEBHOOK_URL: ""
+  TEAMS_WEBHOOK_URL: ""
+  SIEM_ENDPOINT: ""
+  ZEROFOX_API_KEY: ""
+  RECORDED_FUTURE_API_TOKEN: ""
+  SPYCLOUD_API_KEY: ""
+  FLARE_API_KEY: ""
+
+# CronJob schedule
+cronJob:
+  enabled: true
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+
+# Dashboard RBAC
+rbac:
+  enabled: false  # Set true and configure OIDC for production

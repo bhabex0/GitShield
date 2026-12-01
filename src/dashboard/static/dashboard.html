@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitShield - Executive Dashboard</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Ubuntu', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; min-height: 100vh; padding: 0; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.08); position: sticky; top: 0; z-index: 100; }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+    .logo-text { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+    .auth-badge { background: rgba(16, 185, 129, 0.1); color: #22c55e; border: 1px solid rgba(16, 185, 129, 0.3); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 24px; margin-bottom: 24px; }
+    .metric-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 20px; backdrop-filter: blur(10px); }
+    .metric-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; font-weight: 600; }
+    .metric-value { font-size: 32px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; }
+    .metric-trend { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .trend-up { color: #ef4444; } .trend-down { color: #22c55e; } .trend-neutral { color: #64748b; }
+    .section { padding: 0 24px 24px 24px; margin-bottom: 24px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .section-title { font-size: 16px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+    .section-icon { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+    .icon-critical { background: #7f1d1d; color: #fecaca; }
+    .icon-high { background: #7c2d12; color: #fed7aa; }
+    .icon-medium { background: #713f12; color: #fde68a; }
+    .icon-info { background: #1e3a8a; color: #bfdbfe; }
+    .table-wrap { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; overflow: hidden; }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    th { background: rgba(255,255,255,0.05); color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 14px 16px; text-align: left; }
+    td { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px; color: #e2e8f0; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover { background: rgba(255,255,255,0.03); }
+    .severity-badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .sev-critical { background: #7f1d1d; color: #fecaca; border: 1px solid #991b1b; }
+    .sev-high { background: #7c2d12; color: #fed7aa; border: 1px solid #9a3412; }
+    .sev-medium { background: #713f12; color: #fde68a; border: 1px solid #b45309; }
+    .sev-low { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+    .status-badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 600; }
+    .status-new { background: #3b82f6; color: white; }
+    .status-triaged { background: #f59e0b; color: white; }
+    .status-notified { background: #8b5cf6; color: white; }
+    .status-false { background: #64748b; color: white; }
+    .status-remediated { background: #22c55e; color: white; }
+    .risk-badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+    .risk-critical { background: #7f1d1d; color: #fecaca; }
+    .risk-high { background: #7c2d12; color: #fed7aa; }
+    .risk-medium { background: #713f12; color: #fde68a; }
+    .risk-low { background: #1e293b; color: #94a3b8; }
+    .hash-cell { font-family: 'Courier New', monospace; font-size: 10px; color: #94a3b8; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .footer { padding: 24px; color: #64748b; font-size: 11px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; }
+    .alert-banner { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
+    .alert-icon { width: 32px; height: 32px; background: #ef4444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    .alert-text strong { color: #fecaca; }
+    .alert-text span { color: #f1f5f9; font-size: 13px; }
+    .login-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .login-card { background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 40px; width: 100%; max-width: 400px; backdrop-filter: blur(20px); }
+    .login-title { font-size: 20px; font-weight: 700; color: #f8fafc; margin-bottom: 8px; }
+    .login-subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 24px; }
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+    .form-input { width: 100%; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; background: rgba(15, 23, 42, 0.5); color: #f8fafc; font-size: 14px; }
+    .form-input:focus { border-color: #3b82f6; outline: none; }
+    .btn { width: 100%; padding: 10px; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: background 0.2s; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-secondary { background: rgba(255,255,255,0.05); color: #f8fafc; margin-top: 10px; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+    .creds-box { background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 16px; margin-top: 20px; font-size: 12px; color: #94a3b8; }
+    .creds-box b { color: #f8fafc; }
+    .hidden { display: none; }
+    .loading { text-align: center; padding: 40px; color: #94a3b8; }
+    .risk-score-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin-top: 4px; }
+    .risk-score-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+</style>
+</head>
+<body>
+
+<!-- Login Modal -->
+<div id="loginModal" class="login-modal">
+    <div class="login-card">
+        <div class="logo" style="justify-content: center; margin-bottom: 24px;">
+            <div class="logo-icon" style="width: 32px; height: 32px; font-size: 14px;">GLM</div>
+            <div class="logo-text" style="font-size: 18px;">GitShield</div>
+        </div>
+        <div class="login-title">Sign In</div>
+        <div class="login-subtitle">IRM Dashboard Access</div>
+        <form id="loginForm">
+            <div class="form-group">
+                <label class="form-label">Bearer Token</label>
+                <input type="password" id="tokenInput" class="form-input" placeholder="Enter bearer token (e.g., irm-analyst-token)">
+            </div>
+            <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+        <div class="creds-box">
+            <b>Demo Credentials:</b><br>
+            <b>irm-analyst-token</b> - Analyst (can triage)<br>
+            <b>irm-viewer-token</b> - Viewer (read-only)<br>
+            <b>api-service-token</b> - API (read-only)<br>
+            <br><b>Or set DEMO_MODE=true</b> for no-login access
+        </div>
+    </div>
+</div>
+
+<div id="app" class="hidden">
+    <header>
+        <div class="logo">
+            <div class="logo-icon">GLM</div>
+            <div class="logo-text">GitShield</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px;">
+            <div class="auth-badge" id="authBadge"><div class="dot"></div>Demo Mode</div>
+            <button class="btn btn-secondary" onclick="location.reload()" style="padding: 6px 14px; font-size: 12px;">Refresh</button>
+        </div>
+    </header>
+
+    <div class="alert-banner" id="alertBanner" style="display:none;">
+        <div class="alert-icon">!</div>
+        <div class="alert-text">
+            <strong id="alertStrong">ATTENTION:</strong> <span id="alertSpan"></span>
+        </div>
+    </div>
+
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <div class="metric-label">Total Findings</div>
+            <div class="metric-value" id="metricFindings">0</div>
+            <div class="metric-trend"><span class="trend-up" id="metricFindingsTrend">▲ 0 new</span></div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Critical</div>
+            <div class="metric-value" id="metricCritical" style="color: #fecaca;">0</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">High</div>
+            <div class="metric-value" id="metricHigh" style="color: #fed7aa;">0</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Medium</div>
+            <div class="metric-value" id="metricMedium" style="color: #fde68a;">0</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Dark Web Matches</div>
+            <div class="metric-value" id="metricDW" style="color: #fca5a5;">0</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Avg Risk Score</div>
+            <div class="metric-value" id="metricAvgRisk" style="color: #fca5a5;">0</div>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title"><span class="section-icon icon-critical">🚨</span>Active Data Leakage Findings</div>
+            <button class="btn btn-secondary" onclick="loadData()" style="padding: 6px 14px; font-size: 12px;">Refresh</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 10%">Severity</th>
+                        <th style="width: 10%">Risk Score</th>
+                        <th style="width: 14%">Company User</th>
+                        <th style="width: 12%">GitHub User</th>
+                        <th style="width: 18%">Repository</th>
+                        <th style="width: 16%">File</th>
+                        <th style="width: 14%">Rule Detected</th>
+                        <th style="width: 12%">Status</th>
+                        <th style="width: 14%">First Seen</th>
+                    </tr>
+                </thead>
+                <tbody id="findingsTable">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="section-header">
+            <div class="section-title"><span class="section-icon icon-info">🌐</span>Dark Web Correlation (Approved Providers)</div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 16%">Provider</th>
+                        <th style="width: 20%">Alert ID</th>
+                        <th style="width: 18%">Indicator Type</th>
+                        <th style="width: 26%">Matched GitHub Finding</th>
+                        <th style="width: 10%">Confidence</th>
+                        <th style="width: 10%">Correlation</th>
+                    </tr>
+                </thead>
+                <tbody id="dwTable">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div>GitShield v0.2.0 &nbsp;|&nbsp; Internal Security Tool</div>
+        <div>IRM Alerting • SHA-256 Hash Tracking • Audit Logging • Dark Web Integration • Risk Scoring</div>
+    </div>
+</div>
+
+<script>
+const API_BASE = '';
+let authToken = null;
+let demoMode = false;
+
+async function init() {
+    try {
+        const health = await fetch(API_BASE + '/api/health');
+        const h = await health.json();
+    } catch(e) {}
+
+    const token = localStorage.getItem('glm_token');
+    if (token) {
+        authToken = token;
+        document.getElementById('loginModal').classList.add('hidden');
+        document.getElementById('app').classList.remove('hidden');
+        document.getElementById('authBadge').innerHTML = '<div class="dot"></div>Authenticated';
+        loadData();
+    } else {
+        try {
+            const res = await fetch(API_BASE + '/api/findings?limit=1');
+            if (res.ok) {
+                document.getElementById('loginModal').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+                document.getElementById('authBadge').innerHTML = '<div class="dot"></div>Demo Mode';
+                loadData();
+                return;
+            }
+        } catch(e) {}
+        document.getElementById('loginModal').classList.remove('hidden');
+        document.getElementById('app').classList.add('hidden');
+    }
+}
+
+document.getElementById('loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const token = document.getElementById('tokenInput').value.trim();
+    if (!token) return;
+    try {
+        const res = await fetch(API_BASE + '/api/findings?limit=1', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (res.ok) {
+            authToken = token;
+            localStorage.setItem('glm_token', token);
+            document.getElementById('loginModal').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            document.getElementById('authBadge').innerHTML = '<div class="dot"></div>Authenticated (' + token + ')';
+            loadData();
+        } else {
+            alert('Invalid token. Try: irm-analyst-token, irm-viewer-token, or api-service-token');
+        }
+    } catch(err) {
+        alert('Connection error. Is the server running?');
+    }
+};
+
+async function loadData() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+
+    try {
+        const mRes = await fetch(API_BASE + '/api/metrics', { headers });
+        const m = await mRes.json();
+        document.getElementById('metricFindings').textContent = m.counts.findings || 0;
+        document.getElementById('metricCritical').textContent = (m.findings_by_severity && m.findings_by_severity.critical) || 0;
+        document.getElementById('metricHigh').textContent = (m.findings_by_severity && m.findings_by_severity.high) || 0;
+        document.getElementById('metricMedium').textContent = (m.findings_by_severity && m.findings_by_severity.medium) || 0;
+        document.getElementById('metricDW').textContent = (m.counts.dark_web_alerts || 0);
+
+        // Calculate average risk score from findings
+        const fRes = await fetch(API_BASE + '/api/findings?limit=100', { headers });
+        const f = await fRes.json();
+        const items = f.items || [];
+        if (items.length > 0) {
+            // Use severity as proxy for risk score display
+            let totalScore = 0;
+            items.forEach(item => {
+                switch(item.severity) {
+                    case 'critical': totalScore += 90; break;
+                    case 'high': totalScore += 70; break;
+                    case 'medium': totalScore += 50; break;
+                    default: totalScore += 30; break;
+                }
+            });
+            const avgScore = Math.round(totalScore / items.length);
+            document.getElementById('metricAvgRisk').textContent = avgScore;
+            const riskBar = document.createElement('div');
+            riskBar.className = 'risk-score-bar';
+            const fill = document.createElement('div');
+            fill.className = 'risk-score-fill';
+            fill.style.width = avgScore + '%';
+            fill.style.backgroundColor = avgScore >= 80 ? '#ef4444' : avgScore >= 60 ? '#f97316' : avgScore >= 40 ? '#eab308' : '#22c55e';
+            document.getElementById('metricAvgRisk').appendChild(riskBar);
+            riskBar.appendChild(fill);
+        }
+
+        renderFindings(items);
+
+        const dRes = await fetch(API_BASE + '/api/dark-web-alerts', { headers });
+        const d = await dRes.json();
+        renderDarkWeb(d.items || []);
+
+        // Show alert banner if critical findings exist
+        const criticalCount = items.filter(i => i.severity === 'critical').length;
+        const alertBanner = document.getElementById('alertBanner');
+        if (criticalCount > 0) {
+            alertBanner.style.display = 'flex';
+            document.getElementById('alertStrong').textContent = 'ATTENTION:';
+            document.getElementById('alertSpan').textContent = criticalCount + ' critical finding(s) require immediate IRM attention.';
+        }
+    } catch(err) {
+        console.error('Error loading data:', err);
+    }
+}
+
+function riskLevelClass(score) {
+    if (score >= 80) return 'risk-critical';
+    if (score >= 60) return 'risk-high';
+    if (score >= 40) return 'risk-medium';
+    return 'risk-low';
+}
+
+function riskLevelText(score) {
+    if (score >= 80) return 'Critical';
+    if (score >= 60) return 'High';
+    if (score >= 40) return 'Medium';
+    return 'Low';
+}
+
+function renderFindings(items) {
+    const tbody = document.getElementById('findingsTable');
+    tbody.innerHTML = '';
+    items.forEach(item => {
+        const tr = document.createElement('tr');
+        const hash = (item.file_hash_sha256 || '').substring(0, 16) + '...';
+        // Estimate risk score from severity
+        let score = 50;
+        switch(item.severity) {
+            case 'critical': score = 90; break;
+            case 'high': score = 70; break;
+            case 'medium': score = 50; break;
+            case 'low': score = 30; break;
+        }
+        tr.innerHTML = `
+            <td><span class="severity-badge sev-${item.severity}">${item.severity}</span></td>
+            <td><span class="risk-badge ${riskLevelClass(score)}">${score}</span></td>
+            <td>${item.company_user_id || 'N/A'}</td>
+            <td>${item.github_username || 'N/A'}</td>
+            <td>${item.repo_full_name || 'N/A'}</td>
+            <td>${item.file_path || 'N/A'}</td>
+            <td>${item.rule_name || 'N/A'}</td>
+            <td><span class="status-badge status-${item.status}">${item.status}</span></td>
+            <td>${item.first_seen_at || 'N/A'}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function renderDarkWeb(items) {
+    const tbody = document.getElementById('dwTable');
+    tbody.innerHTML = '';
+    items.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><span class="status-badge" style="background:#0ea5e9;color:white">${item.provider}</span></td>
+            <td>${item.provider_alert_id || item.alert_id || 'N/A'}</td>
+            <td>${item.indicator_type || 'N/A'}</td>
+            <td>${item.indicator_value_redacted || 'N/A'}</td>
+            <td><span class="status-badge" style="background:#dc2626;color:white">${item.confidence || 'high'}</span></td>
+            <td><span class="status-badge status-new">Correlated</span></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+init();
+</script>
+</body>
+</html>

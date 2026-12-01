@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitshield-config
+  namespace: gitshield
+data:
+  DATABASE_URL: "sqlite:////app/data/gitshield.db"
+  LOG_LEVEL: "INFO"
+  JSON_LOGS: "false"
+  SCAN_SCHEDULE_CRON: "0 */6 * * *"
+  DASHBOARD_HOST: "0.0.0.0"
+  DASHBOARD_PORT: "8080"
+  ENABLE_EXTERNAL_SCANNERS: "false"
+  ENABLE_ENTROPY: "true"
+  ENTROPY_THRESHOLD: "3.5"
+  VERIFY_CREDENTIALS: "false"
+  MAX_FILE_SIZE_KB: "512"

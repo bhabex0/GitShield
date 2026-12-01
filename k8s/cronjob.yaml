@@ -1,0 +1,50 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gitshield-scan
+  namespace: gitshield
+  labels:
+    app: gitshield
+    component: scan-cron
+spec:
+  schedule: "0 */6 * * *"  # Every 6 hours
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: scan
+              image: your-registry/gitshield:0.2.0
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - configMapRef:
+                    name: gitshield-config
+                - secretRef:
+                    name: gitshield-secrets
+              command:
+                - "python"
+                - "-m"
+                - "src.main"
+                - "--config"
+                - "src/config.example.yaml"
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+              resources:
+                requests:
+                  cpu: 200m
+                  memory: 256Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              securityContext:
+                runAsNonRoot: true
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+          restartPolicy: OnFailure
+          volumes:
+            - name: data
+              emptyDir: {}

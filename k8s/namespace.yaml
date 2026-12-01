@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitshield
+  labels:
+    app: gitshield
+    team: irm

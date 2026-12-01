@@ -1,0 +1,23 @@
+version: "3.8"
+
+services:
+  gitshield:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./src/config.example.yaml:/app/src/config.example.yaml:ro
+    command: ["python", "-m", "src.main", "--config", "src/config.example.yaml"]
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8080:8080"
+    command: ["python", "-m", "uvicorn", "src.dashboard.app:app", "--host", "0.0.0.0", "--port", "8080"]
+    restart: unless-stopped
