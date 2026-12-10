@@ -1,28 +1,55 @@
 # Python
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+parts/
+lib/
+lib64/
+src/var/
+sdist/
+var/
 *.egg-info/
-.venv/
+.installed.cfg
+*.egg
+
+# Virtual environments
 venv/
+ENV/
+env/
+.venv/
 
-# Environment/secrets
-.env
-*.env.local
-secrets/
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
 
-# Runtime data
-data/*
-!data/users.example.csv
-*.db
-*.sqlite
-*.sqlite3
+# Data and logs
+data/
 logs/
+reports/
+*.db
+*.db-journal
 
-# OS/editor
+# Environment
+.env
+.secrets/
+
+# OS
 .DS_Store
 Thumbs.db
-.vscode/
-.idea/
 
-# Helm
-helm/*.tgz
+# Docker
+.dockerignore
+
+# Git
+.git/

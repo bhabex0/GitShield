@@ -7,7 +7,10 @@ get viewer role; service accounts get api role.
 For demo/development, set DEMO_MODE=true to allow unauthenticated access.
 """
 import os
+import hashlib
+import sqlite3
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, HTTPException, status
@@ -35,6 +38,37 @@ USERS: dict[str, dict[str, Any]] = {
 }
 
 
+def _find_registered_user(token: str) -> dict[str, Any] | None:
+    """Look up a registered dashboard user by hashed bearer token."""
+    db_url = os.getenv("DATABASE_URL", "sqlite:///./data/gitshield.db")
+    if not db_url.startswith("sqlite:///"):
+        return None
+    db_path = Path(db_url[len("sqlite:///"):])
+    if not db_path.is_absolute():
+        db_path = Path(__file__).resolve().parent.parent.parent / db_path
+    if not db_path.exists():
+        return None
+
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    try:
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT username, role FROM user_roles WHERE api_token = ? LIMIT 1",
+            (token_hash,),
+        ).fetchone()
+        conn.close()
+    except sqlite3.Error:
+        return None
+    if row is None:
+        return None
+    try:
+        role = Role(row["role"])
+    except ValueError:
+        role = Role.VIEWER
+    return {"id": row["username"], "role": role, "name": row["username"]}
+
+
 def _demo_mode() -> bool:
     return os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
 
@@ -58,6 +92,8 @@ def require_role(required: Role):
             if token.startswith(uid):
                 user = {"id": uid, **info}
                 break
+        if user is None:
+            user = _find_registered_user(token)
         if user is None:
             # Fallback: treat unknown token as viewer (read-only)
             user = {"id": "anonymous", "role": Role.VIEWER, "name": "Anonymous"}

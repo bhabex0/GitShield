@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitShield - Data Leakage Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #0f172a 50%, #0f172a 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(99, 102, 241, 0.5);
+            box-shadow: 0 8px 32px rgba(99, 102, 241, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+
+        .severity-critical { color: #ef4444; }
+        .severity-high { color: #f97316; }
+        .severity-medium { color: #f59e0b; }
+        .severity-low { color: #22c55e; }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .severity-critical-badge { background-color: rgba(239, 68, 64, 0.15); color: #fca5a5; }
+        .severity-high-badge { background-color: rgba(249, 115, 22, 0.15); color: #fb923c; }
+        .severity-medium-badge { background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+        .severity-low-badge { background-color: rgba(139, 154, 95, 0.15); color: #86efac; }
+
+        .nav-link {
+            color: #94a3b8;
+            text-decoration: none;
+            font-size: 0.875rem;
+            font-weight: 500;
+            padding: 10px 16px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #818cf8;
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .table-header {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+        }
+
+        .table-row {
+            transition: all 0.2s ease;
+        }
+        .table-row:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #4f46e5 0%, #4f46e5 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 100%);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite;
+            border-radius: 4px;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body class="antialiased text-slate-100">
+    <!-- Navbar -->
+    <nav class="fixed top-0 left-0 right-0 z-50 bg-white/10 backdrop-blur-md border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-6 py-3 flex flex-row justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="w-8 h-8 bg-gradient-to-r from-indigo-500 to-blue-500 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h6a2 2 0 002-2z"></path>
+                        <path d="M16 11v3a4 4 0 004-8h0l-1 1z"></path>
+                        <path d="M9 6l.39 1.53a2 2 0 011.17 1.41l.03.11a2 2 0 012.451.485l1.42.92a2 2 0 011.157.123a2 2 0 011.006.225a2 2 0 01.288.165l1.42.36a2 2 0 011.023 1.058l1.55 1.82a2 2 0 01.718 0c.513-.146.997-.19 1.444-.217l1.8-.37a2 2 0 012.045.436l.777.572a2 2 0 01.842 1.056l-.539 1.52a2 2 0 01-1.017 1.063l-.295.56a2 2 0 01-.463-.057l-1.2-.57a2 2 0 01-1.002-.361l-.36-.12a2 2 0 01-.863-.057l-1.13-.45a2 2 0 01-1.42-.65z"></path>
+                    </svg>
+                </div>
+                <div class="flex-1">
+                    <h1 class="text-xl font-bold text-white tracking-tight">GitShield</h1>
+                    <p class="text-xs text-slate-400">Data Leakage Monitor • IRM Dashboard</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-3 px-3 py-2 bg-white/5 rounded-lg border border-white/10">
+                        <span class="text-sm font-medium text-gray-200">System Status</span>
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                            <span class="text-xs text-green-400 font-medium">System Online</span>
+                        </div>
+                    </div>
+                    <button class="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-lg border border-white/10 hover:bg-white/10 hover:text-white transition-all">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        <span class="text-xs font-medium text-white">Refresh Data</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="mt-16 px-6 py-8 max-w-7xl mx-auto">
+            <!-- Header Section -->
+            <div class="flex flex-col lg:flex-row justify-between items-start gap-4 mb-8">
+                <div class="max-w-2xl">
+                    <h1 class="text-3xl font-bold text-white tracking-tight">Leak Monitor Dashboard</h1>
+                    <p class="text-slate-400 mt-2">Monitor company data leakage across public GitHub repositories</p>
+                </div>
+                <div class="flex gap-3">
+                    <button class="px-4 py-3 bg-white/10 border border-white/10 rounded-lg hover:bg-white/10 hover:text-white transition-all flex items-center gap-2">
+                        <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        <span class="text-sm font-semibold">Export Data</span>
+                    </button>
+                    <button class="px-4 py-3 bg-indigo-600 hover:bg-indigo-600/90 text-white rounded-lg font-semibold transition-all flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2.886a3 3 0 010-1.106l-7.573 2.224a0.75 0.75 0 01-0.556-0.973l0.47-0.552a7 7 0 0011.965-1.585l-7.097 12.128A1 1 0 011.638 20.97c-0.843 0.493-1.791 0.441-2.506-0.078-2.505-1.051-3.527-3.312-3.527-6.391.904-1.206 0.94-1.314 0.21-0.708 0.019-0.008 0.008 0 0 0 0c0-2 0-4 2.298-4 2 0 0 2 2 4 2h0c1.4 0 2 1.873 2 4s0 2-2 4h-2c0 4 0-4 2-4s2 2 2 4s2-2 2-4s-2-2-2-4-2 2-2-4s-2 2-2 4s-2-2-2-4s-2 2-2 4s2 2 2 4s2-2 2-4s-2-2-2-4s2 2 2 4s-2-2-2-4s2 2z" class="w-6 h-5"></path></svg>
+                        Verify Findings
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-12 grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Critical Findings Card -->
+                <div class="stat-card">
+                    <div class="flex items-center justify-between mb-8">
+                        <div>
+                            <p class="text-gray-400 text-sm font-semibold uppercase tracking-wider">Critical Findings</span>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-red-500 font-bold text-xl" id="critical-count">0</span>
+                                <span class="text-sm font-semibold text-red-500">+0%</span>
+                            </span>
+                        </div>
+                        <div class="w-10 h-10 bg-red-500/20 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 0h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </div>
+                    </div>
+                    <div class="mt-6 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                        Critical findings requiring immediate attention
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="flex items-center justify-between mb-8">
+                        <div>
+                            <p class="text-gray-400 text-sm font-semibold uppercase tracking-wider">High Severity</span>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-orange-400 font-bold text-xl" id="high-count">0</span>
+                                <span class="text-orange-400 font-bold text-xs">+0%</span>
+                            </span>
+                        </div>
+                        <div class="w-10 h-10 bg-orange-500/20 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h6a2 2 0 002-2z"></path></svg>
+                        </div>
+                    </div>
+                    <div class="mt-6 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                        High severity findings detected
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="flex items-center justify-between mb-8">
+                        <div>
+                            <p class="text-gray-400 text-sm font-semibold uppercase tracking-wider">Medium Severity</span>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-orange-400 font-bold text-xl" id="medium-count">0</span>
+                                <span class="text-orange-400 font-bold text-xs">+0%</span>
+                            </span>
+                        </div>
+                        <div class="w-10 h-10 bg-orange-500/20 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h6a2 2 0 002-2z"></path></svg>
+                        </div>
+                    </div>
+                    <div class="mt-6 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                        Medium severity findings detected
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="flex items-center justify-between mb-8">
+                        <div>
+                            <p class="text-gray-400 text-sm font-semibold uppercase tracking-wider">Low Severity</span>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-green-400 font-bold text-xl" id="low-count">0</span>
+                                <span class="text-green-400 font-bold text-xs">+0%</span>
+                            </span>
+                        </div>
+                        <div class="w-10 h-10 bg-green-500/20 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h6a2 2 0 002-2z"></path></svg>
+                        </div>
+                    </div>
+                    <div class="mt-6 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                        Low severity findings detected
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+                <div class="card">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-slate-300">Findings by Severity</h3>
+                    </div>
+                    <canvas id="severityChart"></canvas>
+                </div>
+                <div class="card">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold text-slate-300">Top Risk Categories</h3>
+                    </div>
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Findings Table -->
+            <div class="card mt-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-sm font-bold text-slate-300">Recent Findings</h3>
+                    <button class="bg-white/10 hover:bg-white/20 text-white/80 hover:text-white px-4 py-2 rounded-lg text-sm font-medium transition-all">
+                        View All Findings
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-900/30">
+                            <tr class="text-xs font-semibold text-slate-400">
+                                <th class="px-4 py-3 font-bold">Severity</th>
+                                <th class="px-4 py-3 font-bold">Rule</th>
+                                <th class="px-4 py-3 font-bold">Company User</th>
+                                <th class="px-4 py-3 font-bold">GitHub User</th>
+                                <th class="px-4 py-3 font-bold">Repo</th>
+                                <th class="px-4 py-3 font-bold">File Path</th>
+                                <th class="px-4 py-3 font-bold">First Seen</th>
+                                <th class="px-4 py-3 font-bold">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="findings-table-body" class="divide-y divide-gray-700/50">
+                            <!-- Findings will be populated here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Mock data for demo - In production this comes from API
+        const findings = [
+            {severity: 'critical', rule_name: 'AWS Access Key', category: 'secret', company_user_id: 'EMP-001', github_username: 'bhabex0', repo_full_name: 'bhabex0/public-scripts', file_path: 'config/prod.env', file_hash_sha256: 'a1b2c3d4e5f6...', first_seen_at: '2026-11-30T09:00:00Z', status: 'new'},
+            {severity: 'high', rule_name: 'Customer ID Pattern', category: 'customer_data', company_user_id: 'EMP-002', github_username: 'bhabex0', repo_full_name: 'bhabex0/customer-export-tool', file_path: 'scripts/export.py', file_hash_sha256: 'd8aa7e85...', first_seen_at: '2026-11-30 12:00:00', status: 'new'},
+            {severity: 'medium', rule_name: 'Email Address', category: 'pii', company_user_id: 'EMP-003', github_username: 'bhabex0', repo_full_name: 'bhabex0/public-scripts', file_path: 'scripts/export.py', file_hash_sha256: '9d966683d8aa7e85...', first_seen_at: '2026-11-30 12:00:00', status: 'new'},
+            {severity: 'medium', rule_name: 'Internal Domain', category: 'company_confidential', company_user_id: 'EMP-004', github_username: 'bhabex0', repo_full_name: 'bhabex0/public-scripts', file_path: 'README.md', file_hash_sha256: 'b497ca6e...', first_seen_at: '2026-11-30 12:00:00', status: 'new'},
+        ];
+
+        function populateDashboard(findings) {
+            const tableBody = document.getElementById('findings-table-body');
+            tableBody.innerHTML = '';
+
+            findings.forEach(f => {
+                const sevColor = f.severity === 'critical' ? 'severity-critical' : f.severity === 'high' ? 'severity-high' : f.severity === 'medium' ? 'severity-medium' : 'severity-low';
+                const row = document.createElement('tr');
+                row.className = 'bg-white/5 border-b border-gray-800/50 hover:bg-white/5 transition-colors';
+                row.innerHTML = `
+                    <td><span class="severity-badge severity-${f.severity}">${f.severity.charAt(0).toUpperCase() + f.severity.slice(1)}</span></td>
+                    <td><span class="text-gray-200 font-mono text-xs">${f.rule_name}</span></td>
+                    <td><span class="text-gray-200 text-sm">${f.company_user_id}</span></td>
+                    <td><span class="text-gray-200 text-sm font-mono">${f.github_username}</span></td>
+                    <td><span class="text-gray-200 text-sm font-mono">${f.repo_full_name}</span></td>
+                    <td><span class="text-gray-200 text-sm font-mono">${f.file_path}</span></td>
+                    <td><span class="text-gray-200 text-xs font-mono">${f.first_seen_at}</span></td>
+                    <td>
+                        <button class="px-3 py-1 bg-blue-500/20 text-blue-400 rounded text-xs hover:bg-blue-500/20" onclick="viewDetail('${f.finding_fingerprint}')">View</button>
+                    </td>
+                </tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+
+        populateDashboard(findings);
+
+        // Update stats cards
+        document.getElementById('critical-count').textContent = findings.filter(f => f.severity === 'critical').length;
+        document.getElementById('high-count').textContent = findings.filter(f => f.severity === 'high').length;
+        document.getElementById('medium-count').textContent = findings.filter(f => f.severity === 'medium').length;
+
+        // Initialize charts
+        const severityCtx = document.getElementById('severityChart').getContext('2d');
+        new Chart(severityCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'High', 'Medium'],
+                datasets: [{
+                    data: [findings.filter(f => f.severity === 'critical').length,
+                           findings.filter(f => f.severity === 'high').length,
+                           findings.filter(f => f.severity === 'medium').length],
+                    backgroundColor: ['#dc2626', '#f97316', '#f59e0b']
+                }]
+            },
+            options: {plugins: {legend: {position: 'bottom'}, plugins: {legend: {labels: {color: '#94a3b8'}}}}, maintainAspectRatio: false}
+        });
+    </script>
+</body>
+</html>

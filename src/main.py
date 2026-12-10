@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import os
+import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -61,13 +62,32 @@ from .scanner.threat_intel import (
     CustomTICollector,
 )
 from .scanner.verification import verify_finding
+from .scanner.external_scanners import ExternalScannerManager, run_all_available_scanners
 
 logger = setup_logging(level=os.getenv("LOG_LEVEL", "INFO"), json_logs=os.getenv("JSON_LOGS", "false").lower() == "true")
 
 
 def load_config(path: str | Path) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+        config = yaml.safe_load(f) or {}
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    custom_path = data_dir / "custom_rules.json"
+    if custom_path.exists():
+        try:
+            custom_rules = json.loads(custom_path.read_text(encoding="utf-8"))
+            if isinstance(custom_rules, list):
+                config.setdefault("detection", {}).setdefault("rules", []).extend(custom_rules)
+        except (OSError, json.JSONDecodeError):
+            logger.warning("Unable to load custom detection rules from %s", custom_path)
+    allowlist_path = data_dir / "allowlist.json"
+    if allowlist_path.exists():
+        try:
+            allowlist = json.loads(allowlist_path.read_text(encoding="utf-8"))
+            if isinstance(allowlist, list):
+                config.setdefault("detection", {}).setdefault("allowlist", []).extend(allowlist)
+        except (OSError, json.JSONDecodeError):
+            logger.warning("Unable to load allowlist from %s", allowlist_path)
+    return config
 
 
 def load_users(config: dict[str, Any], config_path: str | Path) -> list[dict[str, Any]]:
@@ -83,6 +103,26 @@ def load_users(config: dict[str, Any], config_path: str | Path) -> list[dict[str
                 for row in csv.DictReader(f):
                     if row.get("github_username"):
                         users.append({k: (v.strip() if isinstance(v, str) else v) for k, v in row.items()})
+
+    # Merge active monitored users from the DB (dashboard-added users).
+    db_url = os.getenv("DATABASE_URL", "sqlite:///./data/gitshield.db")
+    if db_url.startswith("sqlite:///"):
+        db_path = Path(db_url[len("sqlite:///"):])
+        if not db_path.is_absolute():
+            db_path = Path.cwd() / db_path
+        if db_path.exists():
+            try:
+                conn = sqlite3.connect(str(db_path))
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    "SELECT company_user_id, github_username, email, department, status, approved_by, approved_at FROM monitored_users WHERE status='active'"
+                ).fetchall()
+                conn.close()
+                for row in rows:
+                    users.append({k: row[k] for k in row.keys()})
+            except Exception:
+                pass
+
     seen = set()
     out = []
     for u in users:
@@ -90,6 +130,8 @@ def load_users(config: dict[str, Any], config_path: str | Path) -> list[dict[str
         if not uname or uname in seen:
             continue
         seen.add(uname)
+        u = dict(u)
+        u["github_username"] = uname
         out.append(u)
     return out
 
@@ -398,7 +440,7 @@ def run_scan(config_path: str) -> int:
                         event_type = "finding_created" if is_new else "finding_updated"
                         log_event(conn, actor="system", event_type=event_type, entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": det["rule_id"], "severity": det["severity"], "repo": repo["full_name"], "path": path})
 
-                        if notifier.enabled() and severity_gte(det["severity"], notifier.min_severity()) and is_new:
+                        if notifier.enabled and severity_gte(det["severity"], notifier.min_severity()) and is_new:
                             payload = {
                                 "finding_fingerprint": fp, "severity": det["severity"], "rule_id": det["rule_id"], "rule_name": det["rule_name"], "category": det["category"],
                                 "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": username,
@@ -462,7 +504,7 @@ def run_scan(config_path: str) -> int:
                             event_type = "finding_created" if is_new else "finding_updated"
                             log_event(conn, actor="system", event_type=event_type, entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": af["rule_id"], "severity": af["severity"], "confidence": af["confidence"], "repo": repo["full_name"], "path": path})
 
-                            if notifier.enabled() and severity_gte(af["severity"], notifier.min_severity()) and is_new:
+                            if notifier.enabled and severity_gte(af["severity"], notifier.min_severity()) and is_new:
                                 payload = {
                                     "finding_fingerprint": fp, "severity": af["severity"], "rule_id": af["rule_id"], "rule_name": af["rule_name"], "category": af["category"],
                                     "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": username,
@@ -494,30 +536,30 @@ def run_scan(config_path: str) -> int:
                     if enable_ml and ml_detector:
                         ml_findings = ml_detector.scan_with_ml(text, path, detections if 'detections' in locals() else None, min_confidence=entropy_threshold)
                         for mf in ml_findings:
-                            fp_payload = {"rule_id": mf.rule_id, "repo": repo["full_name"], "file_path": path, "category": mf.category, "evidence": mf.evidence_redacted}
+                            fp_payload = {"rule_id": mf.get("rule_id"), "repo": repo["full_name"], "file_path": path, "category": mf.get("category"), "evidence": mf.get("evidence_redacted")}
                             fp = finding_fingerprint(fp_payload)
                             finding = {
                                 "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                                "rule_id": mf.rule_id, "rule_name": mf.rule_name, "category": mf.category, "severity": mf.severity,
+                                "rule_id": mf.get("rule_id"), "rule_name": mf.get("rule_name"), "category": mf.get("category"), "severity": mf.get("severity"),
                                 "file_path": path, "file_url": f"{repo['html_url']}/blob/{branch}/{path}", "commit_sha": branch_sha,
-                                "file_hash_sha256": file_hash, "evidence_redacted": mf.evidence_redacted, "match_count": mf.match_count,
-                                "ml_score": mf.ml_score,
-                                "combined_score": mf.combined_score,
-                                "entity_type": mf.entity_type,
-                                "source": mf.source,
+                                "file_hash_sha256": file_hash, "evidence_redacted": mf.get("evidence_redacted"), "match_count": mf.get("match_count"),
+                                "ml_score": mf.get("ml_score"),
+                                "combined_score": mf.get("combined_score"),
+                                "entity_type": mf.get("entity_type"),
+                                "source": mf.get("source"),
                             }
                             finding_id, is_new = upsert_finding(conn, finding)
                             totals["ml_findings"] += 1
-                            log_event(conn, actor="system", event_type="finding_created", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": mf.rule_id, "severity": mf.severity, "ml_score": mf.ml_score, "repo": repo["full_name"], "path": path})
+                            log_event(conn, actor="system", event_type="finding_created", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": mf.get("rule_id"), "severity": mf.get("severity"), "ml_score": mf.get("ml_score"), "repo": repo["full_name"], "path": path})
 
-                            if notifier.enabled() and severity_gte(mf.severity, notifier.min_severity()) and is_new:
+                            if notifier.enabled and severity_gte(mf.get("severity"), notifier.min_severity()) and is_new:
                                 payload = {
-                                    "finding_fingerprint": fp, "severity": mf.severity, "rule_id": mf.rule_id, "rule_name": mf.rule_name, "category": mf.category,
+                                    "finding_fingerprint": fp, "severity": mf.get("severity"), "rule_id": mf.get("rule_id"), "rule_name": mf.get("rule_name"), "category": mf.get("category"),
                                     "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": username,
                                     "referenced_user": username, "repository": repo["full_name"], "file_path": path,
                                     "file_url": finding["file_url"], "commit_sha": branch_sha, "file_hash_sha256": file_hash,
-                                    "evidence_redacted": mf.evidence_redacted, "match_count": mf.match_count,
-                                    "ml_score": mf.ml_score,
+                                    "evidence_redacted": mf.get("evidence_redacted"), "match_count": mf.get("match_count"),
+                                    "ml_score": mf.get("ml_score"),
                                     "recommended_action": "Validate with repo owner, remove sensitive data, rotate credentials if applicable, and document IRM case.",
                                 }
                                 ticket_config = {
@@ -538,29 +580,44 @@ def run_scan(config_path: str) -> int:
                                     siem_endpoint, siem_type, ticket_system, ticket_config,
                                 )
 
-                    # External scanners (TruffleHog, Gitleaks, Betterleaks)
+                    # External scanners (Gitleaks, TruffleHog, Semgrep, Detect-Secrets, Bandit, Safety, pip-audit, Reposilint, Hadolint, GitSecret)
                     if enable_external:
-                        # Clone/fetch repo to temp dir for scanner - simplified: use blob content
-                        # In production, do a shallow clone of the repo first
-                        ext_findings = run_all_available_scanners(
-                            source=f"{repo['full_name']}@{branch_sha}",  # placeholder, scanners need real path
-                            github_token=github_token,
-                            verified_only=verify_credentials,
-                        )
-                        for ef in ext_findings:
-                            totals["external_findings"] += 1
-                            if ef["verified"]:
-                                totals["verified_findings"] += 1
-                            fp = finding_fingerprint({"rule_id": f"EXT:{ef['tool']}:{ef['detector_id']}", "repo": ef["repo"], "file_path": ef["file_path"], "category": ef["category"], "evidence": ef["evidence_redacted"]})
-                            finding = {
-                                "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                                "rule_id": f"EXT:{ef['tool']}:{ef['detector_id']}", "rule_name": ef["detector_name"], "category": ef["category"], "severity": ef["severity"],
-                                "file_path": ef["file_path"], "file_url": f"{repo['html_url']}/blob/{branch}/{ef['file_path']}", "commit_sha": ef["commit_sha"] or branch_sha,
-                                "file_hash_sha256": file_hash, "evidence_redacted": ef["evidence_redacted"], "match_count": 1,
-                            }
-                            finding_id, is_new = upsert_finding(conn, finding)
-                            if is_new:
-                                log_event(conn, actor="system", event_type="finding_created", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"tool": ef["tool"], "detector": ef["detector_name"], "verified": ef["verified"]})
+                        import tempfile
+                        import subprocess as _subprocess
+
+                        # Clone repo to temp dir for external scanners
+                        repo_url = repo.get("html_url", "").replace("github.com/", "github.com/")
+                        if github_token:
+                            repo_url = repo_url.replace("https://github.com/", f"https://{github_token}@github.com/")
+
+                        tmpdir = tempfile.mkdtemp(prefix="gitshield_scan_")
+                        try:
+                            clone_cmd = ["git", "clone", "--depth", "1", "--branch", branch, repo_url, tmpdir]
+                            clone_result = _subprocess.run(clone_cmd, capture_output=True, text=True, timeout=120)
+                            if clone_result.returncode == 0:
+                                ext_manager = ExternalScannerManager(config.get("detection", {}))
+                                ext_findings = ext_manager.run_all(tmpdir, github_token)
+                                for ef in ext_findings:
+                                    totals["external_findings"] += 1
+                                    if ef.verified:
+                                        totals["verified_findings"] += 1
+                                    fp = finding_fingerprint({"rule_id": f"EXT:{ef.tool}:{ef.detector_id}", "repo": repo["full_name"], "file_path": ef.file_path, "category": ef.category, "evidence": ef.evidence_redacted})
+                                    finding = {
+                                        "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
+                                        "rule_id": f"EXT:{ef.tool}:{ef.detector_id}", "rule_name": ef.detector_name, "category": ef.category, "severity": ef.severity,
+                                        "file_path": ef.file_path, "file_url": f"{repo['html_url']}/blob/{branch}/{ef.file_path}", "commit_sha": ef.commit_sha or branch_sha,
+                                        "file_hash_sha256": file_hash, "evidence_redacted": ef.evidence_redacted, "match_count": 1,
+                                    }
+                                    finding_id, is_new = upsert_finding(conn, finding)
+                                    if is_new:
+                                        log_event(conn, actor="system", event_type="finding_created", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"tool": ef.tool, "detector": ef.detector_name, "verified": ef.verified})
+                        except _subprocess.TimeoutExpired:
+                            logger.warning("Git clone timeout for external scanners: %s", repo["full_name"])
+                        except Exception as e:
+                            logger.warning("External scanner error for %s: %s", repo["full_name"], e)
+                        finally:
+                            import shutil as _shutil
+                            _shutil.rmtree(tmpdir, ignore_errors=True)
 
         # ===== PHASE 5: Post-Scan Processing ====
         # Risk Scoring, Campaign Management, Dark Web Correlation
@@ -908,7 +965,7 @@ def run_demo(config_path: str) -> int:
                     finding_id, is_new = upsert_finding(conn, finding)
                     totals["findings"] += 1
                     log_event(conn, actor="system", event_type="finding_created" if is_new else "finding_updated", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"demo": True, "rule_id": det["rule_id"]})
-                    if notifier.enabled() and severity_gte(det["severity"], notifier.min_severity()) and is_new:
+                    if notifier.enabled and severity_gte(det["severity"], notifier.min_severity()) and is_new:
                         payload = {
                             "finding_fingerprint": fp, "severity": det["severity"], "rule_id": det["rule_id"], "rule_name": det["rule_name"], "category": det["category"],
                             "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": user.get("github_username"),

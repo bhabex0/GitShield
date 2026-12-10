@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS findings (
     file_hash_sha256 TEXT,
     evidence_redacted TEXT,
     match_count INTEGER DEFAULT 1,
+    risk_score INTEGER DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'new', -- new/triaged/notified/remediated/false_positive/reopened
     first_seen_at TEXT NOT NULL,
     last_seen_at TEXT NOT NULL,

@@ -3,208 +3,771 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GitShield - Executive Dashboard</title>
+<title>GitShield - IRM Security Dashboard</title>
 <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
 <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Ubuntu', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; min-height: 100vh; padding: 0; }
-    .container { max-width: 1400px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.08); position: sticky; top: 0; z-index: 100; }
-    .logo { display: flex; align-items: center; gap: 12px; }
-    .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, #3b82f6, #8b5cf6); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
-    .logo-text { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
-    .auth-badge { background: rgba(16, 185, 129, 0.1); color: #22c55e; border: 1px solid rgba(16, 185, 129, 0.3); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-    .dot { width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
-    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 24px; margin-bottom: 24px; }
-    .metric-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 20px; backdrop-filter: blur(10px); }
-    .metric-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; font-weight: 600; }
-    .metric-value { font-size: 32px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; }
-    .metric-trend { font-size: 12px; display: flex; align-items: center; gap: 6px; }
-    .trend-up { color: #ef4444; } .trend-down { color: #22c55e; } .trend-neutral { color: #64748b; }
-    .section { padding: 0 24px 24px 24px; margin-bottom: 24px; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .section-title { font-size: 16px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
-    .section-icon { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
-    .icon-critical { background: #7f1d1d; color: #fecaca; }
-    .icon-high { background: #7c2d12; color: #fed7aa; }
-    .icon-medium { background: #713f12; color: #fde68a; }
-    .icon-info { background: #1e3a8a; color: #bfdbfe; }
-    .table-wrap { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; overflow: hidden; }
-    table { width: 100%; border-collapse: separate; border-spacing: 0; }
-    th { background: rgba(255,255,255,0.05); color: #94a3b8; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 14px 16px; text-align: left; }
-    td { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px; color: #e2e8f0; }
-    tr:last-child td { border-bottom: none; }
-    tr:hover { background: rgba(255,255,255,0.03); }
-    .severity-badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
-    .sev-critical { background: #7f1d1d; color: #fecaca; border: 1px solid #991b1b; }
-    .sev-high { background: #7c2d12; color: #fed7aa; border: 1px solid #9a3412; }
-    .sev-medium { background: #713f12; color: #fde68a; border: 1px solid #b45309; }
-    .sev-low { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
-    .status-badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 600; }
-    .status-new { background: #3b82f6; color: white; }
-    .status-triaged { background: #f59e0b; color: white; }
-    .status-notified { background: #8b5cf6; color: white; }
-    .status-false { background: #64748b; color: white; }
-    .status-remediated { background: #22c55e; color: white; }
-    .risk-badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; }
-    .risk-critical { background: #7f1d1d; color: #fecaca; }
-    .risk-high { background: #7c2d12; color: #fed7aa; }
-    .risk-medium { background: #713f12; color: #fde68a; }
-    .risk-low { background: #1e293b; color: #94a3b8; }
-    .hash-cell { font-family: 'Courier New', monospace; font-size: 10px; color: #94a3b8; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .footer { padding: 24px; color: #64748b; font-size: 11px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; }
-    .alert-banner { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px; }
-    .alert-icon { width: 32px; height: 32px; background: #ef4444; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
-    .alert-text strong { color: #fecaca; }
-    .alert-text span { color: #f1f5f9; font-size: 13px; }
-    .login-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.95); z-index: 1000; display: flex; align-items: center; justify-content: center; }
-    .login-card { background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 40px; width: 100%; max-width: 400px; backdrop-filter: blur(20px); }
-    .login-title { font-size: 20px; font-weight: 700; color: #f8fafc; margin-bottom: 8px; }
-    .login-subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 24px; }
-    .form-group { margin-bottom: 16px; }
-    .form-label { display: block; font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
-    .form-input { width: 100%; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; background: rgba(15, 23, 42, 0.5); color: #f8fafc; font-size: 14px; }
-    .form-input:focus { border-color: #3b82f6; outline: none; }
-    .btn { width: 100%; padding: 10px; border: none; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: background 0.2s; }
-    .btn-primary { background: #3b82f6; color: white; }
-    .btn-primary:hover { background: #2563eb; }
-    .btn-secondary { background: rgba(255,255,255,0.05); color: #f8fafc; margin-top: 10px; }
-    .btn-secondary:hover { background: rgba(255,255,255,0.1); }
-    .creds-box { background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 16px; margin-top: 20px; font-size: 12px; color: #94a3b8; }
-    .creds-box b { color: #f8fafc; }
-    .hidden { display: none; }
-    .loading { text-align: center; padding: 40px; color: #94a3b8; }
-    .risk-score-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; margin-top: 4px; }
-    .risk-score-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+/* ============================================================================
+   GITSHIELD IRM - PROFESSIONAL SOC DASHBOARD
+   ============================================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-app: #0a0a0c;
+  --bg-sidebar: #0f1117;
+  --bg-header: #14161d;
+  --bg-card: #1a1c24;
+  --bg-hover: #232630;
+  --border: #2d303b;
+  --text-main: #e8eaed;
+  --text-muted: #8b94a0;
+  --text-dim: #5b606c;
+  --accent: #00d4ff;
+  --accent-hover: #00a8cc;
+  --success: #00ff88;
+  --warning: #ffaa00;
+  --danger: #ff4444;
+  --info: #0099ff;
+  --purple: #a855f7;
+  --glass: rgba(255,255,255,0.03);
+  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  --radius: 8px;
+}
+
+html { scrollbar-width: thin; scrollbar-color: #2d2e37 #0a0b11; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0a0b11; }
+::-webkit-scrollbar-thumb { background: #2d2e37; border-radius: 4px; border: 2px solid #0a0b11; }
+::-webkit-scrollbar-thumb:hover { background: #3d3e49; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  background: #0a0a0c;
+  color: var(--text-main);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Auth screens */
+.auth-container {
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: #0a0a0c;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; padding: 24px;
+}
+
+.auth-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 40px;
+  width: 100%; max-width: 420px;
+  box-shadow: var(--shadow);
+}
+
+.auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 32px; }
+.auth-brand-icon { width: 36px; height: 36px; background: linear-gradient(135deg, #00d4ff, #0099ff); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: white; }
+.auth-brand-text { font-size: 20px; font-weight: 700; color: var(--text-main); letter-spacing: -0.5px; }
+
+.auth-title { font-size: 24px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; letter-spacing: -1px; }
+.auth-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 32px; line-height: 1.6; }
+
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+.auth-tab { padding: 10px 20px; background: transparent; border: none; border-radius: 8px; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.auth-tab:hover { background: var(--glass); color: var(--text-main); }
+.auth-tab.active { background: var(--glass-hover); color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+.auth-form { display: flex; flex-direction: column; gap: 16px; }
+
+.form-group { display: flex; flex-direction: column; gap: 8px; }
+
+.form-label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+.form-input { width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: rgba(15,16,23,0.4); color: var(--text-main); font-size: 14px; outline: none; transition: all 0.2s; }
+
+.form-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(0,212,255,0.1); }
+
+.input-group { display: flex; gap: 10px; }
+.input-group .form-input { flex: 1; }
+
+.btn {
+  padding: 12px 20px; border: none; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,212,255,0.3); }
+.btn-secondary { background: var(--bg-hover); color: var(--text-main); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--glass-hover); border-color: rgba(255,255,255,0.1); }
+.btn-success { background: var(--success); color: white; }
+.btn-success:hover { background: #00e677; transform: translateY(-1px); }
+.btn-danger { background: var(--danger); color: white; }
+.btn-danger:hover { background: #ff2222; transform: translateY(-1px); }
+.btn-outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.btn-outline:hover { background: rgba(0,212,255,0.1); }
+.btn-ghost { background: transparent; color: var(--text-muted); border: none; }
+.btn-ghost:hover { background: var(--glass-hover); color: var(--text-main); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-icon { width: 36px; height: 36px; padding: 0; }
+.btn-group { display: flex; gap: 8px; }
+
+.form-footer {
+  margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); text-align: center; font-size: 13px; color: var(--text-muted);
+}
+.form-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.form-footer a:hover { text-decoration: underline; }
+
+.auth-toggle { margin-top: 16px; text-align: center; font-size: 13px; color: var(--text-muted); }
+.auth-toggle a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.auth-toggle a:hover { text-decoration: underline; }
+
+.creds-box {
+  background: rgba(15,16,23,0.3); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-top: 24px;
+}
+.creds-title { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.5px; }
+.creds-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 13px; color: var(--text-main); border-bottom: 1px solid rgba(255,255,255,0.03); }
+.creds-item:last-child { border-bottom: none; }
+.creds-token { font-family: 'Monaco', 'Consolas', monospace; font-size: 12px; color: var(--accent); background: rgba(0,212,255,0.1); padding: 2px 8px; border-radius: 6px; }
+
+/* ============================================================================
+   DASHBOARD LAYOUT
+   ============================================================================ */
+.dashboard-layout { display: flex; height: calc(100vh - 0); }
+
+.sidebar { width: 260px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; flex-shrink: 0; }
+.sidebar-brand { padding: 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+.sidebar-brand-icon { width: 36px; height: 36px; background: linear-gradient(135deg, #00d4ff, #0099ff); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: white; }
+.sidebar-brand-text { font-size: 18px; font-weight: 700; color: var(--text-main); letter-spacing: -0.5px; }
+.sidebar-brand-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.sidebar-nav { padding: 20px 0; flex: 1; overflow-y: auto; }
+.nav-group-title { font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin: 0 24px 12px 24px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 24px; color: var(--text-muted); text-decoration: none; font-size: 13px; font-weight: 500; border: none; background: transparent; cursor: pointer; transition: all 0.2s; border-left: 3px solid transparent; }
+.nav-item:hover { background: rgba(255,255,255,0.04); color: var(--text-main); }
+.nav-item.active { background: rgba(0,212,255,0.1); color: var(--accent); border-left-color: var(--accent); }
+.nav-icon { font-size: 16px; width: 20px; text-align: center; }
+.nav-badge { margin-left: auto; font-size: 10px; font-weight: 700; background: rgba(0,212,255,0.15); color: var(--accent); padding: 2px 8px; border-radius: 10px; }
+.sidebar-footer { padding: 20px; border-top: 1px solid var(--border); }
+.user-badge { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.user-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; }
+.user-text { font-size: 13px; color: var(--text-main); font-weight: 500; }
+.btn-logout { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.btn-logout:hover { background: rgba(255,255,255,0.05); color: var(--text-main); }
+
+.main-content { flex: 1; background: var(--bg-app); overflow-y: auto; }
+.main-header { padding: 24px 32px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-header); position: sticky; top: 0; z-index: 50; }
+.header-title h1 { font-size: 24px; font-weight: 700; color: var(--text-main); margin-bottom: 4px; letter-spacing: -0.5px; }
+.header-title p { font-size: 13px; color: var(--text-muted); }
+.header-actions { display: flex; gap: 10px; }
+
+.content-wrapper { padding: 24px 32px 40px 32px; }
+
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.section-title { font-size: 16px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+.section-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: rgba(255,255,255,0.05); }
+.section-actions { display: flex; gap: 8px; }
+.section-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+.metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; }
+.metric-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; font-weight: 600; }
+.metric-value { font-size: 30px; font-weight: 800; color: var(--text-main); margin-bottom: 4px; }
+.metric-change { font-size: 11px; display: flex; align-items: center; gap: 4px; }
+.change-up { color: var(--success); }
+.change-down { color: var(--danger); }
+.change-neutral { color: var(--text-muted); }
+.metric-sparkline { margin-top: 12px; height: 24px; }
+.metric-sparkline path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.widget-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+.widget { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; }
+.widget-lg { grid-column: span 2; }
+.widget-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.widget-title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+.widget-subtitle { font-size: 11px; color: var(--text-muted); }
+.widget-actions { display: flex; gap: 8px; }
+.widget-icon { width: 32px; height: 32px; border-radius: 8px; background: rgba(0,212,255,0.1); display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 14px; }
+
+.table-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+th { background: rgba(255,255,255,0.02); color: var(--text-muted); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+td { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 13px; color: var(--text-main); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover { background: rgba(255,255,255,0.02); }
+tr.clickable:hover { background: rgba(0,212,255,0.08); cursor: pointer; }
+
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+.badge-sev-critical { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+.badge-sev-high { background: rgba(249,115,22,0.15); color: #fdba74; border: 1px solid rgba(249,115,22,0.3); }
+.badge-sev-medium { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+.badge-sev-low { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
+
+.badge-stat-new { background: rgba(0,212,255,0.15); color: #93c5fd; border: 1px solid rgba(0,212,255,0.3); }
+.badge-stat-triaged { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+.badge-stat-notified { background: rgba(168,85,247,0.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.3); }
+.badge-stat-remediated { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
+.badge-stat-false { background: rgba(100,116,139,0.15); color: #cbd5e1; border: 1px solid rgba(100,116,139,0.3); }
+
+.status-new { background: var(--accent); color: white; }
+.status-triaged { background: var(--warning); color: white; }
+.status-notified { background: var(--purple); color: white; }
+.status-remediated { background: var(--success); color: white; }
+.status-false { background: var(--text-muted); color: white; }
+
+.hash-cell { font-family: 'Monaco', 'Consolas', monospace; font-size: 10px; color: var(--text-muted); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.alert-banner { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
+.alert-icon { width: 32px; height: 32px; background: var(--danger); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; }
+.alert-text strong { color: #fecaca; }
+.alert-text span { color: #f1f5f9; font-size: 13px; }
+
+.chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.bar-chart-container { height: 200px; display: flex; align-items: flex-end; gap: 10px; padding-bottom: 20px; }
+.bar { flex: 1; background: linear-gradient(180deg, #00d4ff, #0099ff); border-radius: 4px 4px 0 0; position: relative; transition: height 0.5s ease; }
+.bar-label { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.bar-value { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700; color: var(--text-main); }
+.donut-chart { position: relative; width: 140px; height: 140px; margin: 0 auto; }
+.donut-ring { width: 100%; height: 100%; border-radius: 50%; mask: radial-gradient(circle, transparent 68%, black 70%); -webkit-mask: radial-gradient(circle, transparent 68%, black 70%); }
+.donut-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 64%; height: 64%; background: var(--bg-app); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+.donut-value { font-size: 14px; font-weight: 800; color: var(--text-main); }
+.donut-label { font-size: 9px; color: var(--text-muted); margin-top: 2px; }
+.donut-legend { display: flex; justify-content: center; gap: 16px; margin-top: 12px; font-size: 11px; color: var(--text-muted); }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+.line-chart { width: 100%; height: 200px; }
+.line-chart path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+.empty-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+.empty-title { font-size: 16px; font-weight: 600; color: var(--text-main); margin-bottom: 8px; }
+.empty-subtitle { font-size: 13px; color: var(--text-muted); }
+
+.hidden { display: none !important; }
+
+/* Advanced workspace controls */
+.workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.toolbar-search { flex: 1; min-width: 220px; position: relative; }
+.toolbar-search .form-input { padding-left: 34px; }
+.toolbar-search::before { content: "⌕"; position: absolute; left: 12px; top: 9px; color: var(--text-muted); font-size: 18px; }
+.toolbar-select { width: auto; min-width: 140px; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 12px; }
+.pagination-actions { display: flex; align-items: center; gap: 8px; }
+.table-scroll { overflow-x: auto; }
+.result-count { font-size: 12px; color: var(--text-muted); }
+.detail-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(0,0,0,.72); backdrop-filter: blur(5px); z-index: 2000; }
+.detail-card { width: min(760px, 100%); max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.55); }
+.detail-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.detail-title { font-size: 18px; font-weight: 700; }
+.detail-body { padding: 20px 22px; overflow-y: auto; }
+.detail-row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+.detail-label { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .35px; }
+.detail-value { font-size: 13px; overflow-wrap: anywhere; }
+.detail-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px; border-top: 1px solid var(--border); }
+.detail-modal .btn-ghost { width: auto; font-size: 24px; line-height: 1; padding: 4px 10px; }
+.status-select { max-width: 180px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-hover); color: var(--text-main); }
+.theme-toggle { min-width: 42px; }
+.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
+.inline-form .form-input { flex: 1; min-width: 160px; }
+.inline-form .btn { flex-shrink: 0; }
+#ruleTestContent { resize: vertical; font-family: 'Monaco', 'Consolas', monospace; }
+#ruleTestOutput { white-space: pre-wrap; word-break: break-word; font-size: 11px; }
+.integration-card { display: flex; flex-direction: column; gap: 12px; }
+.integration-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.integration-state.ok { color: var(--success); }
+.integration-state.off { color: var(--text-muted); }
+
+/* Light theme */
+body[data-theme="light"] { --bg-app: #f3f5f9; --bg-sidebar: #ffffff; --bg-header: #ffffff; --bg-card: #ffffff; --bg-hover: #edf1f7; --border: #d9e0ea; --text-main: #172033; --text-muted: #59677b; --text-dim: #8793a4; --glass: rgba(15,23,42,.03); --glass-hover: rgba(15,23,42,.06); --shadow: 0 8px 30px rgba(40,55,85,.12); }
+body[data-theme="light"] .sidebar { border-right-color: var(--border); }
+body[data-theme="light"] .donut-center { background: var(--bg-card); }
+body[data-theme="light"] .alert-text span { color: #7f1d1d; }
+
+@media (max-width: 1100px) {
+  .sidebar { width: 220px; }
+  .widget-grid { grid-template-columns: 1fr; }
+  .widget-lg { grid-column: span 1; }
+}
+@media (max-width: 760px) {
+  .dashboard-layout { display: block; height: auto; }
+  .sidebar { width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar-brand { padding: 14px 18px; }
+  .sidebar-nav { display: flex; overflow-x: auto; padding: 0 10px; }
+  .nav-group-title { display: none; }
+  .nav-item { width: auto; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; padding: 10px 12px; }
+  .sidebar-footer { display: none; }
+  .main-header { padding: 16px 18px; align-items: flex-start; gap: 12px; flex-direction: column; }
+  .header-actions { flex-wrap: wrap; }
+  .content-wrapper { padding: 16px 14px 28px; }
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .metric-card { padding: 14px; }
+  .metric-value { font-size: 24px; }
+  .detail-row { grid-template-columns: 1fr; gap: 4px; }
+  .detail-label { margin-bottom: 0; }
+  .section-header { align-items: flex-start; gap: 10px; flex-direction: column; }
+}
 </style>
 </head>
 <body>
 
-<!-- Login Modal -->
-<div id="loginModal" class="login-modal">
-    <div class="login-card">
-        <div class="logo" style="justify-content: center; margin-bottom: 24px;">
-            <div class="logo-icon" style="width: 32px; height: 32px; font-size: 14px;">GLM</div>
-            <div class="logo-text" style="font-size: 18px;">GitShield</div>
+<!-- Auth Screen -->
+<div id="authScreen" class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo">
+                <div class="logo-icon">GLM</div>
+                <div style="font-size: 20px; font-weight: 700; color: var(--text-main);">GitShield</div>
+            </div>
+            <div class="auth-title">Sign In</div>
+            <div class="auth-subtitle">IRM Security Dashboard</div>
         </div>
-        <div class="login-title">Sign In</div>
-        <div class="login-subtitle">IRM Dashboard Access</div>
-        <form id="loginForm">
+        <form id="loginForm" class="auth-form">
             <div class="form-group">
                 <label class="form-label">Bearer Token</label>
-                <input type="password" id="tokenInput" class="form-input" placeholder="Enter bearer token (e.g., irm-analyst-token)">
+                <input type="password" id="tokenInput" class="form-input" placeholder="Enter bearer token">
             </div>
             <button type="submit" class="btn btn-primary">Sign In</button>
         </form>
-        <div class="creds-box">
-            <b>Demo Credentials:</b><br>
-            <b>irm-analyst-token</b> - Analyst (can triage)<br>
-            <b>irm-viewer-token</b> - Viewer (read-only)<br>
-            <b>api-service-token</b> - API (read-only)<br>
-            <br><b>Or set DEMO_MODE=true</b> for no-login access
+        <div class="form-footer">
+            <div>Demo Credentials:</div>
+            <div style="margin-top: 4px;"><b>irm-analyst-token</b> — Analyst</div>
+            <div><b>irm-viewer-token</b> — Viewer</div>
+            <div><b>api-service-token</b> — API</div>
+        </div>
+        <div class="auth-toggle">
+            New to GitShield? <a href="#" onclick="toggleSignup(event)">Create account</a>
+        </div>
+        <div id="signupForm" class="auth-form" style="display:none; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px;">
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" id="signupUser" class="form-input" placeholder="Enter username">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select id="signupRole" class="form-input">
+                    <option value="viewer">Viewer</option>
+                    <option value="analyst">Analyst</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <button type="button" class="btn btn-secondary" onclick="signup()">Create Account</button>
+            <button type="button" class="btn btn-outline" onclick="toggleSignup(event)">Back to Sign In</button>
         </div>
     </div>
 </div>
 
+<!-- Dashboard App -->
 <div id="app" class="hidden">
-    <header>
-        <div class="logo">
-            <div class="logo-icon">GLM</div>
-            <div class="logo-text">GitShield</div>
-        </div>
-        <div style="display: flex; align-items: center; gap: 16px;">
-            <div class="auth-badge" id="authBadge"><div class="dot"></div>Demo Mode</div>
-            <button class="btn btn-secondary" onclick="location.reload()" style="padding: 6px 14px; font-size: 12px;">Refresh</button>
-        </div>
-    </header>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-icon">GLM</div>
+                <div>
+                    <div class="sidebar-brand-text">GitShield</div>
+                    <div class="sidebar-brand-sub">IRM Dashboard</div>
+                </div>
+            </div>
+            <nav class="sidebar-nav">
+                <div class="nav-group-title">Monitoring</div>
+                <a href="#" class="nav-item active" onclick="showSection('dashboard', this)">
+                    <span class="nav-icon">📊</span> Dashboard
+                    <span class="nav-badge">42</span>
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('findings', this)">
+                    <span class="nav-icon">🚨</span> Findings
+                    <span class="nav-badge">15</span>
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('darkweb', this)">
+                    <span class="nav-icon">🌐</span> Dark Web
+                    <span class="nav-badge">3</span>
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('audit', this)">
+                    <span class="nav-icon">📋</span> Audit Log
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('scans', this)">
+                    <span class="nav-icon">🔍</span> Scan History
+                </a>
+                <div class="nav-group-title">Operations</div>
+                <a href="#" class="nav-item" onclick="showSection('incidents', this)">
+                    <span class="nav-icon">🎯</span> Incident Campaigns
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('sla', this)">
+                    <span class="nav-icon">⏱️</span> SLA & On-call
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('remediation', this)">
+                    <span class="nav-icon">🛠️</span> Remediation
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('integrations', this)">
+                    <span class="nav-icon">🔌</span> Integrations
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('rules', this)">
+                    <span class="nav-icon">🧬</span> Detection Rules
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('nhi', this)">
+                    <span class="nav-icon">🤖</span> NHI Governance
+                </a>
+                <div class="nav-group-title">Administration</div>
+                <a href="#" class="nav-item" onclick="showSection('users', this)">
+                    <span class="nav-icon">👥</span> Users
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('offboarded', this)">
+                    <span class="nav-icon">🚪</span> Offboarded Users
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('settings', this)">
+                    <span class="nav-icon">⚙️</span> Settings
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('compliance', this)">
+                    <span class="nav-icon">📋</span> Compliance
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-badge">
+                    <div class="user-dot"></div>
+                    <div class="user-text" id="sidebarUser">Demo User</div>
+                </div>
+                <button class="btn-logout" onclick="logout()">Sign Out</button>
+            </div>
+        </aside>
 
-    <div class="alert-banner" id="alertBanner" style="display:none;">
-        <div class="alert-icon">!</div>
-        <div class="alert-text">
-            <strong id="alertStrong">ATTENTION:</strong> <span id="alertSpan"></span>
-        </div>
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-title">
+                    <h1 id="pageTitle">Dashboard</h1>
+                    <p id="pageSubtitle">Overview of data leakage findings</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-secondary" onclick="loadData()">Refresh</button>
+                    <button class="btn btn-primary" onclick="triggerScan()">New Scan</button>
+                    <button class="btn btn-outline" onclick="exportEvidencePackage()">Export</button>
+                    <button class="btn btn-secondary theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark theme">☀</button>
+                </div>
+            </header>
+            <div class="content-wrapper">
+                <div id="section-dashboard" class="section-content fade-in">
+                    <div class="section-header">
+                        <div>
+                            <div class="section-title"><span class="section-icon icon-critical">📊</span> Dashboard</div>
+                            <div class="section-subtitle">Real-time data leakage monitoring overview</div>
+                        </div>
+                        <div class="section-actions">
+                            <button class="btn btn-primary btn-sm" onclick="loadData()">Refresh Data</button>
+                        </div>
+                    </div>
+                    <div class="alert-banner" id="alertBanner" style="display:none;">
+                        <div class="alert-icon">!</div>
+                        <div class="alert-text"><strong id="alertStrong">ATTENTION:</strong> <span id="alertSpan">Critical findings require immediate IRM attention.</span></div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">Total Findings</div>
+                            <div class="metric-value" id="metricFindings">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Critical</div>
+                            <div class="metric-value" id="metricCritical" style="color: #fca5a5;">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">High</div>
+                            <div class="metric-value" id="metricHigh" style="color: #fdba74;">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Medium</div>
+                            <div class="metric-value" id="metricMedium" style="color: #fcd34d;">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Dark Web</div>
+                            <div class="metric-value" id="metricDW" style="color: #93c5fd;">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Avg Risk Score</div>
+                            <div class="metric-value" id="metricAvgRisk" style="color: #d8b4fe;">0</div>
+                        </div>
+                    </div>
+                    <div class="widget-grid">
+                        <div class="widget widget-lg">
+                            <div class="widget-header">
+                                <div class="widget-title">Event Volume - 24h</div>
+                                <div class="widget-actions">
+                                    <button class="btn btn-ghost btn-sm">Last 24h</button>
+                                    <button class="btn btn-ghost btn-sm">Last 7d</button>
+                                </div>
+                            </div>
+                            <div class="line-chart"><svg id="chartVolume" width="100%" height="200"></svg></div>
+                        </div>
+                        <div class="widget">
+                            <div class="widget-header"><div class="widget-title">Findings by Severity</div></div>
+                            <div class="donut-chart">
+                                <div class="donut-ring" id="chartSevRing"></div>
+                                <div class="donut-center"><div class="donut-value" id="chartSevValue">0</div><div class="donut-label">Total</div></div>
+                                <div class="donut-legend" id="chartSevLegend"></div>
+                            </div>
+                        </div>
+                        <div class="widget">
+                            <div class="widget-header"><div class="widget-title">Findings by Category</div></div>
+                            <div class="donut-chart">
+                                <div class="donut-ring" id="chartCatRing"></div>
+                                <div class="donut-center"><div class="donut-value" id="chartCatValue">0</div><div class="donut-label">Total</div></div>
+                                <div class="donut-legend" id="chartCatLegend"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th style="width: 10%">Severity</th><th style="width: 10%">Risk Score</th><th style="width: 14%">Company User</th><th style="width: 12%">GitHub User</th><th style="width: 18%">Repository</th><th style="width: 16%">File</th><th style="width: 14%">Rule Detected</th><th style="width: 12%">Status</th><th style="width: 14%">First Seen</th></tr>
+                            </thead>
+                            <tbody id="findingsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div id="section-findings" class="section-content hidden">
+                    <div class="section-header">
+                        <div>
+                            <div class="section-title"><span class="section-icon icon-critical">🚨</span> Active Findings</div>
+                            <div class="section-subtitle">Search, filter, and triage data leakage findings</div>
+                        </div>
+                        <div class="section-actions">
+                            <button class="btn btn-outline btn-sm" onclick="exportFindingsCsv()">Export CSV</button>
+                            <button class="btn btn-secondary" onclick="loadData()">Refresh</button>
+                        </div>
+                    </div>
+                    <div class="workspace-toolbar">
+                        <div class="toolbar-search">
+                            <input id="findingSearch" class="form-input" type="search" placeholder="Search repository, file, rule, or user..." oninput="findingFilters.search = this.value.toLowerCase(); findingFilters.page = 1; applyFindingFilters();">
+                        </div>
+                        <select id="severityFilter" class="form-input toolbar-select" onchange="findingFilters.severity = this.value; findingFilters.page = 1; applyFindingFilters();">
+                            <option value="">All severities</option>
+                            <option value="critical">Critical</option>
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select>
+                        <select id="statusFilter" class="form-input toolbar-select" onchange="findingFilters.status = this.value; findingFilters.page = 1; applyFindingFilters();">
+                            <option value="">All statuses</option>
+                            <option value="new">New</option>
+                            <option value="triaged">Triaged</option>
+                            <option value="notified">Notified</option>
+                            <option value="remediated">Remediated</option>
+                            <option value="false_positive">False positive</option>
+                            <option value="reopened">Reopened</option>
+                        </select>
+                        <span class="result-count" id="findingResultCount">0 results</span>
+                    </div>
+                    <div class="table-wrap table-scroll">
+                        <table>
+                            <thead><tr><th style="width: 9%">Severity</th><th style="width: 8%">Risk</th><th style="width: 12%">Company User</th><th style="width: 10%">GitHub User</th><th style="width: 16%">Repository</th><th style="width: 14%">File</th><th style="width: 12%">Rule</th><th style="width: 11%">Status</th><th style="width: 10%">First Seen</th><th style="width: 8%">Action</th></tr></thead>
+                            <tbody id="findingsTable2"></tbody>
+                        </table>
+                        <div class="pagination">
+                            <span id="findingPageInfo">Page 1</span>
+                            <div class="pagination-actions">
+                                <button class="btn btn-secondary btn-sm" onclick="changeFindingPage(-1)">Previous</button>
+                                <button class="btn btn-secondary btn-sm" onclick="changeFindingPage(1)">Next</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="section-darkweb" class="section-content hidden">
+                    <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">🌐</span> Dark Web Correlation</div><div class="section-subtitle">Approved threat-intel provider matches</div></div></div>
+                    <div class="table-wrap"><table><thead><tr><th style="width: 16%">Provider</th><th style="width: 20%">Alert ID</th><th style="width: 18%">Indicator Type</th><th style="width: 26%">Matched Finding</th><th style="width: 10%">Confidence</th><th style="width: 10%">Correlation</th></tr></thead><tbody id="dwTable"></tbody></table></div>
+                </div>
+                <div id="section-audit" class="section-content hidden">
+                    <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">📋</span> Audit Log</div><div class="section-subtitle">System audit trail and analyst actions</div></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadAudit()">Refresh</button></div></div>
+                    <div class="table-wrap"><table><thead><tr><th style="width: 18%">Time</th><th style="width: 14%">Actor</th><th style="width: 20%">Event</th><th style="width: 14%">Entity Type</th><th style="width: 14%">Entity ID</th><th style="width: 20%">Details</th></tr></thead><tbody id="auditTable"></tbody></table></div>
+                </div>
+                <div id="section-scans" class="section-content hidden">
+                    <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">🔍</span> Scan History</div><div class="section-subtitle">Historical scan runs and results</div></div><div class="section-actions"><button class="btn btn-primary" onclick="triggerScan()">New Scan</button><button class="btn btn-secondary" onclick="loadScans()">Refresh</button></div></div>
+                    <div class="table-wrap"><table><thead><tr><th style="width: 18%">Scan ID</th><th style="width: 18%">Started At</th><th style="width: 14%">Status</th><th style="width: 12%">Users</th><th style="width: 12%">Repos</th><th style="width: 12%">Files</th><th style="width: 14%">Findings</th></tr></thead><tbody id="scansTable"></tbody></table></div>
+                </div>
+                                <div id="section-users" class="section-content hidden">
+                    <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">👥</span> Monitored Users</div><div class="section-subtitle">Approved employee personal/public GitHub accounts under monitoring</div></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadUsers()">Refresh</button></div></div>
+                    <div class="settings-card">
+                        <div class="settings-title">Add approved GitHub account</div>
+                        <div class="inline-form">
+                            <input id="monitorGithub" class="form-input" placeholder="GitHub username (e.g. bhabex0)">
+                            <input id="monitorCompanyId" class="form-input" placeholder="Company user ID">
+                            <input id="monitorEmail" class="form-input" placeholder="Email (optional)">
+                        </div>
+                        <div class="inline-form" style="margin-top:10px">
+                            <input id="monitorDept" class="form-input" placeholder="Department">
+                            <input id="monitorApprovedBy" class="form-input" placeholder="Approved by">
+                            <button class="btn btn-secondary" onclick="verifyGithubHandle()">Verify Handle</button>
+                            <button class="btn btn-primary" onclick="addMonitoredUser()">Add & Approve</button>
+                        </div>
+                        <div id="githubProfilePreview" style="margin-top:10px; color:var(--text-muted); font-size:13px;"></div>
+                        <small style="color:var(--text-muted)">Added users are stored as approved monitored accounts and included in scans (DB active users + config).</small>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">Bulk CSV import (approved personal accounts)</div>
+                        <div style="margin-bottom:10px; color:var(--text-muted); font-size:13px;">Columns: <code>github_username,company_user_id,email,department,approved_by,approved_at</code></div>
+                        <textarea id="monitorCsvInput" class="form-input" style="min-height:110px; width:100%; font-family:monospace;" placeholder="github_username,company_user_id,email,department,approved_by,approved_at&#10;bhabex0,43708,employee@example.com,Cybersecurity,security-manager,2026-12-10"></textarea>
+                        <div style="margin-top:10px; display:flex; gap:10px; align-items:center;">
+                            <button class="btn btn-primary" onclick="importMonitoredUsersCsv()">Import CSV</button>
+                            <span id="csvImportResult" style="color:var(--text-muted); font-size:13px;"></span>
+                        </div>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th style="width: 16%">Company User ID</th><th style="width: 16%">GitHub Username</th><th style="width: 20%">Email</th><th style="width: 14%">Department</th><th style="width: 10%">Status</th><th style="width: 10%">Findings</th></tr></thead><tbody id="usersTable"></tbody></table></div>
+                </div>
+<div id="section-settings" class="section-content hidden">
+                    <div class="settings-grid">
+                        <div class="settings-card"><div class="settings-title">🔔 Alerting</div><div class="setting-row"><span class="setting-label">Email Alerts</span><div class="setting-value">Enabled</div></div><div class="setting-row"><span class="setting-label">Min Severity</span><div class="setting-value">Medium</div></div><div class="setting-row"><span class="setting-label">SMTP Host</span><div class="setting-value" id="settingSmtpHost">-</div></div><div class="setting-row"><span class="setting-label">Recipients</span><div class="setting-value" id="settingRecipients">-</div></div><div class="setting-row"><span class="setting-label">Enable Alerting</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div></div>
+                        <div class="settings-card"><div class="settings-title">🔍 Detection</div><div class="setting-row"><span class="setting-label">Entropy Analysis</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Entropy Threshold</span><div class="setting-value" id="settingEntropy">3.5</div></div><div class="setting-row"><span class="setting-label">Max File Size (KB)</span><div class="setting-value" id="settingMaxSize">512</div></div><div class="setting-row"><span class="setting-label">Verify Credentials</span><label class="toggle"><input type="checkbox"><div class="toggle-slider"></div></label></div></div>
+                        <div class="settings-card"><div class="settings-title">🐙 GitHub</div><div class="setting-row"><span class="setting-label">Token Configured</span><div class="setting-value" id="settingToken">-</div></div><div class="setting-row"><span class="setting-label">Webhook Secret</span><div class="setting-value" id="settingWebhook">-</div></div></div>
+                        <div class="settings-card"><div class="settings-title">📋 Compliance</div><div class="setting-row"><span class="setting-label">GDPR</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">SOC2</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">HIPAA</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Data Minimization</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Redaction</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div></div>
+                        <div class="settings-card"><div class="settings-title">🛡️ External Scanners</div><div class="setting-row"><span class="setting-label">Enable All External</span><label class="toggle"><input type="checkbox" id="toggleExtScanners"><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Gitleaks</span><span class="setting-value" id="extGitleaks">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">TruffleHog</span><span class="setting-value" id="extTrufflehog">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Semgrep</span><span class="setting-value" id="extSemgrep">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Detect-Secrets</span><span class="setting-value" id="extDetectSecrets">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Bandit (Python)</span><span class="setting-value" id="extBandit">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Safety (Python deps)</span><span class="setting-value" id="extSafety">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">pip-audit</span><span class="setting-value" id="extPipAudit">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Reposilint</span><span class="setting-value" id="extReposilint">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Hadolint (Docker)</span><span class="setting-value" id="extHadolint">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">GitSecret</span><span class="setting-value" id="extGitSecret">❌ Not installed</span></div></div>
+                    </div>
+                </div>
+                <div id="section-compliance" class="section-content hidden">
+                    <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">📋</span> Compliance Reports</div><div class="section-subtitle">GDPR, SOC2 Type II, HIPAA compliance reporting</div></div><div class="section-actions"><button class="btn btn-primary btn-sm" onclick="generateComplianceReport('gdpr')">GDPR Report</button><button class="btn btn-primary btn-sm" onclick="generateComplianceReport('soc2')">SOC2 Report</button><button class="btn btn-primary btn-sm" onclick="generateComplianceReport('hipaa')">HIPAA Report</button><button class="btn btn-secondary btn-sm" onclick="exportEvidencePackage()">Export Evidence Package</button></div></div>
+                    <div class="settings-card"><div class="settings-title">Compliance Report Generator</div><p>Generate compliance reports for GDPR, SOC2 Type II, and HIPAA audits. Reports include severity breakdowns, category analysis, critical findings detail, and remediation recommendations.</div><div class="setting-row"><span class="setting-label">Available Frameworks</span><div class="setting-value">GDPR • SOC2 Type II • HIPAA</div></div><div class="setting-row"><span class="setting-label">Data Retention</span><div class="setting-value">90 days findings, 1 year audit log</div></div><div class="setting-row"><span class="setting-label">Evidence Package</span><div class="setting-value">Full findings + scans + audit log</div></div></div>
+                    <div class="table-wrap"><table><thead><tr><th style="width: 25%">Framework</th><th style="width: 20%">Status</th><th style="width: 15%">Critical</th><th style="width: 15%">High</th><th style="width: 15%">Medium</th><th style="width: 10%">Remediated</th></tr></thead><tbody id="complianceTable"><tr><td>GDPR</td><td><span class="badge badge-stat-new">Pending</span></td><td>-</td><td>-</td><td>-</td><td>-</td></tr><tr><td>SOC2 Type II</td><td><span class="badge badge-stat-new">Pending</span></td><td>-</td><td>-</td><td>-</td><td>-</td></tr><tr><td>HIPAA</td><td><span class="badge badge-stat-new">Pending</span></td><td>-</td><td>-</td><td>-</td><td>-</td></tr></tbody></table></div>
+                </div>
+                <div id="section-offboarded" class="section-content hidden">
+                    <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">🚪</span> Offboarded Users</div><div class="section-subtitle">Monitored users who are no longer active</div></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadOffboardedUsers()">Refresh</button></div></div>
+                    <div class="table-wrap"><table><thead><tr><th style="width: 16%">Company User ID</th><th style="width: 16%">GitHub Username</th><th style="width: 20%">Email</th><th style="width: 14%">Department</th><th style="width: 10%">Status</th><th style="width: 10%">Findings</th><th style="width: 14%">Action</th></tr></thead><tbody id="offboardedTable"></tbody></table></div>
+                </div>
+
+                <div id="section-incidents" class="section-content hidden">
+                    <div class="section-header">
+                        <div><div class="section-title"><span class="section-icon">🎯</span> Incident Campaigns</div><div class="section-subtitle">Coordinate investigation and remediation across finding groups</div></div>
+                        <div class="section-actions"><button class="btn btn-secondary" onclick="loadIncidents()">Refresh</button></div>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">Create incident campaign</div>
+                        <div class="inline-form">
+                            <input id="incidentName" class="form-input" placeholder="Campaign name (e.g. Q4 exposed credentials)">
+                            <select id="incidentSeverity" class="form-input"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+                            <input id="incidentSla" class="form-input" type="number" min="1" max="365" value="7" title="SLA days">
+                            <input id="incidentLimit" class="form-input" type="number" min="1" max="200" value="50" title="Maximum findings">
+                            <button class="btn btn-primary" onclick="createIncident()">Create Campaign</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>Campaign</th><th>Owner</th><th>Assignee</th><th>Priority</th><th>Status</th><th>Findings</th><th>Progress</th><th>SLA</th></tr></thead><tbody id="incidentsTable"></tbody></table></div>
+                </div>
+
+                <div id="section-sla" class="section-content hidden">
+                    <div class="section-header">
+                        <div><div class="section-title"><span class="section-icon">⏱️</span> SLA & On-call</div><div class="section-subtitle">Detection/remediation timing, breach visibility, and escalation coverage</div></div>
+                        <div class="section-actions"><button class="btn btn-secondary" onclick="loadSla()">Refresh</button></div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-card"><div class="metric-label">Total Findings</div><div class="metric-value" id="slaTotal">0</div></div>
+                        <div class="metric-card"><div class="metric-label">Avg MTTD (hours)</div><div class="metric-value" id="slaMttd">0</div></div>
+                        <div class="metric-card"><div class="metric-label">Avg MTTR (hours)</div><div class="metric-value" id="slaMttr">0</div></div>
+                        <div class="metric-card"><div class="metric-label">SLA Compliance</div><div class="metric-value" id="slaCompliance">0%</div></div>
+                        <div class="metric-card"><div class="metric-label">SLA Breaches</div><div class="metric-value" id="slaBreaches">0</div></div>
+                    </div>
+                    <div class="settings-grid">
+                        <div class="settings-card">
+                            <div class="settings-title">On-call rotation</div>
+                            <div class="setting-row"><span class="setting-label">Current</span><strong id="oncallCurrent">-</strong></div>
+                            <div class="setting-row"><span class="setting-label">Next</span><span id="oncallNext">-</span></div>
+                            <div class="setting-row"><span class="setting-label">Last rotation</span><span id="oncallLast">-</span></div>
+                            <button class="btn btn-primary btn-sm" onclick="rotateOncall()">Rotate On-call</button>
+                        </div>
+                        <div class="settings-card">
+                            <div class="settings-title">Open escalations</div>
+                            <div class="table-wrap"><table><thead><tr><th>Finding</th><th>Severity</th><th>Level</th><th>Escalated To</th><th>Created</th></tr></thead><tbody id="escalationsTable"></tbody></table></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="section-remediation" class="section-content hidden">
+                    <div class="section-header">
+                        <div><div class="section-title"><span class="section-icon">🛠️</span> Remediation</div><div class="section-subtitle">Create and track credential-remediation plans without unsafe automatic revocation</div></div>
+                        <div class="section-actions"><button class="btn btn-secondary" onclick="loadRemediation()">Refresh</button></div>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">Open critical/high findings</div>
+                        <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Rule</th><th>Repository</th><th>File</th><th>Status</th><th>Action</th></tr></thead><tbody id="remediationFindingsTable"></tbody></table></div>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">Remediation action history</div>
+                        <div class="table-wrap"><table><thead><tr><th>Finding</th><th>Target</th><th>Status</th><th>Actor</th><th>Created</th><th>Detail</th></tr></thead><tbody id="remediationActionsTable"></tbody></table></div>
+                    </div>
+                </div>
+
+                <div id="section-integrations" class="section-content hidden">
+                    <div class="section-header">
+                        <div><div class="section-title"><span class="section-icon">🔌</span> Integrations</div><div class="section-subtitle">Configuration and delivery checks for IRM channels and external systems</div></div>
+                        <div class="section-actions"><button class="btn btn-secondary" onclick="loadIntegrations()">Refresh</button></div>
+                    </div>
+                    <div class="settings-grid" id="integrationCards"></div>
+                </div>
+
+                <div id="section-rules" class="section-content hidden">
+                    <div class="section-header">
+                        <div><div class="section-title"><span class="section-icon">🧬</span> Detection Rules</div><div class="section-subtitle">Manage regex rules and test them against sample content</div></div>
+                        <div class="section-actions"><button class="btn btn-secondary" onclick="loadRules()">Refresh</button></div>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">Rule test bench</div>
+                        <textarea id="ruleTestContent" class="form-input" rows="5" placeholder="Paste sample content to test all detection rules..."></textarea>
+                        <div class="inline-form" style="margin-top:10px"><button class="btn btn-primary" onclick="testRules()">Run Detection Test</button><span id="ruleTestResult" class="result-count"></span></div>
+                        <pre id="ruleTestOutput" class="empty-state" style="text-align:left;max-height:260px;overflow:auto"></pre>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">Add custom rule</div>
+                        <div class="inline-form">
+                            <input id="customRuleId" class="form-input" placeholder="ID (CUSTOM-001)">
+                            <input id="customRuleName" class="form-input" placeholder="Rule name">
+                            <select id="customRuleSeverity" class="form-input"><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option><option value="low">Low</option></select>
+                        </div>
+                        <div class="inline-form" style="margin-top:10px">
+                            <input id="customRuleCategory" class="form-input" placeholder="Category (secret/pii/customer_data)">
+                            <input id="customRulePattern" class="form-input" placeholder="Regex pattern">
+                            <button class="btn btn-primary" onclick="createCustomRule()">Save Rule</button>
+                        </div>
+                    </div>
+                    <div class="settings-card">
+                        <div class="settings-title">False-positive allowlist</div>
+                        <div class="inline-form">
+                            <input id="allowRuleId" class="form-input" placeholder="Rule ID (e.g. SEC-001 or *)">
+                            <input id="allowPath" class="form-input" placeholder="File path contains (optional)">
+                            <input id="allowEvidence" class="form-input" placeholder="Evidence contains (optional)">
+                        </div>
+                        <div class="inline-form" style="margin-top:10px">
+                            <input id="allowReason" class="form-input" placeholder="Reason / ticket">
+                            <button class="btn btn-primary" onclick="addAllowlistEntry()">Add Allowlist Entry</button>
+                            <button class="btn btn-secondary" onclick="loadAllowlist()">Refresh</button>
+                        </div>
+                        <div class="table-wrap"><table><thead><tr><th>Rule</th><th>Path contains</th><th>Evidence contains</th><th>Reason</th><th>Action</th></tr></thead><tbody id="allowlistTable"></tbody></table></div>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Severity</th><th>Pattern</th></tr></thead><tbody id="rulesTable"></tbody></table></div>
+                </div>
+
+                <div id="section-nhi" class="section-content hidden">
+                    <div class="section-header">
+                        <div><div class="section-title"><span class="section-icon">🤖</span> NHI Governance</div><div class="section-subtitle">Non-human identity inventory, ownership, criticality, and rotation posture</div></div>
+                        <div class="section-actions"><button class="btn btn-secondary" onclick="loadNhi()">Refresh</button></div>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-card"><div class="metric-label">Credentials</div><div class="metric-value" id="nhiTotal">0</div></div>
+                        <div class="metric-card"><div class="metric-label">Live Active</div><div class="metric-value" id="nhiLive">0</div></div>
+                        <div class="metric-card"><div class="metric-label">Critical</div><div class="metric-value" id="nhiCritical">0</div></div>
+                        <div class="metric-card"><div class="metric-label">Due For Rotation</div><div class="metric-value" id="nhiDue">0</div></div>
+                        <div class="metric-card"><div class="metric-label">Revoked</div><div class="metric-value" id="nhiRevoked">0</div></div>
+                    </div>
+                    <div class="settings-grid">
+                        <div class="settings-card"><div class="settings-title">Credentials by type</div><div class="table-wrap"><table><thead><tr><th>Type</th><th>Count</th></tr></thead><tbody id="nhiTypeTable"></tbody></table></div></div>
+                        <div class="settings-card"><div class="settings-title">Credentials by criticality</div><div class="table-wrap"><table><thead><tr><th>Criticality</th><th>Count</th></tr></thead><tbody id="nhiCriticalityTable"></tbody></table></div></div>
+                    </div>
+                </div>
+            </div>
+        </main>
     </div>
+</div>
 
-    <div class="metrics-grid">
-        <div class="metric-card">
-            <div class="metric-label">Total Findings</div>
-            <div class="metric-value" id="metricFindings">0</div>
-            <div class="metric-trend"><span class="trend-up" id="metricFindingsTrend">▲ 0 new</span></div>
+<!-- Finding detail modal -->
+<div id="detailModal" class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" onclick="if(event.target===this)closeDetailModal()">
+    <div class="detail-card">
+        <div class="detail-header">
+            <div class="detail-title" id="detailTitle">Finding Details</div>
+            <button class="btn-ghost" type="button" aria-label="Close" onclick="closeDetailModal()">&times;</button>
         </div>
-        <div class="metric-card">
-            <div class="metric-label">Critical</div>
-            <div class="metric-value" id="metricCritical" style="color: #fecaca;">0</div>
+        <div class="detail-body" id="detailBody"></div>
+        <div class="detail-actions">
+            <button class="btn btn-secondary" type="button" onclick="closeDetailModal()">Close</button>
+            <button class="btn btn-primary" type="button" onclick="triageFromDetail()">Update Status</button>
         </div>
-        <div class="metric-card">
-            <div class="metric-label">High</div>
-            <div class="metric-value" id="metricHigh" style="color: #fed7aa;">0</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Medium</div>
-            <div class="metric-value" id="metricMedium" style="color: #fde68a;">0</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Dark Web Matches</div>
-            <div class="metric-value" id="metricDW" style="color: #fca5a5;">0</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Avg Risk Score</div>
-            <div class="metric-value" id="metricAvgRisk" style="color: #fca5a5;">0</div>
-        </div>
-    </div>
-
-    <div class="section">
-        <div class="section-header">
-            <div class="section-title"><span class="section-icon icon-critical">🚨</span>Active Data Leakage Findings</div>
-            <button class="btn btn-secondary" onclick="loadData()" style="padding: 6px 14px; font-size: 12px;">Refresh</button>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width: 10%">Severity</th>
-                        <th style="width: 10%">Risk Score</th>
-                        <th style="width: 14%">Company User</th>
-                        <th style="width: 12%">GitHub User</th>
-                        <th style="width: 18%">Repository</th>
-                        <th style="width: 16%">File</th>
-                        <th style="width: 14%">Rule Detected</th>
-                        <th style="width: 12%">Status</th>
-                        <th style="width: 14%">First Seen</th>
-                    </tr>
-                </thead>
-                <tbody id="findingsTable">
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="section">
-        <div class="section-header">
-            <div class="section-title"><span class="section-icon icon-info">🌐</span>Dark Web Correlation (Approved Providers)</div>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width: 16%">Provider</th>
-                        <th style="width: 20%">Alert ID</th>
-                        <th style="width: 18%">Indicator Type</th>
-                        <th style="width: 26%">Matched GitHub Finding</th>
-                        <th style="width: 10%">Confidence</th>
-                        <th style="width: 10%">Correlation</th>
-                    </tr>
-                </thead>
-                <tbody id="dwTable">
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="footer">
-        <div>GitShield v0.2.0 &nbsp;|&nbsp; Internal Security Tool</div>
-        <div>IRM Alerting • SHA-256 Hash Tracking • Audit Logging • Dark Web Integration • Risk Scoring</div>
     </div>
 </div>
 
@@ -212,32 +775,23 @@
 const API_BASE = '';
 let authToken = null;
 let demoMode = false;
+let allFindings = [];
+let findingFilters = { search: '', severity: '', status: '', page: 1, perPage: 20 };
 
 async function init() {
     try {
         const health = await fetch(API_BASE + '/api/health');
         const h = await health.json();
     } catch(e) {}
-
     const token = localStorage.getItem('glm_token');
     if (token) {
         authToken = token;
-        document.getElementById('loginModal').classList.add('hidden');
+        document.getElementById('authScreen').style.display = 'none';
         document.getElementById('app').classList.remove('hidden');
-        document.getElementById('authBadge').innerHTML = '<div class="dot"></div>Authenticated';
+        document.getElementById('sidebarUser').textContent = 'Authenticated';
         loadData();
     } else {
-        try {
-            const res = await fetch(API_BASE + '/api/findings?limit=1');
-            if (res.ok) {
-                document.getElementById('loginModal').classList.add('hidden');
-                document.getElementById('app').classList.remove('hidden');
-                document.getElementById('authBadge').innerHTML = '<div class="dot"></div>Demo Mode';
-                loadData();
-                return;
-            }
-        } catch(e) {}
-        document.getElementById('loginModal').classList.remove('hidden');
+        document.getElementById('authScreen').style.display = 'flex';
         document.getElementById('app').classList.add('hidden');
     }
 }
@@ -247,27 +801,493 @@ document.getElementById('loginForm').onsubmit = async (e) => {
     const token = document.getElementById('tokenInput').value.trim();
     if (!token) return;
     try {
-        const res = await fetch(API_BASE + '/api/findings?limit=1', {
-            headers: { 'Authorization': 'Bearer ' + token }
-        });
+        const res = await fetch(API_BASE + '/api/findings?limit=1', { headers: { 'Authorization': 'Bearer ' + token } });
         if (res.ok) {
             authToken = token;
             localStorage.setItem('glm_token', token);
-            document.getElementById('loginModal').classList.add('hidden');
+            document.getElementById('authScreen').style.display = 'none';
             document.getElementById('app').classList.remove('hidden');
-            document.getElementById('authBadge').innerHTML = '<div class="dot"></div>Authenticated (' + token + ')';
+            document.getElementById('sidebarUser').textContent = 'Authenticated';
             loadData();
         } else {
             alert('Invalid token. Try: irm-analyst-token, irm-viewer-token, or api-service-token');
         }
-    } catch(err) {
-        alert('Connection error. Is the server running?');
-    }
+    } catch(err) { alert('Connection error. Is the server running?'); }
 };
+
+function toggleSignup(e) {
+    e.preventDefault();
+    const loginForm = document.getElementById('loginForm');
+    const signupForm = document.getElementById('signupForm');
+    if (signupForm.style.display === 'none') {
+        loginForm.style.display = 'none';
+        signupForm.style.display = 'block';
+        document.querySelector('.auth-title').textContent = 'Create Account';
+    } else {
+        loginForm.style.display = 'block';
+        signupForm.style.display = 'none';
+        document.querySelector('.auth-title').textContent = 'Sign In';
+    }
+}
+
+async function signup() {
+    const user = document.getElementById('signupUser').value.trim();
+    const role = document.getElementById('signupRole').value;
+    if (!user) return alert('Enter a username');
+    try {
+        const res = await fetch(API_BASE + '/api/users/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user, role: role })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            authToken = data.token;
+            localStorage.setItem('glm_token', authToken);
+            alert(data.message + '\n\nYour one-time token:\n' + authToken);
+            document.getElementById('authScreen').style.display = 'none';
+            document.getElementById('app').classList.remove('hidden');
+            document.getElementById('sidebarUser').textContent = data.username;
+            loadData();
+        } else {
+            alert(data.detail || 'Signup failed');
+        }
+    } catch(e) { alert('Connection error'); }
+}
+
+function logout() {
+    authToken = null;
+    localStorage.removeItem('glm_token');
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('tokenInput').value = '';
+    document.getElementById('loginForm').style.display = 'block';
+    document.getElementById('signupForm').style.display = 'none';
+    document.querySelector('.auth-title').textContent = 'Sign In';
+}
+
+async function loadAudit() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/audit?limit=50', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('auditTable');
+        tbody.innerHTML = '';
+        (data.items || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.event_time || 'N/A'}</td><td>${item.actor || 'N/A'}</td><td>${item.event_type || 'N/A'}</td><td>${item.entity_type || 'N/A'}</td><td>${item.entity_id || 'N/A'}</td><td>${item.details_json ? item.details_json.substring(0, 80) : ''}</td>`;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error('Error loading audit:', e); }
+}
+
+async function loadScans() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/scans', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('scansTable');
+        tbody.innerHTML = '';
+        (data.items || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.scan_uuid || item.id || 'N/A'}</td><td>${item.started_at || 'N/A'}</td><td><span class="status-badge status-${item.status || 'new'}">${item.status || 'N/A'}</span></td><td>${item.total_users || 0}</td><td>${item.total_repos || 0}</td><td>${item.total_files || 0}</td><td>${item.total_findings || 0}</td>`;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error('Error loading scans:', e); }
+}
+
+async function loadUsers() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/users', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('usersTable');
+        tbody.innerHTML = '';
+        (data.items || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.company_user_id || 'N/A'}</td><td><a href="https://github.com/${item.github_username}" target="_blank" rel="noopener">${item.github_username || 'N/A'}</a></td><td>${item.email || 'N/A'}</td><td>${item.department || 'N/A'}</td><td><span class="status-badge status-${item.status || 'new'}">${item.status || 'N/A'}</span></td><td>${item.finding_count || 0}</td>`;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error('Error loading users:', e); }
+}
+
+async function verifyGithubHandle() {
+    const username = document.getElementById('monitorGithub').value.trim();
+    const preview = document.getElementById('githubProfilePreview');
+    if (!username) { preview.textContent = 'Enter a GitHub username first.'; return; }
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    preview.textContent = 'Verifying GitHub handle...';
+    try {
+        const res = await fetch(API_BASE + '/api/github/profile/' + encodeURIComponent(username), { headers });
+        const data = await res.json();
+        if (!res.ok) { preview.textContent = data.detail || 'Verification failed'; return; }
+        if (!data.exists) { preview.textContent = `No public GitHub profile found for "${username}".`; return; }
+        const p = data.profile || {};
+        preview.innerHTML = `Verified: <a href="${p.html_url || '#'}" target="_blank" rel="noopener">${p.login || username}</a> (${p.type || 'User'})` +
+            (p.name ? ` - ${p.name}` : '') +
+            ` | public repos: ${p.public_repos ?? 'n/a'} | followers: ${p.followers ?? 'n/a'}`;
+        if (!document.getElementById('monitorCompanyId').value.trim()) document.getElementById('monitorCompanyId').value = (p.login || username).toUpperCase();
+    } catch (e) { preview.textContent = 'Verification error: ' + e.message; }
+}
+
+async function addMonitoredUser() {
+    const body = {
+        github_username: document.getElementById('monitorGithub').value.trim(),
+        company_user_id: document.getElementById('monitorCompanyId').value.trim(),
+        email: document.getElementById('monitorEmail').value.trim(),
+        department: document.getElementById('monitorDept').value.trim(),
+        approved_by: document.getElementById('monitorApprovedBy').value.trim(),
+    };
+    if (!body.github_username) return alert('GitHub username is required');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/monitored-users', { method: 'POST', headers, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || 'Unable to add monitored user');
+        ['monitorGithub','monitorCompanyId','monitorEmail','monitorDept','monitorApprovedBy'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('githubProfilePreview').textContent = `Added approved monitored account: ${data.github_username}`;
+        loadUsers();
+    } catch(e) { alert('Unable to add monitored user: ' + e.message); }
+}
+
+async function importMonitoredUsersCsv() {
+    const csv_text = document.getElementById('monitorCsvInput').value;
+    if (!csv_text.trim()) return alert('Paste CSV content first');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    const result = document.getElementById('csvImportResult');
+    result.textContent = 'Importing...';
+    try {
+        const res = await fetch(API_BASE + '/api/monitored-users/import-csv', { method: 'POST', headers, body: JSON.stringify({ csv_text }) });
+        const data = await res.json();
+        if (!res.ok) { result.textContent = data.detail || 'Import failed'; return; }
+        result.textContent = `Imported ${data.imported} user(s)` + ((data.errors || []).length ? `, ${data.errors.length} error(s)` : '');
+        if ((data.errors || []).length) console.warn('CSV import errors', data.errors);
+        loadUsers();
+    } catch (e) { result.textContent = 'Import error: ' + e.message; }
+}
+
+async function loadOffboardedUsers() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/users/offboarded', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('offboardedTable');
+        tbody.innerHTML = '';
+        (data.items || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.company_user_id || 'N/A'}</td><td>${item.github_username || 'N/A'}</td><td>${item.email || 'N/A'}</td><td>${item.department || 'N/A'}</td><td><span class="status-badge status-${item.status || 'offboarded'}">${item.status || 'N/A'}</span></td><td>${item.finding_count || 0}</td><td><button class="btn btn-sm btn-secondary" onclick="offboardUser(${item.id})">Re-activate</button></td>`;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error('Error loading offboarded users:', e); }
+}
+
+async function offboardUser(userId) {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/users/' + userId + '/offboard', {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reactivate' })
+        });
+        if (res.ok) { alert('User re-activated'); loadOffboardedUsers(); }
+    } catch(e) { console.error('Error:', e); }
+}
+
+async function loadIncidents() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/incidents', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('incidentsTable');
+        tbody.innerHTML = '';
+        (data.items || []).forEach(item => {
+            const tr = document.createElement('tr');
+            const statusClass = item.status === 'complete' ? 'remediated' : item.status === 'in_progress' ? 'triaged' : 'new';
+            tr.innerHTML = `<td><strong>${item.name}</strong><br><small>${item.description || ''}</small></td><td>${item.owner_team}</td><td>${item.assignee || '-'}</td><td>${item.priority}</td><td><span class="status-badge status-${statusClass}">${item.status}</span></td><td>${item.total_findings}</td><td>${item.remediation_rate}% (${item.remediated_findings}/${item.total_findings})</td><td>${item.overdue ? '<span class="badge badge-sev-critical">Overdue</span>' : item.sla_days + ' days'}</td>`;
+            tbody.appendChild(tr);
+        });
+        if (!(data.items || []).length) tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No incident campaigns yet. Create one above.</td></tr>';
+    } catch(e) { console.error('Error loading incidents:', e); }
+}
+
+async function createIncident() {
+    const name = document.getElementById('incidentName').value.trim();
+    if (!name) return alert('Enter a campaign name');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/incidents', {
+            method: 'POST', headers,
+            body: JSON.stringify({
+                name,
+                severity: document.getElementById('incidentSeverity').value || null,
+                sla_days: Number(document.getElementById('incidentSla').value) || 7,
+                limit: Number(document.getElementById('incidentLimit').value) || 50,
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || 'Unable to create campaign');
+        document.getElementById('incidentName').value = '';
+        loadIncidents();
+    } catch(e) { alert('Connection error creating campaign'); }
+}
+
+async function loadSla() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const [reportRes, oncallRes] = await Promise.all([
+            fetch(API_BASE + '/api/sla/report', { headers }),
+            fetch(API_BASE + '/api/on-call', { headers }),
+        ]);
+        const report = await reportRes.json();
+        const oncall = await oncallRes.json();
+        document.getElementById('slaTotal').textContent = report.total_findings.toLocaleString();
+        document.getElementById('slaMttd').textContent = report.average_mttd_hours;
+        document.getElementById('slaMttr').textContent = report.average_mttr_hours;
+        document.getElementById('slaCompliance').textContent = report.sla_compliance_rate + '%';
+        document.getElementById('slaBreaches').textContent = report.findings_breached_sla.toLocaleString();
+        document.getElementById('oncallCurrent').textContent = oncall.current_oncall;
+        document.getElementById('oncallNext').textContent = oncall.next_oncall;
+        document.getElementById('oncallLast').textContent = oncall.last_rotated_at || 'Never';
+        const tbody = document.getElementById('escalationsTable');
+        tbody.innerHTML = '';
+        (oncall.open_escalations || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.rule_name}</td><td><span class="severity-badge sev-${item.severity}">${item.severity}</span></td><td>${item.level}</td><td>${item.escalated_to}</td><td>${item.created_at}</td>`;
+            tbody.appendChild(tr);
+        });
+        if (!(oncall.open_escalations || []).length) tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No open escalations</td></tr>';
+    } catch(e) { console.error('Error loading SLA/on-call:', e); }
+}
+
+async function rotateOncall() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/on-call/rotate', { method: 'POST', headers });
+        if (res.ok) loadSla();
+    } catch(e) { console.error('Error rotating on-call:', e); }
+}
+
+async function loadRemediation() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const [findingsRes, actionsRes] = await Promise.all([
+            fetch(API_BASE + '/api/findings?limit=100', { headers }),
+            fetch(API_BASE + '/api/remediation/actions', { headers }),
+        ]);
+        const findings = await findingsRes.json();
+        const actions = await actionsRes.json();
+        const open = (findings.items || []).filter(f => ['critical', 'high'].includes(f.severity) && !['remediated', 'false_positive'].includes(f.status));
+        const findingsBody = document.getElementById('remediationFindingsTable');
+        findingsBody.innerHTML = '';
+        open.slice(0, 30).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><span class="severity-badge sev-${item.severity}">${item.severity}</span></td><td>${item.rule_name}</td><td>${item.repo_full_name}</td><td>${item.file_path}</td><td>${item.status}</td><td><button class="btn btn-primary btn-sm" onclick="createRemediationPlan(${item.id})">Create Plan</button></td>`;
+            findingsBody.appendChild(tr);
+        });
+        if (!open.length) findingsBody.innerHTML = '<tr><td colspan="6" class="empty-state">No open critical/high findings</td></tr>';
+        const actionsBody = document.getElementById('remediationActionsTable');
+        actionsBody.innerHTML = '';
+        (actions.items || []).forEach(item => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${item.rule_name}</td><td>${item.target}</td><td><span class="status-badge status-${item.status === 'requested' ? 'remediated' : 'triaged'}">${item.status}</span></td><td>${item.actor}</td><td>${item.created_at}</td><td>${item.detail || ''}</td>`;
+            actionsBody.appendChild(tr);
+        });
+        if (!(actions.items || []).length) actionsBody.innerHTML = '<tr><td colspan="6" class="empty-state">No remediation actions yet</td></tr>';
+    } catch(e) { console.error('Error loading remediation:', e); }
+}
+
+async function createRemediationPlan(findingId) {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/findings/' + findingId + '/remediate', { method: 'POST', headers, body: '{}' });
+        const data = await res.json();
+        alert(data.detail || data.status);
+        loadRemediation();
+    } catch(e) { alert('Unable to create remediation plan'); }
+}
+
+async function loadIntegrations() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/integrations/status', { headers });
+        const status = await res.json();
+        const labels = { email: 'Email / SMTP', slack: 'Slack', teams: 'Microsoft Teams', siem: 'SIEM', jira: 'Jira', servicenow: 'ServiceNow', github: 'GitHub API', misp: 'MISP Threat Intel', remediation_webhook: 'Remediation Webhook' };
+        const container = document.getElementById('integrationCards');
+        container.innerHTML = '';
+                Object.entries(labels).forEach(([key, label]) => {
+            const info = status[key] || {};
+            const configured = !!info.configured;
+            const testable = ['slack', 'teams', 'siem', 'remediation_webhook', 'email', 'jira', 'servicenow'].includes(key);
+            const ticketable = ['jira', 'servicenow'].includes(key);
+            const card = document.createElement('div');
+            card.className = 'settings-card integration-card';
+            card.innerHTML = `<div class="settings-title">${label}</div><div class="integration-state ${configured ? 'ok' : 'off'}">${configured ? 'Configured' : 'Not configured'}</div><small>${info.host || info.type || info.detail || ''}</small>${testable ? `<button class="btn btn-secondary btn-sm" onclick="testIntegration('${key}')">Test Connection</button>` : ''}${ticketable ? `<button class="btn btn-primary btn-sm" onclick="createTicket('${key}')" style="margin-left:8px">Create Test Ticket</button>` : ''}`;
+            container.appendChild(card);
+        });
+    } catch(e) { console.error('Error loading integrations:', e); }
+}
+
+async function testIntegration(name) {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/integrations/' + name + '/test', { method: 'POST', headers });
+        const data = await res.json();
+        alert(data.message || `${name}: ${data.status}${data.http_status ? ' (HTTP ' + data.http_status + ')' : ''}`);
+    } catch(e) { alert('Integration test failed: ' + e.message); }
+}
+
+async function createTicket(name) {
+    const findingId = prompt('Optional finding ID to attach (leave blank for generic test ticket):', '');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/integrations/' + name + '/ticket', {
+            method: 'POST', headers,
+            body: JSON.stringify({ finding_id: findingId ? Number(findingId) : null, title: 'GitShield test ticket', description: 'Manual test ticket from GitShield dashboard.' })
+        });
+        const data = await res.json();
+        alert(data.message || `${name}: ${data.status}${data.ticket_key ? ' (' + data.ticket_key + ')' : ''}${data.ticket_url ? '\n' + data.ticket_url : ''}`);
+    } catch (e) { alert('Ticket creation failed: ' + e.message); }
+}
+
+async function loadRules() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/detection/rules', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('rulesTable');
+        tbody.innerHTML = '';
+        (data.items || []).forEach(rule => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><code>${rule.id}</code></td><td>${rule.name}</td><td>${rule.category}</td><td><span class="severity-badge sev-${rule.severity}">${rule.severity}</span></td><td><code>${rule.pattern}</code></td>`;
+            tbody.appendChild(tr);
+        });
+    } catch(e) { console.error('Error loading detection rules:', e); }
+}
+
+async function testRules() {
+    const content = document.getElementById('ruleTestContent').value;
+    if (!content.trim()) return alert('Paste sample content first');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/detection/rules/test', {
+            method: 'POST', headers, body: JSON.stringify({ content, file_path: 'sample.txt' })
+        });
+        const data = await res.json();
+        document.getElementById('ruleTestResult').textContent = `${data.count} finding(s)`;
+        document.getElementById('ruleTestOutput').textContent = data.count ? JSON.stringify(data.findings, null, 2) : 'No secrets detected';
+    } catch(e) { alert('Rule test failed'); }
+}
+
+async function createCustomRule() {
+    const rule = {
+        id: document.getElementById('customRuleId').value.trim(),
+        name: document.getElementById('customRuleName').value.trim(),
+        severity: document.getElementById('customRuleSeverity').value,
+        category: document.getElementById('customRuleCategory').value.trim(),
+        pattern: document.getElementById('customRulePattern').value.trim(),
+    };
+    if (Object.values(rule).some(v => !v)) return alert('All custom rule fields are required');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/detection/rules', { method: 'POST', headers, body: JSON.stringify(rule) });
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || 'Unable to create rule');
+        ['customRuleId', 'customRuleName', 'customRuleCategory', 'customRulePattern'].forEach(id => document.getElementById(id).value = '');
+        loadRules();
+    } catch(e) { alert('Unable to create custom rule'); }
+}
+
+async function loadAllowlist() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/allowlist', { headers });
+        const data = await res.json();
+        const tbody = document.getElementById('allowlistTable');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        (data.items || []).forEach((item, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td><code>${item.rule_id || '*'}</code></td><td>${item.file_path_contains || ''}</td><td>${item.evidence_contains || ''}</td><td>${item.reason || ''}</td><td><button class="btn btn-secondary btn-sm" onclick="removeAllowlistEntry(${idx})">Remove</button></td>`;
+            tbody.appendChild(tr);
+        });
+        if (!(data.items || []).length) tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No allowlist entries</td></tr>';
+    } catch(e) { console.error('Error loading allowlist:', e); }
+}
+
+async function addAllowlistEntry() {
+    const body = {
+        rule_id: document.getElementById('allowRuleId').value.trim(),
+        file_path_contains: document.getElementById('allowPath').value.trim(),
+        evidence_contains: document.getElementById('allowEvidence').value.trim(),
+        reason: document.getElementById('allowReason').value.trim(),
+    };
+    if (!body.rule_id) return alert('Rule ID is required (use * for any rule)');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/allowlist', { method: 'POST', headers, body: JSON.stringify(body) });
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || 'Unable to add allowlist entry');
+        ['allowRuleId','allowPath','allowEvidence','allowReason'].forEach(id => document.getElementById(id).value = '');
+        loadAllowlist();
+    } catch(e) { alert('Unable to add allowlist entry'); }
+}
+
+async function removeAllowlistEntry(index) {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/allowlist/' + index, { method: 'DELETE', headers });
+        if (res.ok) loadAllowlist();
+    } catch(e) { console.error('Error removing allowlist entry:', e); }
+}
+
+async function loadNhi() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/nhi/summary', { headers });
+        const data = await res.json();
+        document.getElementById('nhiTotal').textContent = data.total_credentials.toLocaleString();
+        document.getElementById('nhiLive').textContent = data.active_live.toLocaleString();
+        document.getElementById('nhiCritical').textContent = data.critical.toLocaleString();
+        document.getElementById('nhiDue').textContent = data.due_for_rotation.toLocaleString();
+        document.getElementById('nhiRevoked').textContent = data.revoked.toLocaleString();
+        const fill = (id, values) => {
+            const tbody = document.getElementById(id);
+            tbody.innerHTML = '';
+            Object.entries(values || {}).forEach(([key, value]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${key}</td><td>${value.toLocaleString()}</td>`;
+                tbody.appendChild(tr);
+            });
+            if (!Object.keys(values || {}).length) tbody.innerHTML = '<tr><td colspan="2" class="empty-state">No credentials</td></tr>';
+        };
+        fill('nhiTypeTable', data.by_type);
+        fill('nhiCriticalityTable', data.by_criticality);
+    } catch(e) { console.error('Error loading NHI:', e); }
+}
+
+function showSection(name, el) {
+    document.querySelectorAll('.section-content').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
+    document.getElementById('section-' + name).classList.remove('hidden');
+    if (el) el.classList.add('active');
+    document.getElementById('pageTitle').textContent = name.charAt(0).toUpperCase() + name.slice(1);
+    document.getElementById('pageSubtitle').textContent = name.charAt(0).toUpperCase() + name.slice(1) + ' section';
+    if (name === 'audit') loadAudit();
+    if (name === 'scans') loadScans();
+    if (name === 'users') loadUsers();
+    if (name === 'settings') loadSettings();
+    if (name === 'compliance') loadComplianceData();
+    if (name === 'offboarded') loadOffboardedUsers();
+    if (name === 'incidents') loadIncidents();
+    if (name === 'sla') loadSla();
+    if (name === 'remediation') loadRemediation();
+    if (name === 'integrations') loadIntegrations();
+    if (name === 'rules') { loadRules(); loadAllowlist(); }
+    if (name === 'nhi') loadNhi();
+}
 
 async function loadData() {
     const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
-
     try {
         const mRes = await fetch(API_BASE + '/api/metrics', { headers });
         const m = await mRes.json();
@@ -276,65 +1296,98 @@ async function loadData() {
         document.getElementById('metricHigh').textContent = (m.findings_by_severity && m.findings_by_severity.high) || 0;
         document.getElementById('metricMedium').textContent = (m.findings_by_severity && m.findings_by_severity.medium) || 0;
         document.getElementById('metricDW').textContent = (m.counts.dark_web_alerts || 0);
-
-        // Calculate average risk score from findings
+        const sev = m.findings_by_severity || {};
+        updateChart('chartSevRing', 'chartSevLegend', 'chartSevValue', ['Critical', 'High', 'Medium', 'Low'], [sev.critical || 0, sev.high || 0, sev.medium || 0, sev.low || 0], ['#ff4444', '#ffaa00', '#fcd34d', '#00ff88']);
+        const cat = m.findings_by_category || {};
+        const catKeys = Object.keys(cat);
+        updateChart('chartCatRing', 'chartCatLegend', 'chartCatValue', catKeys, catKeys.map(k => cat[k]), ['#00d4ff', '#0099ff', '#a855f7', '#00ff88', '#ffaa00', '#ff4444']);
         const fRes = await fetch(API_BASE + '/api/findings?limit=100', { headers });
         const f = await fRes.json();
         const items = f.items || [];
-        if (items.length > 0) {
-            // Use severity as proxy for risk score display
-            let totalScore = 0;
-            items.forEach(item => {
-                switch(item.severity) {
-                    case 'critical': totalScore += 90; break;
-                    case 'high': totalScore += 70; break;
-                    case 'medium': totalScore += 50; break;
-                    default: totalScore += 30; break;
-                }
-            });
-            const avgScore = Math.round(totalScore / items.length);
-            document.getElementById('metricAvgRisk').textContent = avgScore;
-            const riskBar = document.createElement('div');
-            riskBar.className = 'risk-score-bar';
-            const fill = document.createElement('div');
-            fill.className = 'risk-score-fill';
-            fill.style.width = avgScore + '%';
-            fill.style.backgroundColor = avgScore >= 80 ? '#ef4444' : avgScore >= 60 ? '#f97316' : avgScore >= 40 ? '#eab308' : '#22c55e';
-            document.getElementById('metricAvgRisk').appendChild(riskBar);
-            riskBar.appendChild(fill);
-        }
-
-        renderFindings(items);
-
+        allFindings = items;
+        renderFindings(items.slice(0, 10));
+        applyFindingFilters();
+        updateAverageRisk(items);
         const dRes = await fetch(API_BASE + '/api/dark-web-alerts', { headers });
         const d = await dRes.json();
         renderDarkWeb(d.items || []);
-
-        // Show alert banner if critical findings exist
         const criticalCount = items.filter(i => i.severity === 'critical').length;
         const alertBanner = document.getElementById('alertBanner');
         if (criticalCount > 0) {
             alertBanner.style.display = 'flex';
             document.getElementById('alertStrong').textContent = 'ATTENTION:';
             document.getElementById('alertSpan').textContent = criticalCount + ' critical finding(s) require immediate IRM attention.';
+        } else {
+            alertBanner.style.display = 'none';
         }
-    } catch(err) {
-        console.error('Error loading data:', err);
+        drawLineChart('chartVolume', items);
+    } catch(err) { console.error('Error loading data:', err); }
+}
+
+function applyFindingFilters() {
+    const query = findingFilters.search.trim();
+    const filtered = allFindings.filter(item => {
+        if (findingFilters.severity && item.severity !== findingFilters.severity) return false;
+        if (findingFilters.status && item.status !== findingFilters.status) return false;
+        if (!query) return true;
+        const haystack = [item.company_user_id, item.github_username, item.repo_full_name, item.file_path, item.rule_name, item.category]
+            .join(' ').toLowerCase();
+        return haystack.includes(query);
+    });
+    const totalPages = Math.max(1, Math.ceil(filtered.length / findingFilters.perPage));
+    findingFilters.page = Math.min(Math.max(1, findingFilters.page), totalPages);
+    const start = (findingFilters.page - 1) * findingFilters.perPage;
+    const pageItems = filtered.slice(start, start + findingFilters.perPage);
+    renderFindings2(pageItems);
+    const count = document.getElementById('findingResultCount');
+    if (count) count.textContent = `${filtered.length.toLocaleString()} result${filtered.length === 1 ? '' : 's'}`;
+    const info = document.getElementById('findingPageInfo');
+    if (info) info.textContent = `Page ${findingFilters.page} of ${totalPages}`;
+}
+
+function changeFindingPage(delta) {
+    findingFilters.page += delta;
+    applyFindingFilters();
+}
+
+function updateAverageRisk(items) {
+    const element = document.getElementById('metricAvgRisk');
+    if (!element) return;
+    if (!items.length) { element.textContent = '0'; return; }
+    const scoreMap = { critical: 90, high: 70, medium: 50, low: 30 };
+    const total = items.reduce((sum, item) => sum + (Number(item.risk_score) || scoreMap[item.severity] || 50), 0);
+    element.textContent = Math.round(total / items.length);
+}
+
+function toggleTheme() {
+    const next = document.body.dataset.theme === 'light' ? 'dark' : 'light';
+    if (next === 'light') {
+        document.body.dataset.theme = 'light';
+        document.getElementById('themeToggle').textContent = '☾';
+    } else {
+        delete document.body.dataset.theme;
+        document.getElementById('themeToggle').textContent = '☀';
     }
+    localStorage.setItem('gitshield_theme', next);
 }
 
-function riskLevelClass(score) {
-    if (score >= 80) return 'risk-critical';
-    if (score >= 60) return 'risk-high';
-    if (score >= 40) return 'risk-medium';
-    return 'risk-low';
-}
-
-function riskLevelText(score) {
-    if (score >= 80) return 'Critical';
-    if (score >= 60) return 'High';
-    if (score >= 40) return 'Medium';
-    return 'Low';
+function exportFindingsCsv() {
+    const rows = [['id', 'severity', 'risk_score', 'company_user', 'github_user', 'repository', 'file', 'rule', 'status', 'first_seen']];
+    const query = findingFilters.search.trim();
+    const filtered = allFindings.filter(item => {
+        if (findingFilters.severity && item.severity !== findingFilters.severity) return false;
+        if (findingFilters.status && item.status !== findingFilters.status) return false;
+        if (!query) return true;
+        return [item.company_user_id, item.github_username, item.repo_full_name, item.file_path, item.rule_name, item.category].join(' ').toLowerCase().includes(query);
+    });
+    filtered.forEach(item => rows.push([item.id, item.severity, item.risk_score || '', item.company_user_id, item.github_username, item.repo_full_name, item.file_path, item.rule_name, item.status, item.first_seen_at]));
+    const csv = rows.map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `gitshield-findings-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
 }
 
 function renderFindings(items) {
@@ -342,26 +1395,21 @@ function renderFindings(items) {
     tbody.innerHTML = '';
     items.forEach(item => {
         const tr = document.createElement('tr');
-        const hash = (item.file_hash_sha256 || '').substring(0, 16) + '...';
-        // Estimate risk score from severity
-        let score = 50;
-        switch(item.severity) {
-            case 'critical': score = 90; break;
-            case 'high': score = 70; break;
-            case 'medium': score = 50; break;
-            case 'low': score = 30; break;
-        }
-        tr.innerHTML = `
-            <td><span class="severity-badge sev-${item.severity}">${item.severity}</span></td>
-            <td><span class="risk-badge ${riskLevelClass(score)}">${score}</span></td>
-            <td>${item.company_user_id || 'N/A'}</td>
-            <td>${item.github_username || 'N/A'}</td>
-            <td>${item.repo_full_name || 'N/A'}</td>
-            <td>${item.file_path || 'N/A'}</td>
-            <td>${item.rule_name || 'N/A'}</td>
-            <td><span class="status-badge status-${item.status}">${item.status}</span></td>
-            <td>${item.first_seen_at || 'N/A'}</td>
-        `;
+        tr.className = 'clickable';
+        tr.onclick = () => openDetailModal(item);
+        let score = Number(item.risk_score) || ({ critical: 90, high: 70, medium: 50, low: 30 }[item.severity] || 50);
+        tr.innerHTML = `<td><span class="severity-badge sev-${item.severity}">${item.severity}</span></td><td><span class="risk-badge risk-${score >= 80 ? 'critical' : score >= 60 ? 'high' : score >= 40 ? 'medium' : 'low'}">${score}</span></td><td>${item.company_user_id || 'N/A'}</td><td>${item.github_username || 'N/A'}</td><td>${item.repo_full_name || 'N/A'}</td><td>${item.file_path || 'N/A'}</td><td>${item.rule_name || 'N/A'}</td><td><span class="status-badge status-${item.status}">${item.status}</span></td><td>${item.first_seen_at || 'N/A'}</td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+function renderFindings2(items) {
+    const tbody = document.getElementById('findingsTable2');
+    tbody.innerHTML = '';
+    items.forEach(item => {
+        let score = Number(item.risk_score) || ({ critical: 90, high: 70, medium: 50, low: 30 }[item.severity] || 50);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td><span class="severity-badge sev-${item.severity}">${item.severity}</span></td><td><span class="risk-badge risk-${score >= 80 ? 'critical' : score >= 60 ? 'high' : score >= 40 ? 'medium' : 'low'}">${score}</span></td><td>${item.company_user_id || 'N/A'}</td><td>${item.github_username || 'N/A'}</td><td>${item.repo_full_name || 'N/A'}</td><td>${item.file_path || 'N/A'}</td><td>${item.rule_name || 'N/A'}</td><td><span class="status-badge status-${item.status}">${item.status}</span> <select class="status-select" data-id="${item.id}" onchange="triageFinding(this)"><option value="new" ${item.status==='new'?'selected':''}>New</option><option value="triaged" ${item.status==='triaged'?'selected':''}>Triaged</option><option value="notified" ${item.status==='notified'?'selected':''}>Notified</option><option value="remediated" ${item.status==='remediated'?'selected':''}>Remediated</option><option value="false_positive" ${item.status==='false_positive'?'selected':''}>False Positive</option><option value="reopened" ${item.status==='reopened'?'selected':''}>Reopened</option></select></td><td>${item.first_seen_at || 'N/A'}</td><td><button class="btn btn-secondary btn-sm" onclick="quickAllowlistFromFinding(${item.id})">FP+Allow</button></td>`;
         tbody.appendChild(tr);
     });
 }
@@ -371,18 +1419,176 @@ function renderDarkWeb(items) {
     tbody.innerHTML = '';
     items.forEach(item => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td><span class="status-badge" style="background:#0ea5e9;color:white">${item.provider}</span></td>
-            <td>${item.provider_alert_id || item.alert_id || 'N/A'}</td>
-            <td>${item.indicator_type || 'N/A'}</td>
-            <td>${item.indicator_value_redacted || 'N/A'}</td>
-            <td><span class="status-badge" style="background:#dc2626;color:white">${item.confidence || 'high'}</span></td>
-            <td><span class="status-badge status-new">Correlated</span></td>
-        `;
+        tr.innerHTML = `<td><span class="status-badge" style="background:#00d4ff;color:white">${item.provider}</span></td><td>${item.provider_alert_id || item.alert_id || 'N/A'}</td><td>${item.indicator_type || 'N/A'}</td><td>${item.indicator_value_redacted || 'N/A'}</td><td><span class="status-badge" style="background:#ff4444;color:white">${item.confidence || 'high'}</span></td><td><span class="status-badge status-new">Correlated</span></td>`;
         tbody.appendChild(tr);
     });
 }
 
+function updateChart(canvasId, legendId, valueId, labels, data, colors) {
+    const ring = document.getElementById(canvasId);
+    const legend = document.getElementById(legendId);
+    const totalEl = document.getElementById(valueId);
+    const total = data.reduce((a, b) => a + b, 0);
+    totalEl.textContent = total.toLocaleString();
+    legend.innerHTML = '';
+    let start = 0;
+    const conicParts = [];
+    labels.forEach((lbl, i) => {
+        const pct = total > 0 ? (data[i] / total) * 360 : 0;
+        const end = start + pct;
+        const color = colors[i % colors.length];
+        conicParts.push(`${color} ${start}deg ${end}deg`);
+        start = end;
+        const li = document.createElement('div');
+        li.className = 'legend-item';
+        li.innerHTML = `<div class="legend-dot" style="background:${color}"></div><span>${lbl}: ${data[i]}</span>`;
+        legend.appendChild(li);
+    });
+    ring.style.background = `conic-gradient(${conicParts.join(', ')})`;
+}
+
+function drawLineChart(canvasId, items) {
+    const ctx = document.getElementById(canvasId);
+    if (!ctx) return;
+    const width = ctx.clientWidth || 400;
+    const height = 200;
+    const dataPoints = items.length > 0 ? items : [{ severity: 'medium' }];
+    const counts = { critical: 0, high: 0, medium: 0, low: 0 };
+    dataPoints.forEach(f => { counts[f.severity] = (counts[f.severity] || 0) + 1; });
+    const total = dataPoints.length;
+    const maxY = Math.max(total, 1);
+    const points = [];
+    const steps = 10;
+    for (let i = 0; i <= steps; i++) {
+        const x = (i / steps) * width;
+        const cumulative = Math.floor((i / steps) * total);
+        const y = height - (cumulative / maxY) * (height - 40);
+        points.push(`${x},${y}`);
+    }
+    const pointsStr = points.join(' ');
+    ctx.innerHTML = `<polyline points="${pointsStr}" fill="none" stroke="#00d4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />`;
+}
+
+function openDetailModal(item) {
+    const modal = document.getElementById('detailModal');
+    const body = document.getElementById('detailBody');
+    modal.setAttribute('data-finding-id', item.id);
+    document.getElementById('detailTitle').textContent = item.rule_name || 'Finding Details';
+    body.innerHTML = `
+        <div class="detail-row"><span class="detail-label">Finding ID</span><span class="detail-value">${item.id}</span></div>
+        <div class="detail-row"><span class="detail-label">Severity</span><span class="detail-value"><span class="badge badge-sev-${item.severity || 'medium'}">${(item.severity || 'medium').toUpperCase()}</span></span></div>
+        <div class="detail-row"><span class="detail-label">Status</span><span class="detail-value"><span class="badge status-${item.status || 'new'}">${(item.status || 'new').toUpperCase()}</span></span></div>
+        <div class="detail-row"><span class="detail-label">Category</span><span class="detail-value">${item.category || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Company User</span><span class="detail-value">${item.company_user_id || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">GitHub User</span><span class="detail-value">${item.github_username || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Repository</span><span class="detail-value">${item.repo_full_name || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">File Path</span><span class="detail-value">${item.file_path || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">File URL</span><span class="detail-value">${item.file_url || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Rule</span><span class="detail-value">${item.rule_name || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Rule ID</span><span class="detail-value">${item.rule_id || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">File Hash (SHA-256)</span><span class="detail-value">${item.file_hash_sha256 || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Commit SHA</span><span class="detail-value">${item.commit_sha || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">First Seen</span><span class="detail-value">${item.first_seen_at || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Last Seen</span><span class="detail-value">${item.last_seen_at || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Evidence (Redacted)</span><span class="detail-value">${item.evidence_redacted || 'N/A'}</span></div>
+        <div class="detail-row"><span class="detail-label">Match Count</span><span class="detail-value">${item.match_count || 0}</span></div>
+        <div class="detail-row"><span class="detail-label">Risk Score</span><span class="detail-value">${item.risk_score || 0}</span></div>
+        <div class="detail-row"><span class="detail-label">Action</span><select class="status-select" id="detailStatusSelect"><option value="new" ${item.status==='new'?'selected':''}>New</option><option value="triaged" ${item.status==='triaged'?'selected':''}>Triaged</option><option value="notified" ${item.status==='notified'?'selected':''}>Notified</option><option value="remediated" ${item.status==='remediated'?'selected':''}>Remediated</option><option value="false_positive" ${item.status==='false_positive'?'selected':''}>False Positive</option><option value="reopened" ${item.status==='reopened'?'selected':''}>Reopened</option></select></div>
+        <div class="detail-row"><span class="detail-label">False Positive</span><span class="detail-value"><button class="btn btn-secondary btn-sm" type="button" onclick="markFalsePositiveFromDetail()">Mark False Positive + Allowlist</button> <small style="color:var(--text-muted)">Creates allowlist entry (rule + path + evidence) and sets status to false_positive.</small></span></div>
+    `;
+    modal.setAttribute('data-rule-id', item.rule_id || '');
+    modal.setAttribute('data-file-path', item.file_path || '');
+    modal.setAttribute('data-evidence', item.evidence_redacted || '');
+    modal.style.display = 'flex';
+}
+
+function closeDetailModal() {
+    document.getElementById('detailModal').style.display = 'none';
+}
+
+async function triageFromDetail() {
+    const modal = document.getElementById('detailModal');
+    const findingId = modal.getAttribute('data-finding-id');
+    const newStatus = document.getElementById('detailStatusSelect').value;
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/findings/' + findingId + '/triage', { method: 'POST', headers: headers, body: JSON.stringify({ status: newStatus }) });
+        if (res.ok) { closeDetailModal(); loadData(); } else { alert('Triage failed'); }
+    } catch(e) { console.error('Error triaging:', e); alert('Connection error'); }
+}
+
+async function triageFinding(select) {
+    const findingId = select.getAttribute('data-id');
+    const newStatus = select.value;
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/findings/' + findingId + '/triage', { method: 'POST', headers: headers, body: JSON.stringify({ status: newStatus }) });
+        if (res.ok) { const badge = select.previousElementSibling; badge.className = 'status-badge status-' + newStatus; badge.textContent = newStatus; } else { alert('Triage failed'); }
+    } catch(e) { console.error('Error triaging:', e); alert('Connection error'); }
+}
+
+function _evidenceNeedle(s) {
+    if (!s) return '';
+    let t = String(s).replace(/<[^>]+>/g, ' ').replace(/[\r\n\t]+/g, ' ').trim();
+    // Prefer the unmasked middle fragment when redaction uses ****
+    const parts = t.split('****').map(p => p.trim()).filter(Boolean);
+    if (parts.length) t = parts.sort((a,b) => b.length - a.length)[0];
+    return t.slice(0, 80);
+}
+
+async function createAllowlistForFinding(ruleId, filePath, evidence, reason) {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    const body = {
+        rule_id: ruleId || '',
+        file_path_contains: (filePath || '').slice(0, 200),
+        evidence_contains: _evidenceNeedle(evidence),
+        reason: reason || 'Marked false positive from finding triage'
+    };
+    const res = await fetch(API_BASE + '/api/allowlist', { method: 'POST', headers, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Unable to create allowlist entry');
+    return data;
+}
+
+async function quickAllowlistFromFinding(findingId) {
+    const item = (allFindings || []).find(f => String(f.id) === String(findingId));
+    if (!item) return alert('Finding not found in current view');
+    if (!confirm('Mark this finding as false positive and create an allowlist entry (rule + path + evidence)?')) return;
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        await createAllowlistForFinding(item.rule_id, item.file_path, item.evidence_redacted, `False positive from finding #${item.id}`);
+        const res = await fetch(API_BASE + '/api/findings/' + findingId + '/triage', { method: 'POST', headers, body: JSON.stringify({ status: 'false_positive' }) });
+        if (!res.ok) throw new Error('Status update failed');
+        await loadData();
+        if (document.getElementById('allowlistTable')) loadAllowlist();
+        alert('Finding marked false positive and allowlist entry created.');
+    } catch (e) { alert(e.message || 'Unable to mark false positive'); }
+}
+
+async function markFalsePositiveFromDetail() {
+    const modal = document.getElementById('detailModal');
+    const findingId = modal.getAttribute('data-finding-id');
+    const ruleId = modal.getAttribute('data-rule-id') || '';
+    const filePath = modal.getAttribute('data-file-path') || '';
+    const evidence = modal.getAttribute('data-evidence') || '';
+    if (!findingId) return;
+    if (!confirm('Create allowlist entry and mark this finding as false positive?')) return;
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        await createAllowlistForFinding(ruleId, filePath, evidence, `False positive from finding #${findingId} (detail view)`);
+        const res = await fetch(API_BASE + '/api/findings/' + findingId + '/triage', { method: 'POST', headers, body: JSON.stringify({ status: 'false_positive' }) });
+        if (!res.ok) throw new Error('Status update failed');
+        closeDetailModal();
+        await loadData();
+        if (document.getElementById('allowlistTable')) loadAllowlist();
+        alert('Finding marked false positive and allowlist entry created.');
+    } catch (e) { alert(e.message || 'Unable to mark false positive'); }
+}
+
+if (localStorage.getItem('gitshield_theme') === 'light') {
+    document.body.dataset.theme = 'light';
+    document.getElementById('themeToggle').textContent = '☾';
+}
 init();
 </script>
 </body>

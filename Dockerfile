@@ -1,30 +1,20 @@
-# GitShield - Production Dockerfile
 FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
+RUN apt-get update && apt-get install -y \
+    gcc \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application
 COPY src/ ./src/
-COPY sql/ ./sql/
-COPY data/ ./data/
-COPY .env.example ./
+COPY .env.example .env
 
-# Create data directory
-RUN mkdir -p /app/data
+ENV DATABASE_URL=sqlite:///./data/gitshield.db
+ENV DEMO_MODE=true
 
-# Environment
-ENV DATABASE_URL=sqlite:////app/data/gitshield.db
-ENV LOG_LEVEL=INFO
-ENV JSON_LOGS=false
+EXPOSE 8080
 
-# Run scan on schedule (example: every 6 hours via cron sidecar or external scheduler)
-CMD ["python", "-m", "src.main", "--config", "src/config.example.yaml"]
+CMD ["python", "-m", "uvicorn", "gitshield.dashboard.app:app", "--host", "0.0.0.0", "--port", "8080"]

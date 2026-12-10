@@ -25,22 +25,62 @@ class GitHubClient:
                 resp = self.session.get(url, params=params, timeout=self.timeout)
             except requests.RequestException as e:
                 last_error = e
-                time.sleep(2 ** attempt)
+                time.sleep(min(2 ** attempt, 30))
                 continue
 
-            # Rate limit handling
-            if resp.status_code == 403 and "rate limit" in resp.text.lower():
-                retry_after = int(resp.headers.get("X-RateLimit-Reset", str(int(time.time()) + 60)))
-                sleep_for = max(retry_after - int(time.time()), 1) + 1
-                time.sleep(sleep_for)
+            # Primary/secondary rate limit handling
+            remaining = resp.headers.get("X-RateLimit-Remaining")
+            reset = resp.headers.get("X-RateLimit-Reset")
+            retry_after = resp.headers.get("Retry-After")
+            body_lower = (resp.text or "").lower()
+            is_rate_limited = (
+                resp.status_code == 429
+                or (resp.status_code == 403 and ("rate limit" in body_lower or "secondary rate limit" in body_lower or "abuse" in body_lower))
+                or remaining == "0"
+            )
+            if is_rate_limited:
+                sleep_for = 0
+                if retry_after and str(retry_after).isdigit():
+                    sleep_for = int(retry_after)
+                elif reset and str(reset).isdigit():
+                    sleep_for = max(int(reset) - int(time.time()), 0) + 1
+                else:
+                    sleep_for = min(2 ** attempt * 15, 120)
+                time.sleep(max(sleep_for, 1))
+                last_error = RuntimeError(f"GitHub API rate limited ({resp.status_code}) for {url}")
+                continue
+
+            if resp.status_code >= 500:
+                last_error = RuntimeError(f"GitHub API {resp.status_code} for {url}: {resp.text[:300]}")
+                time.sleep(min(2 ** attempt, 30))
                 continue
 
             if resp.status_code >= 400:
                 raise RuntimeError(f"GitHub API {resp.status_code} for {url}: {resp.text[:300]}")
 
+            # Preemptive pause when quota is exhausted on a successful response.
+            if remaining == "0" and reset and str(reset).isdigit():
+                sleep_for = max(int(reset) - int(time.time()), 0) + 1
+                time.sleep(min(sleep_for, 120))
+
             return resp.json()
 
         raise RuntimeError(f"GitHub API request failed after {self.max_retries} retries for {url}: {last_error}")
+
+    def get_user_profile(self, username: str) -> dict[str, Any]:
+        data = self._get(f"https://api.github.com/users/{username}")
+        return {
+            "login": data.get("login"),
+            "id": data.get("id"),
+            "name": data.get("name"),
+            "type": data.get("type"),
+            "html_url": data.get("html_url"),
+            "avatar_url": data.get("avatar_url"),
+            "public_repos": data.get("public_repos"),
+            "followers": data.get("followers"),
+            "company": data.get("company"),
+            "blog": data.get("blog"),
+        }
 
     def list_public_repos(self, username: str) -> list[dict[str, Any]]:
         repos = []

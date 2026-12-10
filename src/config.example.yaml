@@ -17,10 +17,44 @@ monitoring:
   # users_csv: data/users.example.csv
 
 detection:
-  enable_external_scanners: false   # Set true if trufflehog/gitleaks/betterleaks binary is installed
+  enable_external_scanners: false   # Set true to enable open-source scanner integrations
   enable_entropy: true               # Shannon entropy analysis for high-entropy secrets
   entropy_threshold: 3.5             # Bits per character (3.0-4.5 typical)
   verify_credentials: false          # Verify live credentials via provider APIs (requires boto3/requests)
+  external_scanners:
+    gitleaks:
+      enabled: false
+      binary_path: "gitleaks"        # or full path like /usr/local/bin/gitleaks
+      config_path: ""                # optional custom gitleaks config
+    trufflehog:
+      enabled: false
+      binary_path: "trufflehog"      # or full path
+      only_verified: false           # only show verified secrets
+    semgrep:
+      enabled: false
+      binary_path: "semgrep"         # or full path
+      config: "auto"                 # semgrep ruleset
+    detect_secrets:
+      enabled: false
+      binary_path: "detect-secrets"  # or full path
+    bandit:
+      enabled: false
+      binary_path: "bandit"          # Python security linter
+    safety:
+      enabled: false
+      binary_path: "safety"          # Python dependency vuln scanner
+    pip_audit:
+      enabled: false
+      binary_path: "pip-audit"       # Python package auditor
+    reposilint:
+      enabled: false
+      binary_path: "reposilint"      # Repository linter
+    hadolint:
+      enabled: false
+      binary_path: "hadolint"        # Dockerfile linter
+    git_secret:
+      enabled: false
+      binary_path: "git-secret"      # Secret detection in git history
   rules:
     - id: "SEC-001"
       name: "AWS Access Key"
@@ -28,15 +62,125 @@ detection:
       severity: "critical"
       pattern: "AKIA[0-9A-Z]{16}"
     - id: "SEC-002"
+      name: "AWS Secret Key"
+      category: "secret"
+      severity: "critical"
+      pattern: "(?i)aws[_-]?secret[_-]?access[_-]?key[\\s\\w]*[=:][\\s\\w]*[A-Za-z0-9/+=]{40}"
+    - id: "SEC-003"
       name: "Generic Private Key"
       category: "secret"
       severity: "critical"
       pattern: "-----BEGIN (RSA|EC|OPENSSH|DSA) PRIVATE KEY-----"
-    - id: "SEC-003"
+    - id: "SEC-004"
       name: "GitHub Token"
       category: "secret"
       severity: "high"
       pattern: "gh[pousr]_[A-Za-z0-9_]{36,}"
+    - id: "SEC-005"
+      name: "GitLab Token"
+      category: "secret"
+      severity: "high"
+      pattern: "glpat-[A-Za-z0-9_-]{20,}"
+    - id: "SEC-006"
+      name: "JWT Token"
+      category: "secret"
+      severity: "high"
+      pattern: "eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"
+    - id: "SEC-007"
+      name: "Slack Webhook"
+      category: "secret"
+      severity: "high"
+      pattern: "https://hooks\\.slack\\.com/services/T[A-Za-z0-9_]{8,}/B[A-Za-z0-9_]{8,}/[A-Za-z0-9_]{24,}"
+    - id: "SEC-008"
+      name: "Slack Token"
+      category: "secret"
+      severity: "high"
+      pattern: "xox[baprs]-[A-Za-z0-9-]{10,}"
+    - id: "SEC-009"
+      name: "Stripe Key"
+      category: "secret"
+      severity: "critical"
+      pattern: "sk_(live|test)_[A-Za-z0-9]{24,}"
+    - id: "SEC-010"
+      name: "SendGrid Key"
+      category: "secret"
+      severity: "high"
+      pattern: "SG\\.[A-Za-z0-9_-]{22,}\\.[A-Za-z0-9_-]{22,}"
+    - id: "SEC-011"
+      name: "Twilio Key"
+      category: "secret"
+      severity: "high"
+      pattern: "SK[a-f0-9]{32}"
+    - id: "SEC-012"
+      name: "Azure Storage Key"
+      category: "secret"
+      severity: "critical"
+      pattern: "(?i)DefaultEndpointsProtocol=https;AccountName=[\\w-]+;AccountKey=[A-Za-z0-9+/=]{40,}"
+    - id: "SEC-013"
+      name: "GCP API Key"
+      category: "secret"
+      severity: "high"
+      pattern: "AIza[0-9A-Za-z\\-_]{35}"
+    - id: "SEC-014"
+      name: "Heroku API Key"
+      category: "secret"
+      severity: "high"
+      pattern: "h[e0][r0][k1][u5][^a-zA-Z0-9][0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    - id: "SEC-015"
+      name: "Mailchimp Key"
+      category: "secret"
+      severity: "medium"
+      pattern: "[a-f0-9]{32}-us[0-9]{1,2}"
+    - id: "SEC-016"
+      name: "PayPal Key"
+      category: "secret"
+      severity: "high"
+      pattern: "(?i)paypal[_-]?(access[_-]?token|client[_-]?secret)[\\s\\w]*[=:][\\s\\w]*[A-Za-z0-9+/=]{20,}"
+    - id: "SEC-017"
+      name: "Facebook Token"
+      category: "secret"
+      severity: "high"
+      pattern: "EAAG[A-Za-z0-9]{20,}"
+    - id: "SEC-018"
+      name: "Twitter Token"
+      category: "secret"
+      severity: "high"
+      pattern: "[0-9]+-[A-Za-z0-9]{25,45}"
+    - id: "SEC-019"
+      name: "Dropbox Token"
+      category: "secret"
+      severity: "high"
+      pattern: "sl\\.[A-Za-z0-9_-]{20,}"
+    - id: "SEC-020"
+      name: "LinkedIn Token"
+      category: "secret"
+      severity: "medium"
+      pattern: "AQAA[A-Za-z0-9_-]{20,}"
+    - id: "SEC-021"
+      name: "Database Connection String"
+      category: "secret"
+      severity: "high"
+      pattern: "(?i)(mongodb|postgres|postgresql|mysql|redis|mysql2)://[^\\s'\"<>]+"
+    - id: "SEC-022"
+      name: "SSH Private Key"
+      category: "secret"
+      severity: "critical"
+      pattern: "-----BEGIN (RSA|EC|OPENSSH|DSA) PRIVATE KEY-----"
+    - id: "SEC-023"
+      name: "PEM Certificate"
+      category: "secret"
+      severity: "medium"
+      pattern: "-----BEGIN CERTIFICATE-----"
+    - id: "SEC-024"
+      name: "Docker Hub Credentials"
+      category: "secret"
+      severity: "medium"
+      pattern: "(?i)docker[_-]?(hub|registry|password|token)[\\s\\w]*[=:][\\s\\w]*[A-Za-z0-9+/=]{10,}"
+    - id: "SEC-025"
+      name: "Kubernetes Secret"
+      category: "secret"
+      severity: "high"
+      pattern: "(?i)k8s[_-]?(secret|token|ca[_-]?cert|service[_-]?account[_-]?token)[\\s\\w]*[=:][\\s\\w]*[A-Za-z0-9+/=]{10,}"
     - id: "CUS-001"
       name: "Customer ID Pattern"
       category: "customer_data"

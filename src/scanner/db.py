@@ -29,7 +29,15 @@ def connect(db_url: str) -> sqlite3.Connection:
 def init_db(conn: sqlite3.Connection, schema_path: str | Path) -> None:
     schema = Path(schema_path).read_text(encoding="utf-8")
     conn.executescript(schema)
-    conn.commit()
+
+    # Migration: add risk_score column to findings table if missing (for existing DBs)
+    try:
+        cols = [row[1] for row in conn.execute("PRAGMA table_info(findings)").fetchall()]
+        if "risk_score" not in cols:
+            conn.execute("ALTER TABLE findings ADD COLUMN risk_score INTEGER DEFAULT 0")
+            conn.commit()
+    except Exception:
+        pass
 
 
 def log_event(conn: sqlite3.Connection, *, actor: str, event_type: str, entity_type: str | None = None,
