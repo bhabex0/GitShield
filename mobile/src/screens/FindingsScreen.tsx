@@ -1,109 +1,122 @@
-/**
- * GitShield Mobile - Findings Screen
- * Displays data leakage findings for IRM triage on mobile.
- */
-
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
+  FlatList,
   RefreshControl,
-  Alert,
-  Platform
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
-import axios from 'axios';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE || 'http://127.0.0.1:8000';
+import { errorMessage, fetchFindings, Finding } from '../api';
+import { ClientSettings } from '../settings';
 
-type Finding = {
-  id: string;
-  severity: string;
-  rule_name: string;
-  category: string;
-  file_path: string;
-  github_username: string;
-  repo_full_name: string;
-  file_hash_sha256: string;
-  first_seen_at: string;
-  status: string;
+type Props = {
+  settings: ClientSettings;
+  onOpenSettings: () => void;
+  onSelectFinding: (finding: Finding) => void;
 };
 
-type SeverityColor = {
+type SeverityStyle = {
   backgroundColor: string;
   color: string;
 };
 
-const SEVERITY_STYLES: Record<string, SeverityColor> = {
-  critical: { backgroundColor: '#FF0000', color: '#FFFFFF' },
-  high: { backgroundColor: '#FF8C00', color: '#FFFFFF' },
-  medium: { backgroundColor: '#FFA500', color: '#FFFFFF' },
-  low: { backgroundColor: '#00FF00', color: '#000000' }
+const SEVERITY_STYLES: Record<string, SeverityStyle> = {
+  critical: { backgroundColor: '#b91c1c', color: '#ffffff' },
+  high: { backgroundColor: '#c2410c', color: '#ffffff' },
+  medium: { backgroundColor: '#d97706', color: '#ffffff' },
+  low: { backgroundColor: '#15803d', color: '#ffffff' },
+  unknown: { backgroundColor: '#64748b', color: '#ffffff' },
 };
 
-export const FindingsScreen = () => {
+function severityStyle(severity?: string | null): SeverityStyle {
+  return SEVERITY_STYLES[(severity || 'unknown').toLowerCase()] || SEVERITY_STYLES.unknown;
+}
+
+function timestamp(value?: string | null): string {
+  return value ? value.replace('T', ' ').substring(0, 16) : 'Unknown time';
+}
+
+export function FindingsScreen({ settings, onOpenSettings, onSelectFinding }: Props) {
   const [findings, setFindings] = useState<Finding[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const requestId = useRef(0);
 
-  const fetchFindings = async () => {
-    try {
-      const response = await axios.get(`${API_BASE}/api/findings?limit=50`, {
-        headers: {
-          'Authorization': `Bearer ${await getToken()}`
-        },
-        timeout: 10000
-      });
-      setFindings(response.data.items || []);
-    } catch (error: any) {
-      console.error('Failed to fetch findings:', error);
-      Alert.alert('Error', 'Failed to load findings. Please check your connection.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  const loadFindings = useCallback(
+    async (pullRefresh = false) => {
+      const currentRequest = ++requestId.current;
+      if (pullRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError('');
 
-  const getToken = async (): Promise<string> => {
-    // In production, use SecureStore
-    return 'irm-analyst-token';
-  };
+      try {
+        const response = await fetchFindings(settings);
+        if (requestId.current !== currentRequest) return;
+        const items = response.items || response.findings || [];
+        setFindings(items);
+        setTotal(typeof response.total === 'number' ? response.total : items.length);
+      } catch (loadError: unknown) {
+        if (requestId.current === currentRequest) setError(errorMessage(loadError));
+      } finally {
+        if (requestId.current === currentRequest) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [settings],
+  );
+
+  useEffect(() => {
+    void loadFindings();
+    return () => {
+      requestId.current += 1;
+    };
+  }, [loadFindings]);
 
   const renderItem = ({ item }: { item: Finding }) => {
-    const severityStyle = SEVERITY_STYLES[item.severity] || SEVERITY_STYLES.low;
-
+    const badge = severityStyle(item.severity);
     return (
-      <TouchableOpacity style={styles.item} onPress={() => console.log('View finding:', item.id)}>
-        <View style={styles.itemContent}>
-          <View style={styles.row}>
-            <View style={[styles.severityBadge, { backgroundColor: severityStyle.backgroundColor }]}>
-              <Text style={[styles.severityText, { color: severityStyle.color }]}>
-                {item.severity.toUpperCase()}
-              </Text>
-            </View>
-            <Text style={styles.timestamp}>{item.first_seen_at?.substring(0, 16)}</Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={`Open finding ${item.rule_name || item.id}`}
+        style={styles.item}
+        onPress={() => onSelectFinding(item)}
+      >
+        <View style={styles.row}>
+          <View style={[styles.severityBadge, { backgroundColor: badge.backgroundColor }]}>
+            <Text style={[styles.severityText, { color: badge.color }]}>
+              {(item.severity || 'unknown').toUpperCase()}
+            </Text>
           </View>
-          <View style={styles.details}>
-            <Text style={styles.ruleText}>{finding.rule_name}</Text>
-            <Text style={styles.fileText}>{finding.file_path}</Text>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaText}>{finding.github_username}</Text>
-              <Text style={styles.metaText}>{finding.repo_full_name.split('/')[0]}</Text>
-              <Text style={styles.metaText}>{finding.file_hash_sha256?.substring(0, 8)}...</Text>
-            </View>
-          </View>
+          <Text style={styles.timestamp}>{timestamp(item.first_seen_at)}</Text>
+        </View>
+        <Text style={styles.ruleText}>{item.rule_name || 'Unnamed finding'}</Text>
+        <Text style={styles.fileText} numberOfLines={2}>
+          {item.file_path || 'No file path supplied'}
+        </Text>
+        <View style={styles.metaRow}>
+          <Text style={styles.metaText}>{item.github_username || 'Unknown user'}</Text>
+          <Text style={styles.metaText}>{item.repo_full_name || 'Unknown repository'}</Text>
+          <Text style={styles.statusText}>{item.status || 'new'}</Text>
         </View>
       </TouchableOpacity>
     );
   };
 
-  if (loading) {
+  if (loading && findings.length === 0 && !refreshing) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#3b82f6" />
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#2563eb" />
+        <Text style={styles.loadingText}>Loading findings…</Text>
       </View>
     );
   }
@@ -111,123 +124,193 @@ export const FindingsScreen = () => {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>GitShield Findings</Text>
-        <Text style={styles.subtitle}>{findings.length} active findings</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>GitShield Findings</Text>
+          <Text style={styles.subtitle}>
+            {findings.length} loaded{total > findings.length ? ` of ${total}` : ''}
+          </Text>
+        </View>
+        <TouchableOpacity accessibilityRole="button" onPress={onOpenSettings}>
+          <Text style={styles.settingsText}>Settings</Text>
+        </TouchableOpacity>
       </View>
+
+      {error ? (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={() => void loadFindings()}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
       <FlatList
         data={findings}
         renderItem={renderItem}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={findings.length === 0 ? styles.emptyList : styles.list}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={fetchFindings} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadFindings(true)}
+            colors={['#2563eb']}
+            tintColor="#2563eb"
+          />
         }
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No findings</Text>
-            <Text style={styles.emptySubtext}>All clear! No data leakage detected.</Text>
-          </View>
+          error ? null : (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>No findings</Text>
+              <Text style={styles.emptySubtext}>All clear! No data leakage was returned.</Text>
+            </View>
+          )
         }
       />
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5'
+    backgroundColor: '#f1f5f9',
   },
-  header: {
-    padding: 16,
-    backgroundColor: '#3b82f6',
-    paddingTop: Platform.OS === 'ios' ? 40 : 16
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF'
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#E0E7FF',
-    marginTop: 4
-  },
-  item: {
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginVertical: 6,
-    borderRadius: 12,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4
-  },
-  itemContent: {
-    padding: 16
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8
-  },
-  severityBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    minWidth: 70,
-    alignItems: 'center'
-  },
-  severityText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    textAlign: 'center'
-  },
-  timestamp: {
-    fontSize: 11,
-    color: '#94A3B8'
-  },
-  details: {
-    marginTop: 8
-  },
-  ruleText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1E293B',
-    marginBottom: 4
-  },
-  fileText: {
-    fontSize: 13,
-    color: '#475569',
-    fontFamily: 'monospace',
-    marginBottom: 8
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap'
-  },
-  metaText: {
-    fontSize: 11,
-    color: '#64748B',
-    marginRight: 8,
-    marginBottom: 4
-  },
-  emptyContainer: {
+  loadingContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 32
+    backgroundColor: '#f1f5f9',
+  },
+  loadingText: {
+    color: '#475569',
+    marginTop: 12,
+  },
+  header: {
+    alignItems: 'center',
+    backgroundColor: '#1d4ed8',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  headerText: {
+    flex: 1,
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: 24,
+    fontWeight: '700',
+  },
+  subtitle: {
+    color: '#dbeafe',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  settingsText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '600',
+    padding: 8,
+  },
+  list: {
+    paddingVertical: 8,
+  },
+  emptyList: {
+    flexGrow: 1,
+  },
+  item: {
+    backgroundColor: '#ffffff',
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    borderWidth: 1,
+    marginHorizontal: 12,
+    marginVertical: 5,
+    padding: 16,
+  },
+  row: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  severityBadge: {
+    borderRadius: 5,
+    minWidth: 72,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  severityText: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  timestamp: {
+    color: '#64748b',
+    fontSize: 11,
+  },
+  ruleText: {
+    color: '#0f172a',
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 5,
+  },
+  fileText: {
+    color: '#475569',
+    fontFamily: 'monospace',
+    fontSize: 13,
+    marginBottom: 10,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  metaText: {
+    color: '#64748b',
+    fontSize: 11,
+    marginBottom: 4,
+    marginRight: 10,
+  },
+  statusText: {
+    color: '#1d4ed8',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  errorContainer: {
+    alignItems: 'center',
+    backgroundColor: '#fef2f2',
+    borderBottomColor: '#fecaca',
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    padding: 12,
+  },
+  errorText: {
+    color: '#b91c1c',
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  retryButton: {
+    marginLeft: 12,
+    padding: 8,
+  },
+  retryText: {
+    color: '#1d4ed8',
+    fontWeight: '700',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    padding: 32,
   },
   emptyText: {
-    fontSize: 18,
+    color: '#475569',
+    fontSize: 20,
     fontWeight: '600',
-    color: '#64748B',
-    marginTop: 16
+    marginBottom: 8,
   },
   emptySubtext: {
+    color: '#64748b',
     fontSize: 14,
-    color: '#94A3B8'
-  }
+    textAlign: 'center',
+  },
 });

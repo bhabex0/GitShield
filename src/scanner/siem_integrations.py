@@ -9,7 +9,6 @@ Each function accepts a finding dict and returns a payload ready to POST
 to the SIEM webhook endpoint.
 """
 import hashlib
-import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -41,7 +40,8 @@ def _base_finding(finding: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def splunk_hec_payload(finding: dict[str, Any], index: str = "gitshield", sourcetype: str = "_json") -> dict[str, Any]:
+def splunk_hec_payload(finding: dict[str, Any], index: str = "gitshield",
+                       sourcetype: str = "_json") -> dict[str, Any]:
     """Build Splunk HTTP Event Collector (HEC) JSON event.
 
     Splunk HEC expects events in a specific format with event, sourcetype, index.
@@ -66,7 +66,8 @@ def splunk_hec_payload(finding: dict[str, Any], index: str = "gitshield", source
     }
 
 
-def splunk_hec_batch(findings: list[dict[str, Any]], index: str = "gitshield") -> list[dict[str, Any]]:
+def splunk_hec_batch(findings: list[dict[str, Any]],
+                     index: str = "gitshield") -> list[dict[str, Any]]:
     """Build a batch of Splunk HEC events."""
     return [splunk_hec_payload(f, index=index) for f in findings]
 

@@ -7,7 +7,10 @@ Based on industry best practices from TruffleHog and Gitleaks:
 import math
 import re
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any
+
+from .detector import is_allowlisted
+from .hasher import raw_evidence_digest, redact_evidence
 
 # Common keyword hints that suggest a high-entropy string might be a credential
 SECRET_KEYWORDS = re.compile(
@@ -55,26 +58,21 @@ def detect_high_entropy_strings(
     file_path: str,
     threshold: float = DEFAULT_ENTROPY_THRESHOLD,
     min_length: int = DEFAULT_MIN_LENGTH,
-    allowlist: list[dict] | None = None,
-) -> list[EntropyFinding]:
+    allowlist: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Scan text for high-entropy substrings that may be secrets.
 
     Splits text on common delimiters and evaluates each token.
     Returns findings for tokens exceeding the entropy threshold that also
     contain a secret-related keyword nearby or look like base64/hex.
     """
-    allowlist = allowlist or []
-    findings: list[EntropyFinding] = []
+    findings: list[dict[str, Any]] = []
 
-    # Tokenize on whitespace and common delimiters
-    tokens = re.findall(r"[A-Za-z0-9_\-\.\+/=]{%d,}" % min_length, text)
-    for token in tokens:
-        # Skip if allowlisted
-        if any(
-            entry.get("file_path_contains", "").lower() in file_path.lower()
-            and entry.get("rule_id") == "ENT-001"
-            for entry in allowlist
-        ):
+    # Keep match positions so each token and its own context are evaluated independently.
+    tokens = re.finditer(r"[A-Za-z0-9_\-\.\+/=]{%d,}" % min_length, text)
+    for token_match in tokens:
+        token = token_match.group(0)
+        if is_allowlisted("ENT-001", file_path, token, allowlist):
             continue
 
         ent = shannon_entropy(token)
@@ -87,18 +85,19 @@ def detect_high_entropy_strings(
         is_hex_like = bool(re.fullmatch(r"[0-9a-fA-F]{40,}", token))
 
         # Only flag if there's a keyword hint OR it's strongly base64/hex-like
-        has_keyword_hint = bool(SECRET_KEYWORDS.search(text[max(0, text.find(token) - 80): text.find(token) + len(token) + 80]))
+        context_start = max(0, token_match.start() - 80)
+        context_end = token_match.end() + 80
+        has_keyword_hint = bool(SECRET_KEYWORDS.search(text[context_start:context_end]))
         if not (has_keyword_hint or is_base64_like or is_hex_like):
             continue
 
-        # Redact the token for safe logging
-        redacted = token[:4] + "****" + token[-4:] if len(token) > 8 else "***REDACTED***"
         findings.append({
             "rule_id": "ENT-001",
             "rule_name": "High Entropy String",
             "category": "potential_secret",
             "severity": "medium",
-            "evidence_redacted": redacted,
+            "evidence_redacted": redact_evidence(token),
+            "evidence_sha256": raw_evidence_digest(token),
             "match_count": 1,
             "entropy": round(ent, 2),
             "string_length": len(token),

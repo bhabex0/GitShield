@@ -15,7 +15,8 @@ import requests
 
 
 class GitHubAppClient:
-    def __init__(self, app_id: str | int, private_key_pem: str, installation_id: str | int | None = None):
+    def __init__(self, app_id: str | int, private_key_pem: str,
+                 installation_id: str | int | None = None):
         self.app_id = int(app_id)
         self.private_key_pem = private_key_pem
         self.installation_id = int(installation_id) if installation_id is not None else None
@@ -58,7 +59,7 @@ class GitHubAppClient:
         data = resp.json()
         self._token = data["token"]
         # GitHub returns expires_at as ISO 8601
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         exp = datetime.fromisoformat(data["expires_at"].replace("Z", "+00:00"))
         self._token_expires_at = exp.timestamp()

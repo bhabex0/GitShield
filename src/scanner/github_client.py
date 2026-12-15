@@ -33,11 +33,8 @@ class GitHubClient:
             reset = resp.headers.get("X-RateLimit-Reset")
             retry_after = resp.headers.get("Retry-After")
             body_lower = (resp.text or "").lower()
-            is_rate_limited = (
-                resp.status_code == 429
-                or (resp.status_code == 403 and ("rate limit" in body_lower or "secondary rate limit" in body_lower or "abuse" in body_lower))
-                or remaining == "0"
-            )
+            is_rate_limited = (resp.status_code == 429 or (resp.status_code == 403 and (
+                "rate limit" in body_lower or "secondary rate limit" in body_lower or "abuse" in body_lower)) or remaining == "0")
             if is_rate_limited:
                 sleep_for = 0
                 if retry_after and str(retry_after).isdigit():
@@ -51,7 +48,8 @@ class GitHubClient:
                 continue
 
             if resp.status_code >= 500:
-                last_error = RuntimeError(f"GitHub API {resp.status_code} for {url}: {resp.text[:300]}")
+                last_error = RuntimeError(
+                    f"GitHub API {resp.status_code} for {url}: {resp.text[:300]}")
                 time.sleep(min(2 ** attempt, 30))
                 continue
 
@@ -65,7 +63,8 @@ class GitHubClient:
 
             return resp.json()
 
-        raise RuntimeError(f"GitHub API request failed after {self.max_retries} retries for {url}: {last_error}")
+        raise RuntimeError(
+            f"GitHub API request failed after {self.max_retries} retries for {url}: {last_error}")
 
     def get_user_profile(self, username: str) -> dict[str, Any]:
         data = self._get(f"https://api.github.com/users/{username}")
@@ -78,9 +77,35 @@ class GitHubClient:
             "avatar_url": data.get("avatar_url"),
             "public_repos": data.get("public_repos"),
             "followers": data.get("followers"),
+            "following": data.get("following"),
             "company": data.get("company"),
             "blog": data.get("blog"),
+            "location": data.get("location"),
+            "bio": data.get("bio"),
+            "twitter_username": data.get("twitter_username"),
+            "email": data.get("email"),
+            "created_at": data.get("created_at"),
+            "updated_at": data.get("updated_at"),
         }
+
+    def list_public_events(self, username: str, limit: int = 100) -> list[dict[str, Any]]:
+        events = []
+        page = 1
+        per_page = 100
+        while len(events) < limit:
+            batch = self._get(
+                f"https://api.github.com/users/{username}/events/public",
+                params={"per_page": per_page, "page": page},
+            )
+            if not batch:
+                break
+            events.extend(batch)
+            if len(batch) < per_page:
+                break
+            page += 1
+            if page > 10:
+                break
+        return events[:limit]
 
     def list_public_repos(self, username: str) -> list[dict[str, Any]]:
         repos = []
@@ -108,7 +133,10 @@ class GitHubClient:
         return data.get("commit", {}).get("sha")
 
     def list_tree(self, full_name: str, branch_sha: str) -> list[dict[str, Any]]:
-        data = self._get(f"https://api.github.com/repos/{full_name}/git/trees/{branch_sha}", params={"recursive": "1"})
+        data = self._get(
+            f"https://api.github.com/repos/{full_name}/git/trees/{branch_sha}",
+            params={
+                "recursive": "1"})
         return data.get("tree", [])
 
     def get_blob_text(self, full_name: str, blob_sha: str) -> str | None:
@@ -129,3 +157,242 @@ class GitHubClient:
                 return raw.decode("latin-1")
             except Exception:
                 return None
+
+    # --------------------------------------------------------------- history
+
+    def list_commits(self, full_name: str, branch: str | None = None, limit: int = 100,
+                     until: str | None = None, since: str | None = None) -> list[dict[str, Any]]:
+        """List commits for a repository branch (public history traversal).
+
+        ``until``/``since`` are ISO-8601 timestamps used to walk back through
+        years of history in windows.
+        """
+        commits: list[dict[str, Any]] = []
+        page = 1
+        per_page = 100
+        while len(commits) < limit:
+            params: dict[str, Any] = {"per_page": per_page, "page": page}
+            if branch:
+                params["sha"] = branch
+            if until:
+                params["until"] = until
+            if since:
+                params["since"] = since
+            batch = self._get(f"https://api.github.com/repos/{full_name}/commits", params=params)
+            if not batch:
+                break
+            for item in batch:
+                commit = item.get("commit", {}) or {}
+                author = commit.get("author", {}) or {}
+                commits.append({
+                    "sha": item.get("sha"),
+                    "message": (commit.get("message") or "")[:500],
+                    "author_name": author.get("name"),
+                    "author_email": author.get("email"),
+                    "authored_at": author.get("date"),
+                    "committed_at": (commit.get("committer", {}) or {}).get("date"),
+                    "html_url": item.get("html_url"),
+                    "author_login": (item.get("author") or {}).get("login"),
+                })
+            if len(batch) < per_page:
+                break
+            page += 1
+            if page > 20:
+                break
+        return commits[:limit]
+
+    def get_commit_files(self, full_name: str, commit_sha: str) -> list[dict[str, Any]]:
+        """Return the files changed by a commit (additions/modifications/deletions)."""
+        data = self._get(f"https://api.github.com/repos/{full_name}/commits/{commit_sha}")
+        files = []
+        for f in data.get("files", []) or []:
+            files.append({
+                "filename": f.get("filename"),
+                "status": f.get("status"),  # added / modified / removed / renamed
+                "additions": f.get("additions"),
+                "deletions": f.get("deletions"),
+                "changes": f.get("changes"),
+                "sha": f.get("sha"),
+                "patch": (f.get("patch") or "")[:20000],
+                "previous_filename": f.get("previous_filename"),
+            })
+        return files
+
+    def get_file_at_ref(self, full_name: str, path: str, ref: str,
+                        max_bytes: int | None = None) -> str | None:
+        """Fetch text at an exact ref, optionally rejecting oversized content.
+
+        GitHub's reported size is checked before base64 decoding and the actual
+        decoded size is checked again before returning to the scanner.
+        """
+        try:
+            data = self._get(
+                f"https://api.github.com/repos/{full_name}/contents/{path}",
+                params={"ref": ref},
+            )
+        except Exception:
+            return None
+        if isinstance(data, list):
+            return None
+        if data.get("encoding") != "base64":
+            return None
+        if max_bytes is not None:
+            try:
+                if int(data.get("size") or 0) > max_bytes:
+                    return None
+            except (TypeError, ValueError):
+                return None
+        try:
+            raw = base64.b64decode(data.get("content", ""))
+        except Exception:
+            return None
+        if max_bytes is not None and len(raw) > max_bytes:
+            return None
+        if b"\x00" in raw[:4096]:
+            return None
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            try:
+                return raw.decode("latin-1")
+            except Exception:
+                return None
+
+    def list_branches(self, full_name: str, limit: int = 100) -> list[dict[str, Any]]:
+        """List repository branches (public repos only)."""
+        branches: list[dict[str, Any]] = []
+        page = 1
+        while len(branches) < limit:
+            batch = self._get(
+                f"https://api.github.com/repos/{full_name}/branches",
+                params={"per_page": 100, "page": page},
+            )
+            if not batch:
+                break
+            for b in batch:
+                branches.append({
+                    "name": b.get("name"),
+                    "sha": (b.get("commit") or {}).get("sha"),
+                    "protected": b.get("protected"),
+                })
+            if len(batch) < 100:
+                break
+            page += 1
+        return branches[:limit]
+
+    # ----------------------------------------------------------- code search
+
+    def search_code(self, query: str, per_page: int = 100,
+                    max_pages: int = 3) -> list[dict[str, Any]]:
+        """Search public GitHub code.
+
+        Used for organization-wide leak hunting (``org:acme`` style queries)
+        and for finding copies of a leaked secret across public repositories.
+        Only public, indexed results are returned by the GitHub API.
+        """
+        results: list[dict[str, Any]] = []
+        page = 1
+        while page <= max_pages:
+            data = self._get(
+                "https://api.github.com/search/code",
+                params={"q": query, "per_page": min(per_page, 100), "page": page},
+            )
+            items = data.get("items", []) or []
+            for item in items:
+                repo = item.get("repository", {}) or {}
+                results.append({
+                    "name": item.get("name"),
+                    "path": item.get("path"),
+                    "sha": item.get("sha"),
+                    "html_url": item.get("html_url"),
+                    "repo_full_name": repo.get("full_name"),
+                    "repo_html_url": repo.get("html_url"),
+                    "repo_owner": (repo.get("owner") or {}).get("login"),
+                })
+            if len(items) < min(per_page, 100):
+                break
+            page += 1
+        return results
+
+    def search_users_and_orgs(self, query: str, limit: int = 30) -> list[dict[str, Any]]:
+        """Search GitHub users/organisations (public)."""
+        data = self._get("https://api.github.com/search/users",
+                         params={"q": query, "per_page": limit})
+        out = []
+        for item in (data.get("items") or []):
+            out.append({
+                "login": item.get("login"),
+                "type": item.get("type"),
+                "html_url": item.get("html_url"),
+                "public_repos": item.get("public_repos"),
+            })
+        return out
+
+    def list_org_repos(self, org: str, limit: int = 200) -> list[dict[str, Any]]:
+        """List public repositories for an organisation."""
+        repos: list[dict[str, Any]] = []
+        page = 1
+        while len(repos) < limit:
+            batch = self._get(
+                f"https://api.github.com/orgs/{org}/repos",
+                params={"type": "public", "per_page": 100, "page": page, "sort": "updated"},
+            )
+            if not batch:
+                break
+            for r in batch:
+                repos.append({
+                    "full_name": r["full_name"],
+                    "html_url": r["html_url"],
+                    "default_branch": r.get("default_branch"),
+                })
+            if len(batch) < 100:
+                break
+            page += 1
+        return repos[:limit]
+
+    def list_repo_contributors(self, full_name: str, limit: int = 100) -> list[dict[str, Any]]:
+        """List contributors of a public repository (public commit metadata)."""
+        contributors: list[dict[str, Any]] = []
+        page = 1
+        while len(contributors) < limit:
+            batch = self._get(
+                f"https://api.github.com/repos/{full_name}/contributors",
+                params={"per_page": 100, "page": page, "anon": "0"},
+            )
+            if not batch:
+                break
+            for c in batch:
+                contributors.append({
+                    "login": c.get("login"),
+                    "html_url": c.get("html_url"),
+                    "contributions": c.get("contributions"),
+                    "type": c.get("type"),
+                })
+            if len(batch) < 100:
+                break
+            page += 1
+        return contributors[:limit]
+
+    def get_repo_details(self, full_name: str) -> dict[str, Any]:
+        """Detailed public repository metadata (visibility, size, topics, dates)."""
+        r = self._get(f"https://api.github.com/repos/{full_name}")
+        return {
+            "full_name": r.get("full_name"),
+            "html_url": r.get("html_url"),
+            "description": r.get("description"),
+            "default_branch": r.get("default_branch"),
+            "visibility": r.get("visibility"),
+            "private": r.get("private"),
+            "fork": r.get("fork"),
+            "size_kb": r.get("size"),
+            "language": r.get("language"),
+            "topics": r.get("topics") or [],
+            "created_at": r.get("created_at"),
+            "updated_at": r.get("updated_at"),
+            "pushed_at": r.get("pushed_at"),
+            "open_issues_count": r.get("open_issues_count"),
+            "stargazers_count": r.get("stargazers_count"),
+            "forks_count": r.get("forks_count"),
+            "archived": r.get("archived"),
+            "license": (r.get("license") or {}).get("spdx_id"),
+        }

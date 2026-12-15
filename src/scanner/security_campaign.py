@@ -60,7 +60,8 @@ class SecurityCampaignManager:
                         sla_days: int = 30) -> SecurityCampaign:
         """Create a new security campaign."""
         import hashlib
-        campaign_id = f"camp-{hashlib.sha256((name + datetime_utc_now()).encode()).hexdigest()[:12]}"
+        campaign_id = f"camp-{hashlib.sha256((name
+                                              + datetime_utc_now()).encode()).hexdigest()[:12]}"
 
         campaign = SecurityCampaign(
             campaign_id=campaign_id,
@@ -298,8 +299,9 @@ class SecurityCampaignManager:
             "overdue": overdue,
             "total_findings": total_findings,
             "total_remediated": total_remediated,
-            "remediation_rate": round((total_remediated / total_findings) * 100, 2) if total_findings > 0 else 0
-        }
+            "remediation_rate": round(
+                (total_remediated / total_findings) * 100,
+                2) if total_findings > 0 else 0}
 
 
 def datetime_utc_now() -> str:

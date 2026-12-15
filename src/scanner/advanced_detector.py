@@ -10,13 +10,10 @@ Features:
 - Entropy threshold tuning per file type
 """
 import base64
-import hashlib
-import json
 import math
 import re
 import urllib.parse
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from typing import Any
 
 
@@ -55,6 +52,8 @@ TEST_PATH_PATTERNS = [
 ]
 
 # Composite rule: primary pattern + auxiliary pattern within proximity
+
+
 @dataclass
 class CompositeRule:
     rule_id: str
@@ -215,7 +214,8 @@ class AdvancedDetector:
 
                 if aux_matches:
                     evidence = primary_match.group(0)
-                    redacted = evidence[:4] + "****" + evidence[-4:] if len(evidence) > 8 else "***REDACTED***"
+                    redacted = evidence[:4] + "****" + \
+                        evidence[-4:] if len(evidence) > 8 else "***REDACTED***"
                     findings.append(AdvancedFinding(
                         rule_id=rule.rule_id,
                         rule_name=f"Composite: {rule.rule_id}",
@@ -255,7 +255,8 @@ class AdvancedDetector:
                     if confidence < 0.3:
                         continue
 
-                    redacted = evidence[:4] + "****" + evidence[-4:] if len(evidence) > 8 else "***REDACTED***"
+                    redacted = evidence[:4] + "****" + \
+                        evidence[-4:] if len(evidence) > 8 else "***REDACTED***"
                     findings.append(AdvancedFinding(
                         rule_id=rule_id,
                         rule_name=rule.get("name", rule_id),
@@ -288,136 +289,102 @@ class AdvancedDetector:
 
 # Pre-configured rule sets for 2026
 
-ADVANCED_RULES = [
-    {
-        "id": "ADV-SEC-001",
-        "name": "AWS Access Key ID",
-        "category": "secret",
-        "severity": "critical",
-        "pattern": "AKIA[0-9A-Z]{16}",
-        "confidence": 0.95
-    },
-    {
-        "id": "ADV-SEC-002",
-        "name": "AWS Secret Access Key",
-        "category": "secret",
-        "severity": "critical",
-        "pattern": "(?i)aws[_-]?secret[_-]?access[_-]?key[\"'\\s:=]+([A-Za-z0-9/+=]{40})",
-        "confidence": 0.9
-    },
-    {
-        "id": "ADV-SEC-003",
-        "name": "GitHub Personal Access Token",
-        "category": "secret",
-        "severity": "critical",
-        "pattern": "gh[pousr]_[A-Za-z0-9_]{36,}",
-        "confidence": 0.95
-    },
-    {
-        "id": "ADV-SEC-004",
-        "name": "GitHub OAuth App Token",
-        "category": "secret",
-        "severity": "critical",
-        "pattern": "gho_[A-Za-z0-9_]{36,}",
-        "confidence": 0.95
-    },
-    {
-        "id": "ADV-SEC-005",
-        "name": "Slack Webhook URL",
-        "category": "secret",
-        "severity": "high",
-        "pattern": "https://hooks\\.slack\\.com/services/T[A-Za-z0-9_]+/B[A-Za-z0-9_]+/[A-Za-z0-9_]+",
-        "confidence": 0.9
-    },
-    {
-        "id": "ADV-SEC-006",
-        "name": "Stripe API Key",
-        "category": "secret",
-        "severity": "critical",
-        "pattern": "sk_live_[A-Za-z0-9]{24,}",
-        "confidence": 0.95
-    },
-    {
-        "id": "ADV-SEC-007",
-        "name": "SendGrid API Key",
-        "category": "secret",
-        "severity": "high",
-        "pattern": "SG\\.[A-Za-z0-9_-]{22,}\\.[A-Za-z0-9_-]{22,}",
-        "confidence": 0.85
-    },
-    {
-        "id": "ADV-SEC-008",
-        "name": "Twilio API Key",
-        "category": "secret",
-        "severity": "high",
-        "pattern": "SK[A-Za-z0-9]{32}",
-        "confidence": 0.8
-    },
-    {
-        "id": "ADV-SEC-009",
-        "name": "Private Key (RSA/EC)",
-        "category": "secret",
-        "severity": "critical",
-        "pattern": "-----BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY-----",
-        "confidence": 0.95
-    },
-    {
-        "id": "ADV-SEC-010",
-        "name": "Database Connection String",
-        "category": "secret",
-        "severity": "high",
-        "pattern": "(?i)(mongodb|postgres|mysql|redis)://[^\\s'\"<>]+",
-        "confidence": 0.8
-    },
-    {
-        "id": "ADV-CUS-001",
-        "name": "Customer ID Pattern",
-        "category": "customer_data",
-        "severity": "high",
-        "pattern": "CUST-[0-9]{6,}",
-        "confidence": 0.85
-    },
-    {
-        "id": "ADV-CUS-002",
-        "name": "Customer Email Address",
-        "category": "pii",
-        "severity": "medium",
-        "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
-        "confidence": 0.6
-    },
-    {
-        "id": "ADV-CUS-003",
-        "name": "Credit Card Number",
-        "category": "pii",
-        "severity": "critical",
-        "pattern": "\\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|3[0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12})\\b",
-        "confidence": 0.9
-    },
-    {
-        "id": "ADV-CUS-004",
-        "name": "Social Security Number",
-        "category": "pii",
-        "severity": "critical",
-        "pattern": "\\b\\d{3}-\\d{2}-\\d{4}\\b",
-        "confidence": 0.85
-    },
-    {
-        "id": "ADV-COMP-001",
-        "name": "Internal Domain",
-        "category": "company_confidential",
-        "severity": "medium",
-        "pattern": "([a-z0-9-]+\\.)*internal\\.company\\.example",
-        "confidence": 0.7
-    },
-    {
-        "id": "ADV-COMP-002",
-        "name": "API Endpoint with Credentials",
-        "category": "secret",
-        "severity": "high",
-        "pattern": "https?://[^:]+:[^@]+@[^\\s'\"<>]+",
-        "confidence": 0.8
-    }
-]
+ADVANCED_RULES = [{"id": "ADV-SEC-001",
+                   "name": "AWS Access Key ID",
+                   "category": "secret",
+                   "severity": "critical",
+                   "pattern": "AKIA[0-9A-Z]{16}",
+                   "confidence": 0.95},
+                  {"id": "ADV-SEC-002",
+                   "name": "AWS Secret Access Key",
+                   "category": "secret",
+                   "severity": "critical",
+                   "pattern": "(?i)aws[_-]?secret[_-]?access[_-]?key[\"'\\s:=]+([A-Za-z0-9/+=]{40})",
+                   "confidence": 0.9},
+                  {"id": "ADV-SEC-003",
+                   "name": "GitHub Personal Access Token",
+                   "category": "secret",
+                   "severity": "critical",
+                   "pattern": "gh[pousr]_[A-Za-z0-9_]{36,}",
+                   "confidence": 0.95},
+                  {"id": "ADV-SEC-004",
+                   "name": "GitHub OAuth App Token",
+                   "category": "secret",
+                   "severity": "critical",
+                   "pattern": "gho_[A-Za-z0-9_]{36,}",
+                   "confidence": 0.95},
+                  {"id": "ADV-SEC-005",
+                   "name": "Slack Webhook URL",
+                   "category": "secret",
+                   "severity": "high",
+                   "pattern": "https://hooks\\.slack\\.com/services/T[A-Za-z0-9_]+/B[A-Za-z0-9_]+/[A-Za-z0-9_]+",
+                   "confidence": 0.9},
+                  {"id": "ADV-SEC-006",
+                   "name": "Stripe API Key",
+                   "category": "secret",
+                   "severity": "critical",
+                   "pattern": "sk_live_[A-Za-z0-9]{24,}",
+                   "confidence": 0.95},
+                  {"id": "ADV-SEC-007",
+                   "name": "SendGrid API Key",
+                   "category": "secret",
+                   "severity": "high",
+                   "pattern": "SG\\.[A-Za-z0-9_-]{22,}\\.[A-Za-z0-9_-]{22,}",
+                   "confidence": 0.85},
+                  {"id": "ADV-SEC-008",
+                   "name": "Twilio API Key",
+                   "category": "secret",
+                   "severity": "high",
+                   "pattern": "SK[A-Za-z0-9]{32}",
+                   "confidence": 0.8},
+                  {"id": "ADV-SEC-009",
+                   "name": "Private Key (RSA/EC)",
+                   "category": "secret",
+                   "severity": "critical",
+                   "pattern": "-----BEGIN (RSA|EC|OPENSSH|DSA|PGP) PRIVATE KEY-----",
+                   "confidence": 0.95},
+                  {"id": "ADV-SEC-010",
+                   "name": "Database Connection String",
+                   "category": "secret",
+                   "severity": "high",
+                   "pattern": "(?i)(mongodb|postgres|mysql|redis)://[^\\s'\"<>]+",
+                   "confidence": 0.8},
+                  {"id": "ADV-CUS-001",
+                   "name": "Customer ID Pattern",
+                   "category": "customer_data",
+                   "severity": "high",
+                   "pattern": "CUST-[0-9]{6,}",
+                   "confidence": 0.85},
+                  {"id": "ADV-CUS-002",
+                   "name": "Customer Email Address",
+                   "category": "pii",
+                   "severity": "medium",
+                   "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+                   "confidence": 0.6},
+                  {"id": "ADV-CUS-003",
+                   "name": "Credit Card Number",
+                   "category": "pii",
+                   "severity": "critical",
+                   "pattern": "\\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|3[0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12})\\b",
+                   "confidence": 0.9},
+                  {"id": "ADV-CUS-004",
+                   "name": "Social Security Number",
+                   "category": "pii",
+                   "severity": "critical",
+                   "pattern": "\\b\\d{3}-\\d{2}-\\d{4}\\b",
+                   "confidence": 0.85},
+                  {"id": "ADV-COMP-001",
+                   "name": "Internal Domain",
+                   "category": "company_confidential",
+                   "severity": "medium",
+                   "pattern": "([a-z0-9-]+\\.)*internal\\.company\\.example",
+                   "confidence": 0.7},
+                  {"id": "ADV-COMP-002",
+                   "name": "API Endpoint with Credentials",
+                   "category": "secret",
+                   "severity": "high",
+                   "pattern": "https?://[^:]+:[^@]+@[^\\s'\"<>]+",
+                   "confidence": 0.8}]
 
 ADVANCED_COMPOSITE_RULES = [
     CompositeRule(

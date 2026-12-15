@@ -2,7 +2,6 @@
 from datetime import datetime, timezone
 
 from gitshield.core.detector import DetectionEngine
-from gitshield.db.connection import session_scope
 from gitshield.db.models import AuditLog, FileSnapshot, Finding, Repository, Scan, User
 
 
@@ -59,7 +58,7 @@ class ScanEngine:
         scan.total_findings = totals["findings"]
 
         self._log_event(session, "system", "scan_completed", "scan", str(scan.id),
-                       {"scan_uuid": scan.scan_uuid, "totals": totals})
+                        {"scan_uuid": scan.scan_uuid, "totals": totals})
 
         session.commit()
         return scan.id, totals
@@ -159,8 +158,8 @@ class ScanEngine:
         session.add(new_finding)
         session.flush()
 
-        self._log_event(session, "system", "finding_created", "finding",
-                       str(new_finding.id), {"rule_id": finding.rule_id, "severity": finding.severity})
+        self._log_event(session, "system", "finding_created", "finding", str(
+            new_finding.id), {"rule_id": finding.rule_id, "severity": finding.severity})
 
     def _log_event(self, session, actor, event_type, entity_type, entity_id, details):
         import json

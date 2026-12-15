@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="GitShield - Enterprise Data Leakage Monitoring Dashboard">
+<title>GitShield - IRM Security Dashboard</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/dashboard_enhanced.css">
+<!-- Chart.js for professional charts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<!-- Toast Container -->
+<div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- Auth Screen -->
+<div id="authScreen" class="auth-container" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="auth-brand-icon" aria-hidden="true">GLM</div>
+            <div class="auth-brand-text">GitShield</div>
+        </div>
+        <h1 id="authTitle" class="auth-title">Sign In</h1>
+        <p class="auth-subtitle">IRM Security Dashboard - Enter your bearer token to access the dashboard</p>
+        
+        <div class="auth-tabs" role="tablist" aria-label="Authentication method">
+            <button class="auth-tab active" role="tab" aria-selected="true" aria-controls="tokenPanel" id="tokenTab" onclick="switchAuthTab('token')">Bearer Token</button>
+            <button class="auth-tab" role="tab" aria-selected="false" aria-controls="signupPanel" id="signupTab" onclick="switchAuthTab('signup')">Create Account</button>
+        </div>
+        
+        <form id="loginForm" class="auth-form" role="tabpanel" id="tokenPanel" aria-labelledby="tokenTab">
+            <div class="form-group">
+                <label class="form-label" for="tokenInput">Bearer Token</label>
+                <input type="password" id="tokenInput" class="form-input" placeholder="Enter bearer token" autocomplete="off" aria-describedby="tokenHelp">
+                <div id="tokenHelp" class="form-hint">Enter your GitShield bearer token. Demo tokens available below.</div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;">Sign In</button>
+        </form>
+        
+        <form id="signupForm" class="auth-form" role="tabpanel" id="signupPanel" aria-labelledby="signupTab" style="display:none;">
+            <div class="form-group">
+                <label class="form-label" for="signupUser">Username</label>
+                <input type="text" id="signupUser" class="form-input" placeholder="Enter username" autocomplete="username" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="signupEmail">Email</label>
+                <input type="email" id="signupEmail" class="form-input" placeholder="Enter email" autocomplete="email" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="signupPassword">Password</label>
+                <input type="password" id="signupPassword" class="form-input" placeholder="Enter password" autocomplete="new-password" required minlength="8">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="signupRole">Role</label>
+                <select id="signupRole" class="form-select" required>
+                    <option value="viewer">Viewer (Read-only)</option>
+                    <option value="analyst">Analyst (Can triage)</option>
+                    <option value="admin">Admin (Full access)</option>
+                </select>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="signup()" style="width:100%; margin-top:8px;">Create Account</button>
+            <button type="button" class="btn btn-outline" onclick="switchAuthTab('token')" style="width:100%; margin-top:8px;">Back to Sign In</button>
+        </form>
+        
+        <div class="form-footer">
+            <div class="creds-box" style="margin-top:24px;">
+                <div class="creds-title">Demo Credentials</div>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-analyst-token')"><b>irm-analyst-token</b> — Analyst</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-viewer-token')"><b>irm-viewer-token</b> — Viewer</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('api-service-token')"><b>api-service-token</b> — API Service</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-admin-token')"><b>irm-admin-token</b> — Admin</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard App -->
+<div id="app" class="hidden">
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    
+    <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main navigation">
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-icon" aria-hidden="true">GLM</div>
+            <div>
+                <div class="sidebar-brand-text">GitShield</div>
+                <div class="sidebar-brand-sub">IRM Dashboard</div>
+            </div>
+            <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" aria-label="Toggle sidebar" aria-expanded="false">
+                <span class="toggle-icon">◀</span>
+            </button>
+        </div>
+        
+        <nav class="sidebar-nav" id="sidebarNav" aria-label="Dashboard sections">
+            <div class="nav-group-title">Monitoring</div>
+            <a href="#" class="nav-item active" onclick="showSection('dashboard', this)" data-section="dashboard">
+                <span class="nav-icon" aria-hidden="true">📊</span>
+                <span>Dashboard</span>
+                <span class="nav-badge" id="navBadgeDashboard">0</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('findings', this)" data-section="findings">
+                <span class="nav-icon" aria-hidden="true">🚨</span>
+                <span>Findings</span>
+                <span class="nav-badge" id="navBadgeFindings">0</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('darkweb', this)" data-section="darkweb">
+                <span class="nav-icon" aria-hidden="true">🌐</span>
+                <span>Dark Web</span>
+                <span class="nav-badge" id="navBadgeDarkweb">0</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('activity', this)" data-section="activity">
+                <span class="nav-icon" aria-hidden="true">ACT</span>
+                <span>User Activity</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('history', this)" data-section="history">
+                <span class="nav-icon" aria-hidden="true">HST</span>
+                <span>Git History</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('suppression', this)" data-section="suppression">
+                <span class="nav-icon" aria-hidden="true">NSL</span>
+                <span>Alert Suppression</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('rotation', this)" data-section="rotation">
+                <span class="nav-icon" aria-hidden="true">ROT</span>
+                <span>Credential Rotation</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('audit', this)" data-section="audit">
+                <span class="nav-icon" aria-hidden="true">📋</span>
+                <span>Audit Log</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('scans', this)" data-section="scans">
+                <span class="nav-icon" aria-hidden="true">🔍</span>
+                <span>Scan History</span>
+            </a>
+            
+            <div class="nav-group-title">Operations</div>
+            <a href="#" class="nav-item" onclick="showSection('incidents', this)" data-section="incidents">
+                <span class="nav-icon" aria-hidden="true">🎯</span>
+                <span>Incident Campaigns</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('sla', this)" data-section="sla">
+                <span class="nav-icon" aria-hidden="true">⏱️</span>
+                <span>SLA & On-call</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('remediation', this)" data-section="remediation">
+                <span class="nav-icon" aria-hidden="true">🛠️</span>
+                <span>Remediation</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('integrations', this)" data-section="integrations">
+                <span class="nav-icon" aria-hidden="true">🔌</span>
+                <span>Integrations</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('rules', this)" data-section="rules">
+                <span class="nav-icon" aria-hidden="true">🧬</span>
+                <span>Detection Rules</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('nhi', this)" data-section="nhi">
+                <span class="nav-icon" aria-hidden="true">🤖</span>
+                <span>NHI Governance</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('postincident', this)" data-section="postincident">
+                <span class="nav-icon" aria-hidden="true">PIR</span>
+                <span>Post-Incident Review</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('evidence', this)" data-section="evidence">
+                <span class="nav-icon" aria-hidden="true">EVD</span>
+                <span>Evidence & SBOM</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('coverage', this)" data-section="coverage">
+                <span class="nav-icon" aria-hidden="true">COV</span>
+                <span>Coverage & Gaps</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('observability', this)" data-section="observability">
+                <span class="nav-icon" aria-hidden="true">OBS</span>
+                <span>Observability</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('pushprotection', this)" data-section="pushprotection">
+                <span class="nav-icon" aria-hidden="true">PP</span>
+                <span>Push Protection</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('clients', this)" data-section="clients">
+                <span class="nav-icon" aria-hidden="true">APP</span>
+                <span>Mobile & Extension</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('devops', this)" data-section="devops">
+                <span class="nav-icon" aria-hidden="true">OPS</span>
+                <span>CI/CD / API / SOC</span>
+            </a>
+            
+            <div class="nav-group-title">Administration</div>
+            <a href="#" class="nav-item" onclick="showSection('users', this)" data-section="users">
+                <span class="nav-icon" aria-hidden="true">👥</span>
+                <span>Users</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('offboarded', this)" data-section="offboarded">
+                <span class="nav-icon" aria-hidden="true">🚪</span>
+                <span>Offboarded</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('settings', this)" data-section="settings">
+                <span class="nav-icon" aria-hidden="true">⚙️</span>
+                <span>Settings</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('compliance', this)" data-section="compliance">
+                <span class="nav-icon" aria-hidden="true">📋</span>
+                <span>Compliance</span>
+            </a>
+            <a href="#" class="nav-item" onclick="showSection('pdfcoverage', this)" data-section="pdfcoverage">
+                <span class="nav-icon" aria-hidden="true">PDF</span>
+                <span>Feature Cross-Check</span>
+            </a>
+        </nav>
+        
+        <div class="sidebar-footer">
+            <div class="user-badge">
+                <div class="user-dot" aria-hidden="true"></div>
+                <div class="user-text" id="sidebarUser">Demo User</div>
+            </div>
+            <button class="btn-logout" onclick="logout()">Sign Out</button>
+        </div>
+    </aside>
+    
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <main class="main-content" id="main-content" role="main">
+        <header class="main-header" role="banner">
+            <div class="header-left">
+                <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle sidebar" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <div>
+                    <h1 class="page-title" id="pageTitle">Dashboard</h1>
+                    <p class="page-subtitle" id="pageSubtitle">Real-time data leakage monitoring overview</p>
+                </div>
+            </div>
+            
+            <div class="header-center">
+                <div class="global-search">
+                    <svg class="global-search-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="search" id="globalSearchInput" class="form-input" placeholder="Search findings, users, repos, incidents... (Ctrl+K)" aria-label="Global search" autocomplete="off">
+                    <kbd class="global-search-shortcut">⌘K</kbd>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <div class="system-status" aria-live="polite">
+                    <span class="status-live-dot" aria-hidden="true"></span>
+                    <span id="systemStatusText">All systems operational</span>
+                </div>
+                <button class="btn btn-secondary notification-button" onclick="toggleNotifications()" aria-label="Notifications" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span class="notification-badge" id="notificationCount">0</span>
+                </button>
+                <div class="dropdown user-menu">
+                    <button class="user-button" onclick="toggleUserMenu()" aria-expanded="false" aria-haspopup="true">
+                        <div class="user-avatar" id="userAvatar">GLM</div>
+                        <span class="user-name" id="userName">Demo User</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="dropdown-menu" id="userDropdown" role="menu">
+                        <div class="dropdown-user-info">
+                            <div class="dropdown-user-name" id="ddUserName">Demo User</div>
+                            <div class="dropdown-user-email" id="ddUserEmail">demo@company.example</div>
+                            <span class="dropdown-user-role" id="ddUserRole">Analyst</span>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <button class="dropdown-item" onclick="showSection('settings')" role="menuitem">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 1 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 1 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 1-1.51 1z"></path></svg>
+                            <span>Settings</span>
+                        </button>
+                        <button class="dropdown-item" onclick="toggleTheme()" role="menuitem">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                            <span>Toggle Theme</span>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button class="dropdown-item danger" onclick="logout()" role="menuitem">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            <span>Sign Out</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <div class="content-wrapper">
+            <!-- Dashboard Section -->
+            <section id="section-dashboard" class="section-content" aria-labelledby="dashboardTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="dashboardTitle"><span class="section-icon" aria-hidden="true">📊</span> Dashboard</h2>
+                        <p class="section-subtitle">Real-time data leakage monitoring overview</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadDashboardData()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-6-6 9 9 0 0 0 6 6"></path></svg>
+                            Refresh
+                        </button>
+                        <button class="btn btn-primary btn-sm" onclick="triggerScan()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                            New Scan
+                        </button>
+                    </div>
+                </header>
+                
+                <div class="alert-banner" id="alertBanner" style="display:none;" role="alert">
+                    <div class="alert-icon" aria-hidden="true">!</div>
+                    <div class="alert-content">
+                        <strong id="alertStrong">ATTENTION:</strong>
+                        <span id="alertSpan">Critical findings require immediate IRM attention.</span>
+                    </div>
+                </div>
+                
+                <div class="metrics-grid" id="metricsGrid">
+                    <article class="metric-card">
+                        <div class="metric-label">Total Findings</div>
+                        <div class="metric-value" id="metricFindings">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">Critical</div>
+                        <div class="metric-value" id="metricCritical" style="color: var(--danger);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">High</div>
+                        <div class="metric-value" id="metricHigh" style="color: var(--warning);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">Medium</div>
+                        <div class="metric-value" id="metricMedium" style="color: var(--warning);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">Dark Web Correlations</div>
+                        <div class="metric-value" id="metricDW" style="color: var(--info);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">Avg Risk Score</div>
+                        <div class="metric-value" id="metricAvgRisk" style="color: var(--purple);">0</div>
+                    </article>
+                </div>
+                
+                <div class="widget-grid">
+                    <article class="widget widget-lg">
+                        <header class="widget-header">
+                            <div class="widget-title">
+                                <span class="widget-icon" aria-hidden="true">📈</span>
+                                Event Volume - 24h
+                            </div>
+                            <div class="widget-actions">
+                                <button class="btn btn-ghost btn-sm active" data-range="24h" onclick="setChartRange(this, '24h')">24h</button>
+                                <button class="btn btn-ghost btn-sm" data-range="7d" onclick="setChartRange(this, '7d')">7d</button>
+                                <button class="btn btn-ghost btn-sm" data-range="30d" onclick="setChartRange(this, '30d')">30d</button>
+                            </div>
+                        </header>
+                        <div class="chart-container">
+                            <canvas id="chartVolume" aria-label="Event volume over time"></canvas>
+                        </div>
+                    </article>
+                    <article class="widget">
+                        <header class="widget-header">
+                            <div class="widget-title">Findings by Severity</div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartSevRing" aria-label="Findings distribution by severity"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartSevValue">0</div>
+                                <div class="donut-label">Total</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartSevLegend"></div>
+                    </article>
+                    <article class="widget">
+                        <header class="widget-header">
+                            <div class="widget-title">Findings by Category</div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartCatRing" aria-label="Findings distribution by category"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartCatValue">0</div>
+                                <div class="donut-label">Total</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartCatLegend"></div>
+                    </article>
+                </div>
+                
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title">
+                            <span class="card-icon" aria-hidden="true">🚨</span>
+                            Recent Critical & High Findings
+                        </h3>
+                        <div class="card-actions">
+                            <button class="btn btn-secondary btn-sm" onclick="showSection('findings')">View All</button>
+                        </div>
+                    </header>
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width: 10%">Severity</th>
+                                        <th style="width: 8%">Risk</th>
+                                        <th style="width: 14%">Company User</th>
+                                        <th style="width: 12%">GitHub User</th>
+                                        <th style="width: 18%">Repository</th>
+                                        <th style="width: 16%">File</th>
+                                        <th style="width: 14%">Rule</th>
+                                        <th style="width: 10%">Status</th>
+                                        <th style="width: 14%">First Seen</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="findingsTable">
+                                    <tr>
+                                        <td colspan="9" class="empty-state">
+                                            <span class="empty-icon">🔍</span>
+                                            <p class="empty-title">No critical or high findings</p>
+                                            <p class="empty-subtitle">Run a scan to detect data leakage</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </section>
+            
+            <!-- Findings Section -->
+            <section id="section-findings" class="section-content hidden" aria-labelledby="findingsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="findingsTitle"><span class="section-icon" aria-hidden="true">🚨</span> Active Findings</h2>
+                        <p class="section-subtitle">Search, filter, and triage data leakage findings</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-outline btn-sm" onclick="exportFindingsCsv()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Export CSV
+                        </button>
+                        <button class="btn btn-secondary" onclick="loadFindings()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="workspace-toolbar">
+                    <div class="toolbar-search" style="flex: 1; min-width: 280px;">
+                        <input type="search" id="findingSearch" class="form-input" placeholder="Search repository, file, rule, or user..." aria-label="Search findings" placeholder="Search findings...">
+                    </div>
+                    <select id="severityFilter" class="form-select" style="max-width: 160px;" aria-label="Filter by severity">
+                        <option value="">All severities</option>
+                        <option value="critical">Critical</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                    <select id="statusFilter" class="form-select" style="max-width: 160px;" aria-label="Filter by status">
+                        <option value="">All statuses</option>
+                        <option value="new">New</option>
+                        <option value="triaged">Triaged</option>
+                        <option value="notified">Notified</option>
+                        <option value="remediated">Remediated</option>
+                        <option value="false_positive">False Positive</option>
+                        <option value="reopened">Reopened</option>
+                    </select>
+                    <span class="result-count" id="findingResultCount">0 results</span>
+                </div>
+                
+                <article class="card">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 9%">Severity</th>
+                                    <th style="width: 8%">Risk</th>
+                                    <th style="width: 12%">Company User</th>
+                                    <th style="width: 10%">GitHub User</th>
+                                    <th style="width: 16%">Repository</th>
+                                    <th style="width: 14%">File</th>
+                                    <th style="width: 12%">Rule</th>
+                                    <th style="width: 11%">Status</th>
+                                    <th style="width: 10%">First Seen</th>
+                                    <th style="width: 8%">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="findingsTable2">
+                                <tr>
+                                    <td colspan="10" class="empty-state">
+                                        <span class="empty-icon">🔍</span>
+                                        <p class="empty-title">No findings found</p>
+                                        <p class="empty-subtitle">Run a scan or adjust your filters</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="pagination">
+                            <span class="pagination-info" id="findingPageInfo">Page 1 of 1</span>
+                            <div class="pagination-controls">
+                                <button class="pagination-btn" onclick="changeFindingPage(-1)" disabled aria-label="Previous page">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                </button>
+                                <button class="pagination-btn" onclick="changeFindingPage(1)" disabled aria-label="Next page">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+            </section>
+            
+            <!-- Other sections will be loaded dynamically -->
+            <section id="section-activity" class="section-content hidden" aria-labelledby="activityTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="activityTitle"><span class="section-icon" aria-hidden="true">ACT</span> User Activity & OSINT</h2>
+                        <p class="section-subtitle">Monitor approved users' public GitHub activity and collect public-only OSINT pivots</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadActivity()">Refresh</button>
+                    </div>
+                </header>
+                <!-- Activity content loaded dynamically -->
+                <div id="activityContent"></div>
+            </section>
+            
+            <section id="section-darkweb" class="section-content hidden" aria-labelledby="darkwebTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="darkwebTitle"><span class="section-icon" aria-hidden="true">🌐</span> Dark Web Correlation</h2>
+                        <p class="section-subtitle">Approved threat-intel provider matches (MISP/CSV/STIX)</p>
+                    </div>
+                </header>
+                <article class="card" style="margin-bottom:16px">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📥</span> Import Approved Threat Intelligence</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="inline-form">
+                            <select id="darkWebSourceType" class="form-select" style="max-width:180px" aria-label="Source type">
+                                <option value="csv">CSV</option>
+                                <option value="misp">MISP JSON</option>
+                                <option value="stix">STIX 2.1</option>
+                            </select>
+                            <button class="btn btn-primary btn-sm" onclick="importDarkWebIndicators()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                Import
+                            </button>
+                        </div>
+                        <textarea id="darkWebImportContent" class="form-textarea" rows="5" placeholder="Paste CSV, MISP JSON, or STIX 2.1 JSON"></textarea>
+                        <div id="darkWebImportResult" class="form-hint"></div>
+                    </div>
+                </article>
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔗</span> Dark Web Correlations</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width: 16%">Provider</th>
+                                        <th style="width: 20%">Alert ID</th>
+                                        <th style="width: 18%">Indicator Type</th>
+                                        <th style="width: 26%">Matched Finding</th>
+                                        <th style="width: 10%">Confidence</th>
+                                        <th style="width: 10%">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dwTable">
+                                    <tr>
+                                        <td colspan="6" class="empty-state">
+                                            <span class="empty-icon">🌐</span>
+                                            <p class="empty-title">No dark web correlations</p>
+                                            <p class="empty-subtitle">Import threat intelligence to enable correlation</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </section>
+            
+            <!-- Other sections loaded dynamically -->
+            <section id="section-audit" class="section-content hidden" aria-labelledby="auditTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="auditTitle"><span class="section-icon" aria-hidden="true">📋</span> Audit Log</h2>
+                        <p class="section-subtitle">System audit trail and analyst actions</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadAudit()">Refresh</button>
+                    </div>
+                </header>
+                <article class="card">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%">Time</th>
+                                    <th style="width: 14%">Actor</th>
+                                    <th style="width: 20%">Event</th>
+                                    <th style="width: 14%">Entity Type</th>
+                                    <th style="width: 14%">Entity ID</th>
+                                    <th style="width: 20%">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditTable">
+                                <tr>
+                                    <td colspan="6" class="empty-state">
+                                        <span class="empty-icon">📋</span>
+                                        <p class="empty-title">No audit events</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+            
+            <section id="section-scans" class="section-content hidden" aria-labelledby="scansTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="scansTitle"><span class="section-icon" aria-hidden="true">🔍</span> Scan History</h2>
+                        <p class="section-subtitle">Historical scan runs and results</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-primary" onclick="triggerScan()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                            New Scan
+                        </button>
+                        <button class="btn btn-secondary" onclick="loadScans()">Refresh</button>
+                    </div>
+                </header>
+                <article class="card">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%">Scan ID</th>
+                                    <th style="width: 18%">Started At</th>
+                                    <th style="width: 14%">Status</th>
+                                    <th style="width: 12%">Users</th>
+                                    <th style="width: 12%">Repos</th>
+                                    <th style="width: 12%">Files</th>
+                                    <th style="width: 14%">Findings</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scansTable">
+                                <tr>
+                                    <td colspan="7" class="empty-state">
+                                        <span class="empty-icon">🔍</span>
+                                        <p class="empty-title">No scan history</p>
+                                        <p class="empty-subtitle">Run your first scan to see history</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </article>
+            </section>
+            
+            <section id="section-users" class="section-content hidden" aria-labelledby="usersTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="usersTitle"><span class="section-icon" aria-hidden="true">👥</span> Monitored Users</h2>
+                        <p class="section-subtitle">Approved employee personal/public GitHub accounts under monitoring</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadUsers()">Refresh</button>
+                    </div>
+                </header>
+                <article class="card" style="margin-bottom:16px">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">➕</span> Add Approved GitHub Account</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="inline-form">
+                            <input id="monitorGithub" class="form-input" placeholder="GitHub username (e.g. bhabex0)" aria-label="GitHub username">
+                            <input id="monitorCompanyId" class="form-input" placeholder="Company user ID" aria-label="Company user ID">
+                            <input id="monitorEmail" class="form-input" placeholder="Email (optional)" type="email" aria-label="Email">
+                        </div>
+                        <div class="inline-form" style="margin-top:10px">
+                            <input id="monitorDept" class="form-input" placeholder="Department" aria-label="Department">
+                            <input id="monitorApprovedBy" class="form-input" placeholder="Approved by" aria-label="Approved by">
+                            <button class="btn btn-secondary" onclick="verifyGithubHandle()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3.91a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                                Verify Handle
+                            </button>
+                            <button class="btn btn-primary" onclick="addMonitoredUser()">Add & Approve</button>
+                        </div>
+                        <div id="githubProfilePreview" aria-live="polite"></div>
+                    </div>
+                </article>
+                
+                <article class="card" style="margin-bottom:16px">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📥</span> Bulk CSV Import</h3>
+                    </header>
+                    <div class="card-body">
+                        <p style="margin-bottom:10px; color:var(--text-muted); font-size:13px;">Columns: <code>github_username,company_user_id,email,department,approved_by,approved_at</code></p>
+                        <textarea id="monitorCsvInput" class="form-textarea" placeholder="github_username,company_user_id,email,department,approved_by,approved_at&#10;bhabex0,43708,employee@example.com,Cybersecurity,security-manager,2026-12-10"></textarea>
+                        <div style="margin-top:10px; display:flex; gap:10px; align-items:center;">
+                            <button class="btn btn-primary" onclick="importMonitoredUsersCsv()">Import CSV</button>
+                            <span id="csvImportResult" class="form-hint"></span>
+                        </div>
+                    </div>
+                </article>
+                
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">👥</span> Monitored Users</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width: 16%">Company User ID</th>
+                                        <th style="width: 16%">GitHub Username</th>
+                                        <th style="width: 20%">Email</th>
+                                        <th style="width: 14%">Department</th>
+                                        <th style="width: 10%">Status</th>
+                                        <th style="width: 10%">Findings</th>
+                                        <th style="width: 14%">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTable">
+                                    <tr>
+                                        <td colspan="7" class="empty-state">
+                                            <span class="empty-icon">👥</span>
+                                            <p class="empty-title">No monitored users</p>
+                                            <p class="empty-subtitle">Add approved GitHub accounts to start monitoring</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </article>
+            </section>
+            
+            <section id="section-settings" class="section-content hidden" aria-labelledby="settingsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="settingsTitle"><span class="section-icon" aria-hidden="true">⚙️</span> Settings</h2>
+                        <p class="section-subtitle">Configure detection, alerting, and system preferences</p>
+                    </div>
+                </header>
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔍</span> Detection Settings</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="settings-grid">
+                            <div class="settings-card">
+                                <div class="settings-title">General</div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Entropy Detection</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setEntropy" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Entropy Threshold</span>
+                                    <input type="number" step="0.1" min="2" max="5" id="setEntropyThreshold" class="form-input" style="max-width:100px" onchange="saveSettings()">
+                                </div>
+                                <div class="setting-row">
+                                    <span class="setting-label">ML Detection</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setMLDetection" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <span class="setting-label">ML Min Confidence</span>
+                                    <input type="number" step="0.1" min="0.1" max="1" id="setMLConfidence" class="form-input" style="max-width:100px" onchange="saveSettings()">
+                                </div>
+                            </div>
+                            <div class="settings-card">
+                                <div class="settings-title">Credential Verification</div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Verify Credentials</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setVerifyCreds" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="settings-card">
+                                <div class="settings-title">External Scanners</div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Enable External Scanners</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setExternalScanners" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+                
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔔</span> Alerting</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="settings-grid">
+                            <div class="settings-card">
+                                <div class="settings-title">Channels</div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Email Alerts</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setEmailAlerts" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Slack Alerts</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setSlackAlerts" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Teams Alerts</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setTeamsAlerts" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Webhook Alerts</span>
+                                    <label class="toggle">
+                                        <input type="checkbox" id="setWebhookAlerts" onchange="saveSettings()">
+                                        <span class="toggle-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="settings-card">
+                                <div class="settings-title">Thresholds</div>
+                                <div class="setting-row">
+                                    <span class="setting-label">Min Severity for Alerts</span>
+                                    <select class="form-select" id="setMinSeverity" onchange="saveSettings()">
+                                        <option value="low">Low</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="high">High</option>
+                                        <option value="critical">Critical</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </section>
+            
+            <section id="section-compliance" class="section-content hidden" aria-labelledby="complianceTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="complianceTitle"><span class="section-icon" aria-hidden="true">📋</span> Compliance Reports</h2>
+                        <p class="section-subtitle">Generate GDPR, SOC2, HIPAA compliance reports with evidence packages</p>
+                    </div>
+                </header>
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📄</span> Generate Report</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="inline-form">
+                            <select id="complianceFramework" class="form-select" style="max-width:200px" aria-label="Compliance framework">
+                                <option value="gdpr">GDPR</option>
+                                <option value="soc2">SOC2 Type II</option>
+                                <option value="hipaa">HIPAA</option>
+                            </select>
+                            <input type="date" id="complianceStart" class="form-input" style="max-width:180px" aria-label="Period start">
+                            <input type="date" id="complianceEnd" class="form-input" style="max-width:180px" aria-label="Period end">
+                            <button class="btn btn-primary" onclick="generateComplianceReport()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                Generate Report
+                            </button>
+                        </div>
+                        <div id="complianceResult" style="margin-top:16px"></div>
+                    </div>
+                </article>
+                
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📦</span> Evidence Package Export</h3>
+                    </header>
+                    <div class="card-body">
+                        <button class="btn btn-secondary" onclick="exportEvidencePackage()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Export Evidence Package (JSON)
+                        </button>
+                    </div>
+                </article>
+            </section>
+            
+            <section id="section-pushprotection" class="section-content hidden" aria-labelledby="pushprotectionTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="pushprotectionTitle"><span class="section-icon" aria-hidden="true">PP</span> Push Protection</h2>
+                        <p class="section-subtitle">Scan content before publish. Blocks critical/high secrets via pre-commit/pre-push gate.</p>
+                    </div>
+                </header>
+                <article class="card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔍</span> Scan Staged Content</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="inline-form" style="margin-bottom:10px">
+                            <input id="pushFilePath" class="form-input" placeholder="File path (e.g. src/config.py)" value="sample.txt" aria-label="File path">
+                            <button class="btn btn-primary" onclick="runPushProtectionScan()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                                Scan Before Push
+                            </button>
+                        </div>
+                        <textarea id="pushContent" class="form-textarea" rows="10" placeholder="Paste code/content to scan before commit/push..." aria-label="Content to scan"></textarea>
+                        <div id="pushResult" class="form-hint"></div>
+                        <pre id="pushFindings" class="empty-state" style="text-align:left;max-height:300px;overflow:auto;margin-top:10px"></pre>
+                    </div>
+                </article>
+            </section>
+            
+            <section id="section-devops" class="section-content hidden" aria-labelledby="devopsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="devopsTitle"><span class="section-icon" aria-hidden="true">OPS</span> CI/CD / API / SOC</h2>
+                        <p class="section-subtitle">Deployment and integration control plane</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadDevops()">Refresh</button>
+                    </div>
+                </header>
+                <div class="metrics-grid" style="margin-bottom:12px">
+                    <article class="metric-card"><div class="metric-label">CI/CD Pipeline</div><div class="metric-value" id="devCicd">-</div><div class="change-neutral">GitHub Actions</div></article>
+                    <article class="metric-card"><div class="metric-label">Docker</div><div class="metric-value" id="devDocker">-</div><div class="change-neutral">Dockerfile + Compose</div></article>
+                    <article class="metric-card"><div class="metric-label">API Integration</div><div class="metric-value" id="devApi" style="font-size:16px">Ready</div><div class="change-neutral">REST API + Bearer RBAC</div></article>
+                    <article class="metric-card"><div class="metric-label">SOC / SIEM</div><div class="metric-value" id="devSoc" style="font-size:16px">-</div><div class="change-neutral">Slack/Teams/SIEM forwarding</div></article>
+                </div>
+                <div id="devopsContent"></div>
+            </section>
+            
+            <section id="section-nhi" class="section-content hidden" aria-labelledby="nhiTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="nhiTitle"><span class="section-icon" aria-hidden="true">🤖</span> NHI Governance</h2>
+                        <p class="section-subtitle">Non-Human Identity governance for machine credentials</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadNHI()">Refresh</button>
+                    </div>
+                </header>
+                <div id="nhiContent"></div>
+            </section>
+            
+            <section id="section-incidents" class="section-content hidden" aria-labelledby="incidentsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="incidentsTitle"><span class="section-icon" aria-hidden="true">🎯</span> Incident Campaigns</h2>
+                        <p class="section-subtitle">Track coordinated response campaigns</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadIncidents()">Refresh</button>
+                    </div>
+                </header>
+                <div id="incidentsContent"></div>
+            </section>
+            
+            <section id="section-sla" class="section-content hidden" aria-labelledby="slaTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="slaTitle"><span class="section-icon" aria-hidden="true">⏱️</span> SLA & On-Call</h2>
+                        <p class="section-subtitle">MTTD/MTTR tracking and on-call escalation</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadSLA()">Refresh</button>
+                    </div>
+                </header>
+                <div id="slaContent"></div>
+            </section>
+            
+            <section id="section-remediation" class="section-content hidden" aria-labelledby="remediationTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="remediationTitle"><span class="section-icon" aria-hidden="true">🛠️</span> Remediation</h2>
+                        <p class="section-subtitle">Automated remediation workflows</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadRemediation()">Refresh</button>
+                    </div>
+                </header>
+                <div id="remediationContent"></div>
+            </section>
+            
+            <section id="section-integrations" class="section-content hidden" aria-labelledby="integrationsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="integrationsTitle"><span class="section-icon" aria-hidden="true">🔌</span> Integrations</h2>
+                        <p class="section-subtitle">Slack, Teams, Email, Jira, ServiceNow, SIEM</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadIntegrations()">Refresh</button>
+                    </div>
+                </header>
+                <div id="integrationsContent"></div>
+            </section>
+            
+            <section id="section-rules" class="section-content hidden" aria-labelledby="rulesTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="rulesTitle"><span class="section-icon" aria-hidden="true">🧬</span> Detection Rules</h2>
+                        <p class="section-subtitle">Manage custom regex detection rules</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadRules()">Refresh</button>
+                    </div>
+                </header>
+                <div id="rulesContent"></div>
+            </section>
+            
+            <section id="section-postincident" class="section-content hidden" aria-labelledby="postincidentTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="postincidentTitle"><span class="section-icon" aria-hidden="true">PIR</span> Post-Incident Reviews</h2>
+                        <p class="section-subtitle">Capture root cause, lessons learned, and preventive actions</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadPostIncident()">Refresh</button>
+                    </div>
+                </header>
+                <div id="postincidentContent"></div>
+            </section>
+            
+            <section id="section-evidence" class="section-content hidden" aria-labelledby="evidenceTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="evidenceTitle"><span class="section-icon" aria-hidden="true">EVD</span> Evidence, SBOM & Chain of Custody</h2>
+                        <p class="section-subtitle">CycloneDX SBOM, per-finding provenance manifests, tamper-evident hash-chained audit ledger</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadEvidence()">Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="downloadJson('/api/sbom/platform','gitshield-sbom.json')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Export SBOM
+                        </button>
+                    </div>
+                </header>
+                <div id="evidenceContent"></div>
+            </section>
+            
+            <section id="section-coverage" class="section-content hidden" aria-labelledby="coverageTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="coverageTitle"><span class="section-icon" aria-hidden="true">COV</span> Coverage & Blind Spots</h2>
+                        <p class="section-subtitle">Exactly what GitShield can and cannot observe</p>
+                    </div>
+                </header>
+                <div id="coverageContent"></div>
+            </section>
+            
+            <section id="section-observability" class="section-content hidden" aria-labelledby="observabilityTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="observabilityTitle"><span class="section-icon" aria-hidden="true">OBS</span> Observability & AI Agents</h2>
+                        <p class="section-subtitle">Metrics, traces, logs, and AI-powered analysis</p>
+                    </div>
+                </header>
+                <div id="observabilityContent"></div>
+            </section>
+            
+            <section id="section-clients" class="section-content hidden" aria-labelledby="clientsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="clientsTitle"><span class="section-icon" aria-hidden="true">APP</span> Mobile App & Browser Extension</h2>
+                        <p class="section-subtitle">Companion clients for IRM on-the-go</p>
+                    </div>
+                </header>
+                <div id="clientsContent"></div>
+            </section>
+            
+            <section id="section-pdfcoverage" class="section-content hidden" aria-labelledby="pdfcoverageTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="pdfcoverageTitle"><span class="section-icon" aria-hidden="true">PDF</span> Feature Cross-Check</h2>
+                        <p class="section-subtitle">All PDF-mentioned features cross-checked with implementation evidence</p>
+                    </div>
+                </header>
+                <div id="pdfcoverageContent"></div>
+            </section>
+            
+            <section id="section-suppression" class="section-content hidden" aria-labelledby="suppressionTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="suppressionTitle"><span class="section-icon" aria-hidden="true">NSL</span> Alert Suppression</h2>
+                        <p class="section-subtitle">Fingerprint dedup, severity gating, per-channel rate limits, circuit breakers and quiet hours</p>
+                    </div>
+                </header>
+                <div id="suppressionContent"></div>
+            </section>
+            
+            <section id="section-rotation" class="section-content hidden" aria-labelledby="rotationTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="rotationTitle"><span class="section-icon" aria-hidden="true">ROT</span> Credential Rotation</h2>
+                        <p class="section-subtitle">Rotation cases with severity-derived SLA due dates</p>
+                    </div>
+                </header>
+                <div id="rotationContent"></div>
+            </section>
+            
+            <section id="section-offboarded" class="section-content hidden" aria-labelledby="offboardedTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="offboardedTitle"><span class="section-icon" aria-hidden="true">🚪</span> Offboarded Users</h2>
+                        <p class="section-subtitle">Previously monitored users who have been offboarded</p>
+                    </div>
+                </header>
+                <div id="offboardedContent"></div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<!-- Command Palette -->
+<div class="command-palette-backdrop" id="commandPaletteBackdrop" onclick="closeCommandPalette()">
+    <div class="command-palette" id="commandPalette" onclick="event.stopPropagation()">
+        <header class="command-input-wrapper">
+            <kbd>⌘K</kbd>
+            <input type="search" id="commandInput" placeholder="Search commands, findings, users..." aria-label="Command palette search" autocomplete="off">
+        </header>
+        <div class="command-results" id="commandResults"></div>
+    </div>
+</div>
+
+<!-- Notification Panel -->
+<div class="notification-panel" id="notificationPanel" role="region" aria-label="Notifications" aria-live="polite">
+    <header class="notification-header">
+        <h3>Notifications</h3>
+        <button class="btn btn-ghost btn-sm" onclick="clearAllNotifications()" aria-label="Clear all">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            Clear All
+        </button>
+    </header>
+    <div class="notification-list" id="notificationList"></div>
+</div>
+
+<!-- Modal Backdrop -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal()">
+    <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <header class="modal-header">
+            <h3 class="modal-title" id="modalTitle"></h3>
+            <button class="modal-close" onclick="closeModal()" aria-label="Close modal">×</button>
+        </header>
+        <div class="modal-body" id="modalBody"></div>
+        <footer class="modal-footer" id="modalFooter"></footer>
+    </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-backdrop" id="detailModalBackdrop" onclick="closeDetailModal()">
+    <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle" style="max-width: 800px;">
+        <header class="modal-header">
+            <h3 class="modal-title" id="detailModalTitle"></h3>
+            <button class="modal-close" onclick="closeDetailModal()" aria-label="Close">×</button>
+        </header>
+        <div class="modal-body" id="detailModalBody"></div>
+        <footer class="modal-footer" id="detailModalFooter"></footer>
+    </div>
+</div>
+
+<script src="/static/dashboard_enhanced.js"></script>
+</body>
+</html>

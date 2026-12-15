@@ -51,7 +51,8 @@ class ManualImportProvider(ThreatIntelProvider):
         )
 
 
-def correlate_alerts(alerts: list[ThreatIntelAlert], findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def correlate_alerts(alerts: list[ThreatIntelAlert],
+                     findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Simple MVP correlation placeholder. Extend with approved indicator matching."""
     correlations = []
     for alert in alerts:

@@ -169,7 +169,8 @@ def servicenow_create_incident(
             "status": "created",
             "ticket_id": ticket_number,
             "ticket_sys_id": ticket_sys_id,
-            "ticket_url": f"{instance_url.rstrip('/')}/nav_to.do?uri=incident.do?sys_id={ticket_sys_id}",
+            "ticket_url": f"{
+                instance_url.rstrip('/')}/nav_to.do?uri=incident.do?sys_id={ticket_sys_id}",
             "error": None,
         }
     except Exception as e:

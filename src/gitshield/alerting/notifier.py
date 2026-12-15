@@ -3,7 +3,7 @@ import json
 import smtplib
 from abc import ABC, abstractmethod
 from email.mime.text import MIMEText
-from typing import Any, Dict, List
+from typing import List
 
 from gitshield.core.config import config
 
@@ -70,13 +70,15 @@ class EmailChannel(AlertChannel):
         lines = []
         lines.append("GitShield Alert")
         lines.append("Severity: %s" % payload.get("severity", "unknown"))
-        lines.append("Rule: %s (%s)" % (payload.get("rule_name", "unknown"), payload.get("category", "unknown")))
+        lines.append("Rule: %s (%s)" %
+                     (payload.get("rule_name", "unknown"), payload.get("category", "unknown")))
         lines.append("GitHub User: %s" % payload.get("github_user", "unknown"))
         lines.append("Repository: %s" % payload.get("repository", "unknown"))
         lines.append("File: %s" % payload.get("file_path", "unknown"))
         lines.append("Hash: %s" % payload.get("file_hash_sha256", "unknown"))
         lines.append("Evidence: %s" % payload.get("evidence_redacted", "N/A"))
-        lines.append("Recommended: %s" % payload.get("recommended_action", "Validate with repo owner"))
+        lines.append("Recommended: %s" % payload.get(
+            "recommended_action", "Validate with repo owner"))
         return "\n".join(lines)
 
 
@@ -91,7 +93,6 @@ class WebhookChannel(AlertChannel):
             return {"channel": "webhook", "status": "failed", "error": "Webhook not configured"}
 
         try:
-            import urllib.request
             data = json.dumps(payload).encode("utf-8")
             req = __import__("urllib.request").Request(
                 config.webhook_url,

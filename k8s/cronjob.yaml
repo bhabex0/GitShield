@@ -7,44 +7,117 @@ metadata:
     app: gitshield
     component: scan-cron
 spec:
-  schedule: "0 */6 * * *"  # Every 6 hours
+  schedule: "0 */6 * * *"
   concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      backoffLimit: 2
       template:
+        metadata:
+          labels:
+            app: gitshield
+            component: scan-cron
         spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
           containers:
             - name: scan
-              image: your-registry/gitshield:0.2.0
+              image: gitshield:0.2.0
               imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "src.main", "--config", "/app/src/config.example.yaml"]
               envFrom:
-                - configMapRef:
-                    name: gitshield-config
                 - secretRef:
                     name: gitshield-secrets
-              command:
-                - "python"
-                - "-m"
-                - "src.main"
-                - "--config"
-                - "src/config.example.yaml"
-              volumeMounts:
-                - name: data
-                  mountPath: /app/data
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: DATABASE_URL
+                - name: DATA_DIR
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: DATA_DIR
+                - name: LOG_DIR
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: LOG_DIR
+                - name: REPORTS_DIR
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: REPORTS_DIR
+                - name: GITSHIELD_CONFIG
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: GITSHIELD_CONFIG
+                - name: DEMO_MODE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: DEMO_MODE
+                - name: LOG_LEVEL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: LOG_LEVEL
+                - name: JSON_LOGS
+                  valueFrom:
+                    configMapKeyRef:
+                      name: gitshield-config
+                      key: JSON_LOGS
               resources:
                 requests:
                   cpu: 200m
                   memory: 256Mi
                 limits:
-                  cpu: 500m
-                  memory: 512Mi
+                  cpu: "1"
+                  memory: 1Gi
               securityContext:
                 runAsNonRoot: true
                 readOnlyRootFilesystem: true
                 allowPrivilegeEscalation: false
                 capabilities:
                   drop: ["ALL"]
-          restartPolicy: OnFailure
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+                - name: logs
+                  mountPath: /app/logs
+                - name: reports
+                  mountPath: /app/reports
+                - name: tmp
+                  mountPath: /tmp
+                - name: config
+                  mountPath: /app/src/config.example.yaml
+                  subPath: config.yaml
+                  readOnly: true
           volumes:
             - name: data
+              persistentVolumeClaim:
+                claimName: gitshield-data
+            - name: logs
               emptyDir: {}
+            - name: reports
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+            - name: config
+              configMap:
+                name: gitshield-config
+                items:
+                  - key: config.yaml
+                    path: config.yaml

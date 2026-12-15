@@ -5,9 +5,8 @@ and incident closure documentation.
 """
 
 import hashlib
-import json
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 

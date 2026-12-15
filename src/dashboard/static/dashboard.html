@@ -48,6 +48,22 @@ body {
 }
 
 /* Auth screens */
+.demo-token-button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
+  color: var(--text-main);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+.demo-token-button:hover { border-color: var(--accent); background: rgba(0,212,255,0.08); }
+.demo-token-button b { color: var(--accent); font-family: 'Monaco', 'Consolas', monospace; }
+
 .auth-container {
   position: fixed;
   top: 0; left: 0; width: 100%; height: 100%;
@@ -132,7 +148,7 @@ body {
    ============================================================================ */
 .dashboard-layout { display: flex; height: calc(100vh - 0); }
 
-.sidebar { width: 260px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; flex-shrink: 0; }
+.sidebar { width: 232px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 100; flex-shrink: 0; }
 .sidebar-brand { padding: 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
 .sidebar-brand-icon { width: 36px; height: 36px; background: linear-gradient(135deg, #00d4ff, #0099ff); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: white; }
 .sidebar-brand-text { font-size: 18px; font-weight: 700; color: var(--text-main); letter-spacing: -0.5px; }
@@ -152,7 +168,32 @@ body {
 .btn-logout:hover { background: rgba(255,255,255,0.05); color: var(--text-main); }
 
 .main-content { flex: 1; background: var(--bg-app); overflow-y: auto; }
-.main-header { padding: 24px 32px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--bg-header); position: sticky; top: 0; z-index: 50; }
+.main-header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: minmax(180px, 220px) minmax(280px, 620px) auto; gap: 16px; align-items: center; background: var(--bg-header); position: sticky; top: 0; z-index: 50; }
+.global-search { position: relative; }
+.global-search input { width: 100%; height: 38px; padding: 0 82px 0 38px; border: 1px solid var(--border); border-radius: 8px; background: rgba(10,10,12,0.55); color: var(--text-main); outline: none; }
+.global-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,212,255,0.08); }
+.global-search-icon { position: absolute; left: 13px; top: 10px; color: var(--text-muted); font-size: 14px; }
+.global-search-shortcut { position: absolute; right: 8px; top: 7px; border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; color: var(--text-muted); font-size: 10px; background: var(--bg-card); }
+.header-actions { justify-content: flex-end; }
+.system-status { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.status-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 10px rgba(0,255,136,0.5); }
+.notification-button { position: relative; }
+.notification-count { position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--danger); color: white; font-size: 9px; line-height: 16px; text-align: center; }
+.command-backdrop { position: fixed; inset: 0; z-index: 2000; display: none; align-items: flex-start; justify-content: center; padding-top: 12vh; background: rgba(0,0,0,0.68); backdrop-filter: blur(8px); }
+.command-backdrop.open { display: flex; }
+.command-palette { width: min(680px, calc(100vw - 32px)); border: 1px solid var(--border); border-radius: 10px; background: #151820; box-shadow: 0 24px 80px rgba(0,0,0,0.55); overflow: hidden; }
+.command-input-wrap { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.command-input-wrap input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--text-main); font-size: 14px; }
+.command-results { max-height: 420px; overflow-y: auto; padding: 8px; }
+.command-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--text-main); cursor: pointer; text-align: left; }
+.command-item:hover, .command-item.selected { background: rgba(0,212,255,0.09); }
+.command-meta { color: var(--text-muted); font-size: 11px; }
+.notification-panel { position: fixed; z-index: 1900; top: 68px; right: 24px; width: 360px; max-height: 520px; overflow-y: auto; display: none; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card); box-shadow: var(--shadow); }
+.notification-panel.open { display: block; }
+.notification-header { display: flex; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.notification-item { padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px; }
+.notification-item strong { display: block; margin-bottom: 4px; }
+.notification-item span { color: var(--text-muted); }
 .header-title h1 { font-size: 24px; font-weight: 700; color: var(--text-main); margin-bottom: 4px; letter-spacing: -0.5px; }
 .header-title p { font-size: 13px; color: var(--text-muted); }
 .header-actions { display: flex; gap: 10px; }
@@ -204,6 +245,18 @@ tr.clickable:hover { background: rgba(0,212,255,0.08); cursor: pointer; }
 .badge-stat-notified { background: rgba(168,85,247,0.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.3); }
 .badge-stat-remediated { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
 .badge-stat-false { background: rgba(100,116,139,0.15); color: #cbd5e1; border: 1px solid rgba(100,116,139,0.3); }
+.badge-ok { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
+.badge-warn { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+.badge-info { background: rgba(0,212,255,0.15); color: #93c5fd; border: 1px solid rgba(0,212,255,0.3); }
+.badge-danger { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+
+/* Rotation lifecycle statuses */
+.badge-stat-rotation_in_progress { background: rgba(0,212,255,0.15); color: #93c5fd; border: 1px solid rgba(0,212,255,0.3); }
+.badge-stat-rotated { background: rgba(168,85,247,0.15); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.3); }
+.badge-stat-verified_revoked { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
+.badge-stat-accepted_risk { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+.badge-stat-false_positive { background: rgba(100,116,139,0.15); color: #cbd5e1; border: 1px solid rgba(100,116,139,0.3); }
+.badge-stat-reopened { background: rgba(249,115,22,0.15); color: #fdba74; border: 1px solid rgba(249,115,22,0.3); }
 
 .status-new { background: var(--accent); color: white; }
 .status-triaged { background: var(--warning); color: white; }
@@ -257,8 +310,8 @@ tr.clickable:hover { background: rgba(0,212,255,0.08); cursor: pointer; }
 .detail-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--border); }
 .detail-title { font-size: 18px; font-weight: 700; }
 .detail-body { padding: 20px 22px; overflow-y: auto; }
-.detail-row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
-.detail-label { color: var(--text-muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .35px; }
+.detail-row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.04); font-size:11px; }
+.detail-label { font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--text-muted); font-weight:600; }
 .detail-value { font-size: 13px; overflow-wrap: anywhere; }
 .detail-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px; border-top: 1px solid var(--border); }
 .detail-modal .btn-ghost { width: auto; font-size: 24px; line-height: 1; padding: 4px 10px; }
@@ -300,9 +353,111 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
   .metric-card { padding: 14px; }
   .metric-value { font-size: 24px; }
   .detail-row { grid-template-columns: 1fr; gap: 4px; }
-  .detail-label { margin-bottom: 0; }
+  .detail-label { font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--text-muted); margin-bottom: 0; }
   .section-header { align-items: flex-start; gap: 10px; flex-direction: column; }
 }
+
+/* ===== Compact UI overrides ===== */
+html, body { font-size: 12px; }
+body { line-height: 1.35; }
+.sidebar { width: 220px; }
+.sidebar-brand { padding: 14px 14px; gap: 10px; }
+.sidebar-brand-icon { width: 30px; height: 30px; font-size: 13px; border-radius: 7px; }
+.sidebar-brand-text { font-size: 14px; }
+.sidebar-brand-sub { font-size: 10px; }
+.nav-group-title { margin: 10px 14px 6px 14px; font-size: 9px; }
+.nav-item { padding: 7px 12px; gap: 8px; font-size: 11px; }
+.nav-badge { font-size: 9px; padding: 1px 6px; }
+.sidebar-footer { padding: 12px; }
+.main-header { padding: 10px 16px; min-height: 56px; }
+.header-title h1 { font-size: 18px; margin: 0 0 2px 0; line-height: 1.2; }
+.header-title p { font-size: 11px; margin: 0; }
+.header-actions { gap: 6px; align-items: center; flex-wrap: wrap; }
+.content-wrapper { padding: 12px 16px 20px 16px; }
+.section-header { margin-bottom: 10px; gap: 10px; align-items: flex-start; }
+.section-title { font-size: 13px; gap: 8px; }
+.section-icon { width: 26px; height: 26px; font-size: 12px; }
+.section-subtitle { font-size: 10px; margin-top: 2px; line-height: 1.35; }
+.metrics-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.metric-card { padding: 10px 12px; min-height: 72px; }
+.metric-label { font-size: 9px; margin-bottom: 4px; letter-spacing: .4px; }
+.metric-value { font-size: 20px; margin-bottom: 2px; }
+.metric-change { font-size: 10px; }
+.widget-grid { gap: 10px; margin-bottom: 10px; }
+.widget { padding: 12px; }
+.settings-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-bottom: 10px; align-items: stretch; }
+.settings-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; min-width: 0; }
+.settings-title { font-size: 11px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; display:flex; align-items:center; gap:6px; }
+.setting-row { display:flex; align-items:flex-start; justify-content:space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 11px; }
+.setting-row:last-child { border-bottom: none; padding-bottom: 0; }
+.setting-label { color: var(--text-muted); font-size: 10px; line-height: 1.35; flex: 1; }
+.setting-value { color: var(--text-main); font-size: 10px; text-align: right; word-break: break-word; line-height: 1.35; max-width: 58%; }
+.form-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items:end; }
+.form-group { gap: 4px; }
+.form-label { font-size: 10px; margin-bottom: 0; }
+.form-input, select.form-input, textarea.form-input { padding: 7px 9px; font-size: 11px; min-height: 32px; border-radius: 6px; }
+textarea.form-input { min-height: 72px; }
+.btn { padding: 7px 10px; font-size: 11px; border-radius: 6px; gap: 6px; min-height: 30px; }
+.btn-sm { padding: 5px 8px; font-size: 10px; min-height: 26px; }
+.btn-icon { width: 30px; height: 30px; }
+.table-wrap { overflow: auto; border-radius: 8px; }
+table { font-size: 11px; }
+th { padding: 6px 8px; font-size: 9px; white-space: nowrap; }
+td { padding: 6px 8px; font-size: 10px; vertical-align: top; }
+.badge, .severity-badge, .status-badge { font-size: 9px; padding: 2px 7px; border-radius: 999px; }
+.workspace-toolbar { gap: 8px; margin-bottom: 10px; align-items: center; }
+.toolbar-search { min-width: 180px; }
+.toolbar-search .form-input { padding-left: 30px; min-height: 32px; }
+.toolbar-search::before { left: 10px; top: 7px; font-size: 13px; }
+.toolbar-select { min-width: 120px; }
+.pagination { padding: 8px 10px; font-size: 10px; gap: 8px; }
+.result-count { font-size: 10px; }
+.inline-form { gap: 8px; margin: 8px 0; align-items: center; }
+.inline-form .form-input { min-width: 120px; }
+.empty-state { padding: 18px 12px; font-size: 11px; }
+.alert-banner { padding: 10px 12px; margin-bottom: 10px; gap: 10px; }
+.alert-text span { font-size: 11px; }
+.detail-card { width: min(720px, 100%); border-radius: 10px; }
+.detail-header { padding: 12px 14px; }
+.detail-title { font-size: 14px; }
+.detail-body { padding: 12px 14px; }
+.detail-row { grid-template-columns: 140px 1fr; gap: 8px; padding: 6px 0; }
+.detail-label { font-size: 9px; }
+.detail-value { font-size: 11px; }
+.detail-actions { padding: 10px 14px; gap: 8px; }
+code { font-size: 10px; word-break: break-word; }
+pre { font-size: 10px; }
+.section-content { min-width: 0; }
+.settings-card .table-wrap { margin-top: 8px; }
+.settings-card > .inline-form:last-child { margin-bottom: 0; }
+/* prevent overflow/misalignment */
+.main-content { min-width: 0; }
+.content-wrapper > * { min-width: 0; }
+.settings-card, .metric-card, .widget, .table-wrap { overflow: hidden; }
+.settings-card .table-wrap, .settings-card pre { overflow: auto; }
+td .btn, td .form-input, td select { font-size: 10px; }
+td input.form-input { min-width: 120px; }
+/* compact status selects in tables */
+select.status-select, .status-select { min-height: 28px; padding: 4px 6px; font-size: 10px; max-width: 150px; }
+/* auth compact */
+.auth-card { padding: 24px; max-width: 380px; }
+.auth-title { font-size: 20px; margin-bottom: 4px; }
+.auth-subtitle { font-size: 11px; margin-bottom: 18px; }
+.auth-brand { margin-bottom: 18px; }
+@media (max-width: 1100px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .main-header { padding: 10px 12px; grid-template-columns: 1fr auto; }
+  .main-header .global-search { grid-column: 1 / -1; grid-row: 2; }
+  .main-header .header-actions { grid-column: 2; grid-row: 1; }
+  .content-wrapper { padding: 10px 10px 16px; }
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .setting-row { flex-direction: column; align-items: flex-start; }
+  .setting-value { max-width: 100%; text-align: left; }
+  .detail-row { grid-template-columns: 1fr; gap: 2px; }
+}
+
 </style>
 </head>
 <body>
@@ -327,9 +482,9 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
         </form>
         <div class="form-footer">
             <div>Demo Credentials:</div>
-            <div style="margin-top: 4px;"><b>irm-analyst-token</b> — Analyst</div>
-            <div><b>irm-viewer-token</b> — Viewer</div>
-            <div><b>api-service-token</b> — API</div>
+            <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-analyst-token')"><b>irm-analyst-token</b> — Analyst</button>
+            <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-viewer-token')"><b>irm-viewer-token</b> — Viewer</button>
+            <button type="button" class="demo-token-button" onclick="fillDemoToken('api-service-token')"><b>api-service-token</b> — API</button>
         </div>
         <div class="auth-toggle">
             New to GitShield? <a href="#" onclick="toggleSignup(event)">Create account</a>
@@ -378,6 +533,22 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
                     <span class="nav-icon">🌐</span> Dark Web
                     <span class="nav-badge">3</span>
                 </a>
+                <a href="#" class="nav-item" onclick="showSection('activity', this)">
+                    <span class="nav-icon">ACT</span> User Activity & OSINT
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('history', this)">
+                    <span class="nav-icon">HST</span> Git History Scan
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('suppression', this)">
+                    <span class="nav-icon">NSL</span> Alert Suppression
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('rotation', this)">
+                    <span class="nav-icon">ROT</span> Credential Rotation
+                </a>
+
+                <a href="#" class="nav-item" onclick="showSection('pdfcoverage', this)">
+                    <span class="nav-icon">PDF</span> Feature Cross-Check
+                </a>
                 <a href="#" class="nav-item" onclick="showSection('audit', this)">
                     <span class="nav-icon">📋</span> Audit Log
                 </a>
@@ -402,6 +573,28 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
                 </a>
                 <a href="#" class="nav-item" onclick="showSection('nhi', this)">
                     <span class="nav-icon">🤖</span> NHI Governance
+                </a>
+
+                <a href="#" class="nav-item" onclick="showSection('postincident', this)">
+                    <span class="nav-icon">PIR</span> Post-Incident Review
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('evidence', this)">
+                    <span class="nav-icon">EVD</span> Evidence, SBOM & Chain
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('coverage', this)">
+                    <span class="nav-icon">COV</span> Coverage & Blind Spots
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('observability', this)">
+                    <span class="nav-icon">OBS</span> Observability & AI Agents
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('pushprotection', this)">
+                    <span class="nav-icon">PP</span> Push Protection
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('clients', this)">
+                    <span class="nav-icon">APP</span> Mobile & Extension
+                </a>
+                <a href="#" class="nav-item" onclick="showSection('devops', this)">
+                    <span class="nav-icon">OPS</span> CI/CD / API / SOC
                 </a>
                 <div class="nav-group-title">Administration</div>
                 <a href="#" class="nav-item" onclick="showSection('users', this)">
@@ -432,10 +625,15 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
                     <h1 id="pageTitle">Dashboard</h1>
                     <p id="pageSubtitle">Overview of data leakage findings</p>
                 </div>
+                <div class="global-search">
+                    <span class="global-search-icon">⌕</span>
+                    <input id="globalSearchInput" type="search" placeholder="Search findings, users, repos, incidents..." aria-label="Global search">
+                    <span class="global-search-shortcut">Ctrl K</span>
+                </div>
                 <div class="header-actions">
-                    <button class="btn btn-secondary" onclick="loadData()">Refresh</button>
+                    <div class="system-status"><span class="status-live-dot"></span><span id="systemStatusText">All systems operational</span></div>
+                    <button class="btn btn-secondary notification-button" onclick="toggleNotifications()" title="Notifications">●<span class="notification-count" id="notificationCount">0</span></button>
                     <button class="btn btn-primary" onclick="triggerScan()">New Scan</button>
-                    <button class="btn btn-outline" onclick="exportEvidencePackage()">Export</button>
                     <button class="btn btn-secondary theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark theme">☀</button>
                 </div>
             </header>
@@ -565,8 +763,101 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
                         </div>
                     </div>
                 </div>
+
+<div id="section-activity" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon icon-info">ACT</span> User Activity & Public OSINT (Safe)</div><div class="section-subtitle">Monitor approved users’ public GitHub activity (push/create/delete/fork/public events) and collect public-only OSINT pivots. No VPN bypass, no private IP/device deanonymization.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadActivity()">Refresh</button></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:10px">
+        <div class="settings-card">
+            <div class="settings-title">Collect public GitHub activity</div>
+            <div class="inline-form">
+                <input id="activityUser" class="form-input" placeholder="GitHub username (approved monitored user)">
+                <button class="btn btn-primary" onclick="collectUserActivity()">Collect Activity</button>
+            </div>
+            <div id="activityCollectResult" style="font-size:10px;color:var(--text-muted);margin-top:6px"></div>
+            <div id="activityProfile" style="margin-top:8px;font-size:11px;color:var(--text-muted)"></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Realtime event test + notification delivery</div>
+            <div class="inline-form">
+                <select id="simEventType" class="form-input">
+                    <option value="push">Push (edit / upload)</option>
+                    <option value="delete">Delete branch / tag</option>
+                    <option value="create">Create branch / tag</option>
+                    <option value="fork">Fork</option>
+                    <option value="public">Repo made public</option>
+                    <option value="repository">Repo renamed / updated</option>
+                    <option value="member">Member added</option>
+                    <option value="pull_request">Pull request opened</option>
+                </select>
+                <input id="simRepo" class="form-input" placeholder="owner/repo" value="bhabex0/GitShield">
+                <button class="btn btn-secondary" onclick="simulateGithubEvent()">Simulate Event</button>
+            </div>
+            <div class="inline-form" style="margin-top:8px">
+                <button class="btn btn-primary" onclick="sendTestNotification()">Send Test Notification</button>
+                <span style="font-size:10px;color:var(--text-muted)">Uses configured Email / Teams / Slack / Webhook channels</span>
+            </div>
+            <div id="simEventResult" style="margin-top:8px;font-size:10px;color:var(--text-muted)"></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Public OSINT pivots (analyst-reviewed)</div>
+            <div class="inline-form">
+                <input id="osintUser" class="form-input" placeholder="GitHub username">
+                <button class="btn btn-secondary" onclick="loadOsintProfile()">Get Public Pivots</button>
+            </div>
+            <div id="osintPivots" style="margin-top:8px;font-size:10px;color:var(--text-muted)"></div>
+            <div class="inline-form" style="margin-top:8px">
+                <input id="osintSource" class="form-input" placeholder="Source (e.g. LinkedIn/public web)">
+                <input id="osintUrl" class="form-input" placeholder="Public profile URL">
+                <input id="osintName" class="form-input" placeholder="Display name (public)">
+            </div>
+            <div class="inline-form">
+                <input id="osintLocation" class="form-input" placeholder="Location (public)">
+                <select id="osintConfidence" class="form-input"><option value="low">Low confidence</option><option value="medium">Medium</option><option value="high">High</option></select>
+                <button class="btn btn-primary" onclick="saveOsintLead()">Save Lead</button>
+            </div>
+            <div id="osintSaveMsg" style="font-size:10px;color:var(--text-muted);margin-top:6px"></div>
+        </div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:10px">
+        <div class="metric-card"><div class="metric-label">Activity Events (30d)</div><div class="metric-value" id="actTotal">0</div></div>
+        <div class="metric-card"><div class="metric-label">High-Risk Events (30d)</div><div class="metric-value" id="actHighRisk" style="color:var(--danger)">0</div></div>
+        <div class="metric-card"><div class="metric-label">Notifications Sent (30d)</div><div class="metric-value" id="actNotified" style="color:var(--success)">0</div></div>
+        <div class="metric-card"><div class="metric-label">Top Event Type</div><div class="metric-value" id="actTopType" style="font-size:14px">-</div></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:10px">
+        <div class="settings-card">
+            <div class="settings-title">Recent public activity (fork/push/delete/create/public)</div>
+            <div class="table-wrap"><table><thead><tr><th>Time</th><th>User</th><th>Event</th><th>Risk</th><th>Repo</th><th>Message</th><th>Notified</th></tr></thead><tbody id="activityTable"></tbody></table></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Saved OSINT leads (manual, evidence-based)</div>
+            <div class="table-wrap"><table><thead><tr><th>User</th><th>Source</th><th>Name</th><th>Location</th><th>Confidence</th><th>URL</th></tr></thead><tbody id="osintLeadsTable"></tbody></table></div>
+        </div>
+    </div>
+    <div class="settings-card" style="margin-bottom:10px">
+        <div class="settings-title">Activity alert delivery log (realtime notification outcomes)</div>
+        <div class="table-wrap"><table><thead><tr><th>Time</th><th>User</th><th>Event</th><th>Risk</th><th>Status</th><th>Details</th></tr></thead><tbody id="activityAlertsBody"><tr><td colspan="6" class="empty-state">No activity alerts yet</td></tr></tbody></table></div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Access logs (requests seen by GitShield server only)</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-bottom:8px">Shows IP/User-Agent/forwarded-for only for requests to this app. This cannot reveal a user's private IP or bypass VPN/Tor.</div>
+        <div class="table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Method</th><th>Path</th><th>Status</th><th>IP (seen by server)</th><th>User-Agent</th></tr></thead><tbody id="accessLogsTable"></tbody></table></div>
+    </div>
+</div>
                 <div id="section-darkweb" class="section-content hidden">
                     <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">🌐</span> Dark Web Correlation</div><div class="section-subtitle">Approved threat-intel provider matches</div></div></div>
+                    <div class="settings-card" style="margin-bottom:16px">
+                        <div class="settings-title">Import Approved Threat Intelligence</div>
+                        <div class="inline-form">
+                            <select id="darkWebSourceType" class="form-input" style="max-width:180px"><option value="csv">CSV</option><option value="misp">MISP JSON</option><option value="stix">STIX 2.1</option></select>
+                            <button class="btn btn-primary btn-sm" type="button" onclick="importDarkWebIndicators()">Import</button>
+                        </div>
+                        <textarea id="darkWebImportContent" class="form-input" rows="5" placeholder="Paste CSV, MISP JSON, or STIX 2.1 JSON"></textarea>
+                        <div id="darkWebImportResult" style="font-size:12px;margin-top:8px"></div>
+                    </div>
                     <div class="table-wrap"><table><thead><tr><th style="width: 16%">Provider</th><th style="width: 20%">Alert ID</th><th style="width: 18%">Indicator Type</th><th style="width: 26%">Matched Finding</th><th style="width: 10%">Confidence</th><th style="width: 10%">Correlation</th></tr></thead><tbody id="dwTable"></tbody></table></div>
                 </div>
                 <div id="section-audit" class="section-content hidden">
@@ -606,15 +897,346 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
                     </div>
                     <div class="table-wrap"><table><thead><tr><th style="width: 16%">Company User ID</th><th style="width: 16%">GitHub Username</th><th style="width: 20%">Email</th><th style="width: 14%">Department</th><th style="width: 10%">Status</th><th style="width: 10%">Findings</th></tr></thead><tbody id="usersTable"></tbody></table></div>
                 </div>
+
+<div id="section-postincident" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon icon-info">PI</span> Post-Incident Reviews</div><div class="section-subtitle">Capture root cause, lessons learned, and preventive actions after incidents.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadPostIncidentReviews()">Refresh</button></div>
+    </div>
+    <div class="settings-card" style="margin-bottom:16px">
+        <div class="settings-title">Create review</div>
+        <div class="inline-form">
+            <input id="pirTitle" class="form-input" placeholder="Incident title">
+            <input id="pirFindingId" class="form-input" type="number" min="1" placeholder="Finding ID (optional)">
+            <select id="pirSeverity" class="form-input"><option value="critical">Critical</option><option value="high" selected>High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+        </div>
+        <div class="inline-form" style="margin-top:10px">
+            <input id="pirRootCause" class="form-input" placeholder="Root cause">
+            <input id="pirLessons" class="form-input" placeholder="Lessons learned">
+            <input id="pirPreventive" class="form-input" placeholder="Preventive actions">
+            <button class="btn btn-primary" onclick="createPostIncidentReview()">Create Review</button>
+        </div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>ID</th><th>Title</th><th>Severity</th><th>Status</th><th>Root Cause</th><th>Created</th></tr></thead><tbody id="pirTable"></tbody></table></div>
+</div>
+
+<div id="section-pushprotection" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon icon-danger">PP</span> Push Protection (Pre-commit / Pre-push)</div><div class="section-subtitle">Scan content before publish. Blocks critical/high secrets (pre-commit/pre-push gate via API).</div></div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Scan staged content</div>
+        <div class="inline-form" style="margin-bottom:10px">
+            <input id="pushFilePath" class="form-input" placeholder="File path (e.g. src/config.py)" value="sample.txt">
+            <button class="btn btn-primary" onclick="runPushProtectionScan()">Scan Before Push</button>
+        </div>
+        <textarea id="pushContent" class="form-input" rows="8" placeholder="Paste code/content to scan before commit/push..."></textarea>
+        <div id="pushResult" style="margin-top:10px; color:var(--text-muted); font-size:13px;"></div>
+        <pre id="pushFindings" class="empty-state" style="text-align:left;max-height:260px;overflow:auto;margin-top:10px"></pre>
+    </div>
+</div>
+
+<div id="section-clients" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon icon-info">CL</span> Mobile App & Browser Extension</div><div class="section-subtitle">Companion clients included with GitShield (React Native mobile app + Chrome/Firefox/Edge browser extension).</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadClientStatus()">Refresh</button></div>
+    </div>
+    <div class="settings-grid">
+        <div class="settings-card"><div class="settings-title">Mobile App (React Native / Expo)</div><div id="mobileStatus" class="empty-state">Loading...</div><div style="margin-top:10px;color:var(--text-muted);font-size:12px">Source: <code>mobile/</code>. Run locally: <code>cd mobile && npm install && npm run start</code></div></div>
+        <div class="settings-card"><div class="settings-title">Browser Extension (Chrome/Firefox/Edge)</div><div id="extensionStatus" class="empty-state">Loading...</div><div style="margin-top:10px;color:var(--text-muted);font-size:12px">Source: <code>browser-extension/</code>. Load unpacked in browser extensions developer mode.</div></div>
+    </div>
+</div>
+
+
+<div id="section-devops" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon icon-info">DX</span> CI/CD, API Integrations, Notifications, SIEM/SOC, Docker</div><div class="section-subtitle">Deployment and integration control plane: pipeline stages, API endpoints, Slack/Teams/SIEM delivery, and Docker/Kubernetes run paths.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadDevops()">Refresh</button></div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:12px">
+        <div class="metric-card"><div class="metric-label">CI/CD Pipeline</div><div class="metric-value" id="devCicd">-</div><div class="change-neutral" id="devCicdSub">GitHub Actions</div></div>
+        <div class="metric-card"><div class="metric-label">Docker</div><div class="metric-value" id="devDocker">-</div><div class="change-neutral">Dockerfile + Compose</div></div>
+        <div class="metric-card"><div class="metric-label">API Integration</div><div class="metric-value" id="devApi" style="font-size:16px">Ready</div><div class="change-neutral">REST API + Bearer RBAC</div></div>
+        <div class="metric-card"><div class="metric-label">SOC / SIEM</div><div class="metric-value" id="devSoc" style="font-size:16px">-</div><div class="change-neutral">Slack/Teams/SIEM forwarding</div></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:12px">
+        <div class="settings-card"><div class="settings-title">CI/CD pipeline (GitHub Actions)</div><div id="devopsCicd" class="empty-state">Loading...</div></div>
+        <div class="settings-card"><div class="settings-title">Docker / Kubernetes deployment</div><div id="devopsDocker" class="empty-state">Loading...</div></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:12px">
+        <div class="settings-card"><div class="settings-title">Notifications (Slack / Teams / Email) + SOC/SIEM</div><div id="devopsNotify" class="empty-state">Loading...</div></div>
+        <div class="settings-card"><div class="settings-title">API integration endpoints (for SOC/automation)</div><div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Purpose</th></tr></thead><tbody id="devopsApiTable"></tbody></table></div></div>
+    </div>
+</div>
+<div id="section-pdfcoverage" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon icon-info">PDF</span> Enterprise Feature Cross-Check (PDF vs GitShield)</div><div class="section-subtitle">All PDF-mentioned features cross-checked with implementation evidence and enterprise controls.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadPdfCoverage()">Refresh Cross-Check</button></div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:16px">
+        <div class="metric-card"><div class="metric-label">PDF Features</div><div class="metric-value" id="pdfTotal">0</div></div>
+        <div class="metric-card"><div class="metric-label">Implemented</div><div class="metric-value" id="pdfImplemented">0</div></div>
+        <div class="metric-card"><div class="metric-label">Coverage</div><div class="metric-value" id="pdfDashboard">0%</div></div>
+        <div class="metric-card"><div class="metric-label">Enterprise Ready</div><div class="metric-value" id="pdfEnterpriseReady" style="font-size:14px">-</div></div>
+    </div>
+    <div class="charts-grid" style="margin-bottom:16px">
+        <div class="chart-card"><div class="chart-header"><span class="chart-title">Enterprise Design Principles</span></div><div id="enterprisePrinciples" style="padding:12px;font-size:12px;color:var(--text-secondary);line-height:1.7"></div></div>
+        <div class="chart-card"><div class="chart-header"><span class="chart-title">Cross-Check Summary</span></div><div id="enterpriseCrosscheck" style="padding:12px;font-size:12px;color:var(--text-secondary);line-height:1.7"></div></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Feature (PDF)</th><th>Status</th><th>Dashboard</th><th>Evidence (API/Module)</th><th>Enterprise Controls</th><th>Notes</th></tr></thead><tbody id="pdfCoverageTable"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody></table></div>
+  </div>
+
+<div id="section-suppression" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">NSL</span> Alert Suppression & Noise Control</div><div class="section-subtitle">Fingerprint dedup, severity gating, per-channel rate limits, circuit breakers and quiet hours - wired into every notification dispatch.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadSuppression()">Refresh</button></div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:16px">
+        <div class="metric-card"><div class="metric-label">Suppression Active</div><div class="metric-value" id="supEnabled" style="font-size:14px">-</div></div>
+        <div class="metric-card"><div class="metric-label">Min Severity</div><div class="metric-value" id="supMinSeverity">-</div></div>
+        <div class="metric-card"><div class="metric-label">Suppressed Events</div><div class="metric-value" id="supSuppressed">0</div></div>
+        <div class="metric-card"><div class="metric-label">Suppression Rate</div><div class="metric-value" id="supRate">0%</div></div>
+        <div class="metric-card"><div class="metric-label">Dedup Window</div><div class="metric-value" id="supWindow">-</div></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:16px">
+        <div class="settings-card">
+            <div class="settings-title">Channel Health & Circuit Breakers</div>
+            <div class="table-wrap"><table><thead><tr><th>Channel</th><th>Consecutive Failures</th><th>Circuit Open Until</th><th>Last Success</th><th>State</th></tr></thead><tbody id="supHealthTable"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody></table></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Suppression Decision Simulator</div>
+            <div class="setting-row"><span class="setting-label">Description</span><span>Dry-run the suppression engine against a synthetic alert to see exactly why a notification would or would not fire.</span></div>
+            <div class="inline-form" style="margin-top:8px">
+                <input id="supTestSeverity" class="form-input" type="text" value="high" title="Severity">
+                <input id="supTestChannel" class="form-input" type="text" value="email" title="Channel">
+                <input id="supTestRepo" class="form-input" type="text" value="acme/webapp" title="Repository">
+                <button class="btn btn-primary" onclick="testSuppression()">Simulate</button>
+            </div>
+            <div id="supTestResult" class="setting-row" style="margin-top:10px"><span class="setting-label">Result</span><span id="supTestResultText">-</span></div>
+        </div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Suppression Reasons</div>
+        <div class="table-wrap"><table><thead><tr><th>Reason</th><th>Occurrences</th></tr></thead><tbody id="supReasonTable"><tr><td colspan="2" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Recent Suppression Events</div>
+        <div class="table-wrap"><table><thead><tr><th>Time</th><th>Severity</th><th>Channel</th><th>Decision</th><th>Reason</th><th>Fingerprint</th></tr></thead><tbody id="supEventsTable"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+</div>
+
+<div id="section-rotation" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">ROT</span> Credential Rotation & Live Verification</div><div class="section-subtitle">Rotation cases with severity-derived SLA due dates, live credential verification verdicts and full status history.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadRotation()">Refresh</button></div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:16px">
+        <div class="metric-card"><div class="metric-label">Total Cases</div><div class="metric-value" id="rotTotal">0</div></div>
+        <div class="metric-card"><div class="metric-label">Open Cases</div><div class="metric-value" id="rotOpen">0</div></div>
+        <div class="metric-card"><div class="metric-label">Overdue</div><div class="metric-value" id="rotOverdue" style="color:var(--danger)">0</div></div>
+        <div class="metric-card"><div class="metric-label">Due in 24h</div><div class="metric-value" id="rotDueSoon" style="color:var(--warning)">0</div></div>
+        <div class="metric-card"><div class="metric-label">Verified Live</div><div class="metric-value" id="rotVerified">0</div></div>
+        <div class="metric-card"><div class="metric-label">Avg Rotation (h)</div><div class="metric-value" id="rotAvg">-</div></div>
+    </div>
+    <div class="settings-card" style="margin-bottom:16px">
+        <div class="settings-title">Verification Coverage</div>
+        <div class="table-wrap"><table><thead><tr><th>Provider</th><th>Verified Findings</th></tr></thead><tbody id="verProviderTable"><tr><td colspan="2" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Rotation Cases</div>
+        <div class="inline-form" style="margin-bottom:10px">
+            <select id="rotFilterStatus" class="form-input" onchange="loadRotation()"><option value="">All statuses</option><option value="new">New</option><option value="triaged">Triaged</option><option value="rotation_in_progress">Rotation in progress</option><option value="rotated">Rotated</option><option value="verified_revoked">Verified revoked</option><option value="accepted_risk">Accepted risk</option><option value="false_positive">False positive</option></select>
+            <select id="rotFilterSeverity" class="form-input" onchange="loadRotation()"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+            <button class="btn btn-secondary" onclick="loadRotation()">Apply Filter</button>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Case</th><th>Severity</th><th>Status</th><th>Credential</th><th>Repository</th><th>File</th><th>Owner</th><th>Due</th><th>Action</th></tr></thead><tbody id="rotationTable"><tr><td colspan="9" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+</div>
+
+<div id="section-evidence" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">EVD</span> Evidence, SBOM & Chain of Custody</div><div class="section-subtitle">CycloneDX SBOM, per-finding provenance manifests, and a tamper-evident hash-chained audit ledger.</div></div>
+        <div class="section-actions">
+            <button class="btn btn-secondary" onclick="loadEvidence()">Refresh</button>
+            <button class="btn btn-primary btn-sm" onclick="downloadJson('/api/sbom/platform','gitshield-sbom.json')">Export SBOM</button>
+            <button class="btn btn-primary btn-sm" onclick="anchorLedger()">Anchor Ledger</button>
+        </div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:16px">
+        <div class="metric-card"><div class="metric-label">Hash Coverage</div><div class="metric-value" id="evHashCoverage">0%</div></div>
+        <div class="metric-card"><div class="metric-label">Findings w/ Hash</div><div class="metric-value" id="evHashed">0</div></div>
+        <div class="metric-card"><div class="metric-label">Audit Events</div><div class="metric-value" id="evAuditEvents">0</div></div>
+        <div class="metric-card"><div class="metric-label">File Snapshots</div><div class="metric-value" id="evSnapshots">0</div></div>
+        <div class="metric-card"><div class="metric-label">Ledger Integrity</div><div class="metric-value" id="evLedgerStatus" style="font-size:14px">-</div></div>
+        <div class="metric-card"><div class="metric-label">Manifest Signing</div><div class="metric-value" id="evSigning" style="font-size:14px">-</div></div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:16px">
+        <div class="settings-card">
+            <div class="settings-title">Chain-of-Custody Verification</div>
+            <div class="setting-row"><span class="setting-label">Ledger State</span><span id="evVerifyState">-</span></div>
+            <div class="setting-row"><span class="setting-label">Entries</span><span id="evVerifyEntries">-</span></div>
+            <div class="setting-row"><span class="setting-label">Head Hash</span><span id="evVerifyHead" style="font-family:monospace;font-size:10px">-</span></div>
+            <div class="setting-row"><span class="setting-label">Tamper Detection</span><span id="evVerifyMessage">-</span></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Provenance Manifest Lookup</div>
+            <div class="setting-row"><span class="setting-label">Finding ID</span><span>Enter a finding ID to generate its chain-of-custody manifest.</span></div>
+            <div class="inline-form" style="margin-top:8px">
+                <input id="evFindingId" class="form-input" type="number" min="1" placeholder="Finding ID">
+                <button class="btn btn-primary" onclick="loadProvenance()">Generate</button>
+            </div>
+            <div id="evProvenance" style="margin-top:10px;font-family:monospace;font-size:10px;max-height:220px;overflow:auto;white-space:pre-wrap;color:var(--text-secondary)"></div>
+        </div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Ledger Entries (newest first)</div>
+        <div class="table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Entity</th><th>Payload</th><th>Entry Hash</th></tr></thead><tbody id="evLedgerTable"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+</div>
+
+<div id="section-coverage" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">COV</span> Coverage & Blind Spots</div><div class="section-subtitle">Exactly what GitShield can and cannot observe - no hidden gaps, with mitigations for each limitation.</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadCoverage()">Refresh</button></div>
+    </div>
+    <div class="metrics-grid" style="margin-bottom:16px">
+        <div class="metric-card"><div class="metric-label">Monitored Users</div><div class="metric-value" id="covUsers">0</div></div>
+        <div class="metric-card"><div class="metric-label">Repositories</div><div class="metric-value" id="covRepos">0</div></div>
+        <div class="metric-card"><div class="metric-label">Files Scanned</div><div class="metric-value" id="covFiles">0</div></div>
+        <div class="metric-card"><div class="metric-label">Active Rules</div><div class="metric-value" id="covRules">0</div></div>
+        <div class="metric-card"><div class="metric-label">Verification Coverage</div><div class="metric-value" id="covVerCoverage">0%</div></div>
+        <div class="metric-card"><div class="metric-label">Repo Scan Coverage</div><div class="metric-value" id="covRepoCoverage">0%</div></div>
+    </div>
+    <div class="charts-grid" style="margin-bottom:16px">
+        <div class="chart-card"><div class="chart-header"><span class="chart-title">What GitShield CAN See</span></div><div id="covVisible" style="padding:12px;font-size:12px;color:var(--text-secondary);line-height:1.7"></div></div>
+        <div class="chart-card"><div class="chart-header"><span class="chart-title">Detection Categories</span></div><div id="covCategories" style="padding:12px;font-size:12px;color:var(--text-secondary);line-height:1.7"></div></div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">Known Blind Spots & Mitigations</div>
+        <div class="table-wrap"><table><thead><tr><th style="width:22%">Area</th><th style="width:40%">Why it is not visible</th><th>Mitigation</th></tr></thead><tbody id="covBlindTable"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+</div>
+
+<div id="section-observability" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">OBS</span> Observability & AI Agent Integration</div><div class="section-subtitle">Prometheus scrape endpoint, live metric sample, and the MCP tool surface for AI-assisted triage.</div></div>
+        <div class="section-actions">
+            <button class="btn btn-secondary" onclick="loadObservability()">Refresh</button>
+            <button class="btn btn-primary btn-sm" onclick="downloadText('/metrics','gitshield-metrics.txt')">Download Metrics</button>
+        </div>
+    </div>
+    <div class="settings-grid" style="margin-bottom:16px">
+        <div class="settings-card">
+            <div class="settings-title">Prometheus Scrape Configuration</div>
+            <div class="setting-row"><span class="setting-label">Endpoint</span><span id="obsEndpoint">/metrics</span></div>
+            <div class="setting-row"><span class="setting-label">Format</span><span>text/plain; version=0.0.4 (Prometheus exposition)</span></div>
+            <div class="setting-row"><span class="setting-label">Metric namespace</span><span>gitshield_</span></div>
+            <div class="setting-row"><span class="setting-label">Dependency</span><span>None - standard library only</span></div>
+            <div style="margin-top:8px;font-family:monospace;font-size:10px;background:var(--bg-hover);padding:10px;border-radius:6px;color:var(--text-secondary)">scrape_configs:<br>&nbsp;&nbsp;- job_name: 'gitshield'<br>&nbsp;&nbsp;&nbsp;&nbsp;static_configs:<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;- targets: ['gitshield:8080']</div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Live Metric Sample</div>
+            <div id="obsMetrics" style="font-family:monospace;font-size:10px;max-height:320px;overflow:auto;white-space:pre;color:var(--text-secondary)">Loading...</div>
+        </div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">MCP Tool Manifest (Model Context Protocol)</div>
+        <div class="setting-row"><span class="setting-label">Protocol</span><span id="mcpProtocol">-</span></div>
+        <div class="setting-row"><span class="setting-label">Transport</span><span id="mcpTransport">-</span></div>
+        <div class="setting-row"><span class="setting-label">Endpoint</span><span id="mcpEndpoint">-</span></div>
+        <div class="table-wrap" style="margin-top:8px"><table><thead><tr><th>Tool</th><th>Description</th><th>Input Schema</th></tr></thead><tbody id="mcpToolsTable"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody></table></div>
+    </div>
+</div>
+
+<div id="section-history" class="section-content hidden">
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">HST</span> Git History Scan</div><div class="section-subtitle">Walk public commit history and scan historical file versions - the majority of real leaks survive long after the file was "fixed".</div></div>
+        <div class="section-actions"><button class="btn btn-secondary" onclick="loadCoverage()">Refresh Coverage</button></div>
+    </div>
+    <div class="settings-card" style="margin-bottom:16px">
+        <div class="settings-title">Launch History Scan</div>
+        <div class="setting-row"><span class="setting-label">Scope</span><span>Public repositories only. No private repo access, no VPN/proxy bypass, no origin-IP recovery.</span></div>
+        <div class="inline-form" style="margin-top:8px">
+            <input id="histRepo" class="form-input" placeholder="owner/repository" style="min-width:220px">
+            <input id="histBranch" class="form-input" placeholder="branch (optional)">
+            <input id="histCommits" class="form-input" type="number" value="50" min="1" max="500" title="Max commits">
+            <button class="btn btn-primary" onclick="runHistoryScan()">Start Scan</button>
+        </div>
+        <div id="histStatus" class="setting-row" style="margin-top:10px"><span class="setting-label">Status</span><span id="histStatusText">Idle</span></div>
+    </div>
+    <div class="settings-card">
+        <div class="settings-title">History Scan Results</div>
+        <div class="table-wrap"><table><thead><tr><th>Repository</th><th>Commits Scanned</th><th>Files Scanned</th><th>Findings</th><th>Stored</th><th>Errors</th><th>Finished</th></tr></thead><tbody id="histTable"><tr><td colspan="7" class="muted">No history scan run yet.</td></tr></tbody></table></div>
+    </div>
+</div>
+
 <div id="section-settings" class="section-content hidden">
-                    <div class="settings-grid">
-                        <div class="settings-card"><div class="settings-title">🔔 Alerting</div><div class="setting-row"><span class="setting-label">Email Alerts</span><div class="setting-value">Enabled</div></div><div class="setting-row"><span class="setting-label">Min Severity</span><div class="setting-value">Medium</div></div><div class="setting-row"><span class="setting-label">SMTP Host</span><div class="setting-value" id="settingSmtpHost">-</div></div><div class="setting-row"><span class="setting-label">Recipients</span><div class="setting-value" id="settingRecipients">-</div></div><div class="setting-row"><span class="setting-label">Enable Alerting</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div></div>
-                        <div class="settings-card"><div class="settings-title">🔍 Detection</div><div class="setting-row"><span class="setting-label">Entropy Analysis</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Entropy Threshold</span><div class="setting-value" id="settingEntropy">3.5</div></div><div class="setting-row"><span class="setting-label">Max File Size (KB)</span><div class="setting-value" id="settingMaxSize">512</div></div><div class="setting-row"><span class="setting-label">Verify Credentials</span><label class="toggle"><input type="checkbox"><div class="toggle-slider"></div></label></div></div>
-                        <div class="settings-card"><div class="settings-title">🐙 GitHub</div><div class="setting-row"><span class="setting-label">Token Configured</span><div class="setting-value" id="settingToken">-</div></div><div class="setting-row"><span class="setting-label">Webhook Secret</span><div class="setting-value" id="settingWebhook">-</div></div></div>
-                        <div class="settings-card"><div class="settings-title">📋 Compliance</div><div class="setting-row"><span class="setting-label">GDPR</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">SOC2</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">HIPAA</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Data Minimization</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Redaction</span><label class="toggle"><input type="checkbox" checked><div class="toggle-slider"></div></label></div></div>
-                        <div class="settings-card"><div class="settings-title">🛡️ External Scanners</div><div class="setting-row"><span class="setting-label">Enable All External</span><label class="toggle"><input type="checkbox" id="toggleExtScanners"><div class="toggle-slider"></div></label></div><div class="setting-row"><span class="setting-label">Gitleaks</span><span class="setting-value" id="extGitleaks">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">TruffleHog</span><span class="setting-value" id="extTrufflehog">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Semgrep</span><span class="setting-value" id="extSemgrep">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Detect-Secrets</span><span class="setting-value" id="extDetectSecrets">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Bandit (Python)</span><span class="setting-value" id="extBandit">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Safety (Python deps)</span><span class="setting-value" id="extSafety">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">pip-audit</span><span class="setting-value" id="extPipAudit">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Reposilint</span><span class="setting-value" id="extReposilint">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">Hadolint (Docker)</span><span class="setting-value" id="extHadolint">❌ Not installed</span></div><div class="setting-row"><span class="setting-label">GitSecret</span><span class="setting-value" id="extGitSecret">❌ Not installed</span></div></div>
-                    </div>
-                </div>
+    <div class="section-header">
+        <div><div class="section-title"><span class="section-icon">⚙️</span> Settings</div><div class="section-subtitle">Alerting, detection, credential verification and external scanner configuration.</div></div>
+        <div class="section-actions">
+            <button class="btn btn-secondary" onclick="loadSettings()">Reload</button>
+            <button class="btn btn-primary btn-sm" onclick="saveSettings()">Save Settings</button>
+            <span id="settingsSaveResult" style="font-size:12px;margin-left:8px"></span>
+        </div>
+    </div>
+    <div class="settings-grid">
+        <div class="settings-card">
+            <div class="settings-title">🔔 Alerting</div>
+            <div class="setting-row"><span class="setting-label">Email Alerts</span><label class="toggle"><input type="checkbox" id="emailEnabled"><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Slack Alerts</span><label class="toggle"><input type="checkbox" id="slackEnabled"><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Min Severity</span><select id="minSeverity" class="form-input" style="max-width:140px"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></div>
+            <div class="setting-row"><span class="setting-label">SMTP Host</span><div class="setting-value" id="settingSmtpHost">-</div></div>
+            <div class="setting-row"><span class="setting-label">SMTP Port</span><div class="setting-value" id="settingSmtpPort">-</div></div>
+            <div class="setting-row"><span class="setting-label">Recipients</span><div class="setting-value" id="settingRecipients">-</div></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">🔍 Detection</div>
+            <div class="setting-row"><span class="setting-label">Entropy Analysis</span><label class="toggle"><input type="checkbox" id="entropyEnabled"><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Entropy Threshold</span><input id="entropyThreshold" class="form-input" type="number" step="0.1" min="1" max="8" style="max-width:120px"></div>
+            <div class="setting-row"><span class="setting-label">Max File Size (KB)</span><input id="maxFileSize" class="form-input" type="number" min="1" max="10240" style="max-width:120px"></div>
+            <div class="setting-row"><span class="setting-label">Verify Credentials</span><label class="toggle"><input type="checkbox" id="verifyCreds"><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Enable Alerting</span><label class="toggle"><input type="checkbox" id="alertingEnabled"><div class="toggle-slider"></div></label></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">🐙 GitHub</div>
+            <div class="setting-row"><span class="setting-label">Token Configured</span><div class="setting-value" id="settingToken">-</div></div>
+            <div class="setting-row"><span class="setting-label">Webhook Secret</span><div class="setting-value" id="settingWebhook">-</div></div>
+            <div class="setting-row"><span class="setting-label">MCP Endpoint</span><div class="setting-value">/api/mcp (JSON-RPC)</div></div>
+            <div class="setting-row"><span class="setting-label">Prometheus Endpoint</span><div class="setting-value">/metrics</div></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">📋 Compliance</div>
+            <div class="setting-row"><span class="setting-label">GDPR</span><label class="toggle"><input type="checkbox" id="gdprEnabled" checked><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">SOC2</span><label class="toggle"><input type="checkbox" id="soc2Enabled" checked><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">HIPAA</span><label class="toggle"><input type="checkbox" id="hipaaEnabled" checked><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Data Minimization</span><label class="toggle"><input type="checkbox" id="dataMinimization" checked><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Redaction</span><label class="toggle"><input type="checkbox" id="redactionEnabled" checked><div class="toggle-slider"></div></label></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">Scheduled Scans</div>
+            <div class="inline-form">
+                <input id="scheduleName" class="form-input" placeholder="Schedule name">
+                <input id="scheduleInterval" class="form-input" type="number" min="15" max="10080" value="1440" style="max-width:130px">
+                <button class="btn btn-primary btn-sm" type="button" onclick="createScanSchedule()">Add</button>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Name</th><th>Interval</th><th>Next Run</th><th>Action</th></tr></thead><tbody id="scheduleTable"><tr><td colspan="4" class="muted">No schedules</td></tr></tbody></table></div>
+        </div>
+        <div class="settings-card">
+            <div class="settings-title">🛡️ External Scanners</div>
+            <div class="setting-row"><span class="setting-label">Enable All External</span><label class="toggle"><input type="checkbox" id="toggleExtScanners"><div class="toggle-slider"></div></label></div>
+            <div class="setting-row"><span class="setting-label">Gitleaks</span><span class="setting-value" id="extGitleaks">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">TruffleHog</span><span class="setting-value" id="extTrufflehog">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">Semgrep</span><span class="setting-value" id="extSemgrep">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">Detect-Secrets</span><span class="setting-value" id="extDetectSecrets">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">Bandit (Python)</span><span class="setting-value" id="extBandit">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">Safety (Python deps)</span><span class="setting-value" id="extSafety">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">pip-audit</span><span class="setting-value" id="extPipAudit">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">Reposilint</span><span class="setting-value" id="extReposilint">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">Hadolint (Docker)</span><span class="setting-value" id="extHadolint">❌ Not installed</span></div>
+            <div class="setting-row"><span class="setting-label">GitSecret</span><span class="setting-value" id="extGitSecret">❌ Not installed</span></div>
+        </div>
+    </div>
+</div>
                 <div id="section-compliance" class="section-content hidden">
                     <div class="section-header"><div><div class="section-title"><span class="section-icon icon-info">📋</span> Compliance Reports</div><div class="section-subtitle">GDPR, SOC2 Type II, HIPAA compliance reporting</div></div><div class="section-actions"><button class="btn btn-primary btn-sm" onclick="generateComplianceReport('gdpr')">GDPR Report</button><button class="btn btn-primary btn-sm" onclick="generateComplianceReport('soc2')">SOC2 Report</button><button class="btn btn-primary btn-sm" onclick="generateComplianceReport('hipaa')">HIPAA Report</button><button class="btn btn-secondary btn-sm" onclick="exportEvidencePackage()">Export Evidence Package</button></div></div>
                     <div class="settings-card"><div class="settings-title">Compliance Report Generator</div><p>Generate compliance reports for GDPR, SOC2 Type II, and HIPAA audits. Reports include severity breakdowns, category analysis, critical findings detail, and remediation recommendations.</div><div class="setting-row"><span class="setting-label">Available Frameworks</span><div class="setting-value">GDPR • SOC2 Type II • HIPAA</div></div><div class="setting-row"><span class="setting-label">Data Retention</span><div class="setting-value">90 days findings, 1 year audit log</div></div><div class="setting-row"><span class="setting-label">Evidence Package</span><div class="setting-value">Full findings + scans + audit log</div></div></div>
@@ -685,15 +1307,36 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
                     </div>
                 </div>
 
-                <div id="section-integrations" class="section-content hidden">
+                                <div id="section-integrations" class="section-content hidden">
                     <div class="section-header">
-                        <div><div class="section-title"><span class="section-icon">🔌</span> Integrations</div><div class="section-subtitle">Configuration and delivery checks for IRM channels and external systems</div></div>
+                        <div><div class="section-title"><span class="section-icon">🔌</span> Integrations & SOC Delivery</div><div class="section-subtitle">Slack/Teams notifications, SIEM/SOC webhook delivery, ticketing, remediation hooks, and API integration endpoints.</div></div>
                         <div class="section-actions"><button class="btn btn-secondary" onclick="loadIntegrations()">Refresh</button></div>
                     </div>
-                    <div class="settings-grid" id="integrationCards"></div>
+                    <div class="metrics-grid" style="margin-bottom:12px">
+                        <div class="metric-card"><div class="metric-label">Slack</div><div class="metric-value" id="intSlack">-</div><div class="change-neutral">Notification channel</div></div>
+                        <div class="metric-card"><div class="metric-label">Microsoft Teams</div><div class="metric-value" id="intTeams">-</div><div class="change-neutral">Notification channel</div></div>
+                        <div class="metric-card"><div class="metric-label">SIEM / SOC</div><div class="metric-value" id="intSiem">-</div><div class="change-neutral">Event forwarding</div></div>
+                        <div class="metric-card"><div class="metric-label">Ticketing</div><div class="metric-value" id="intTicketing">-</div><div class="change-neutral">Jira / ServiceNow</div></div>
+                    </div>
+                    <div class="settings-grid" style="margin-bottom:12px">
+                        <div class="settings-card"><div class="settings-title">Notification & SOC setup (env/config)</div>
+                            <div class="setting-row"><span class="setting-label">Slack webhook</span><div class="setting-value">SLACK_WEBHOOK_URL</div></div>
+                            <div class="setting-row"><span class="setting-label">Teams webhook</span><div class="setting-value">TEAMS_WEBHOOK_URL</div></div>
+                            <div class="setting-row"><span class="setting-label">SIEM endpoint</span><div class="setting-value">SIEM_ENDPOINT + SIEM_TYPE (generic/splunk/sentinel/elastic)</div></div>
+                            <div class="setting-row"><span class="setting-label">Remediation webhook</span><div class="setting-value">REMEDIATION_WEBHOOK_URL</div></div>
+                            <div class="setting-row"><span class="setting-label">Ticketing (native)</span><div class="setting-value">JIRA_* / SERVICENOW_* env vars</div></div>
+                        </div>
+                        <div class="settings-card"><div class="settings-title">API integrations (for SOC/SIEM/automation)</div>
+                            <div class="setting-row"><span class="setting-label">Findings feed</span><div class="setting-value">GET /api/findings (filters: severity/status/q)</div></div>
+                            <div class="setting-row"><span class="setting-label">Metrics</span><div class="setting-value">GET /api/stats, /api/metrics, /api/stats/summary</div></div>
+                            <div class="setting-row"><span class="setting-label">Exports</span><div class="setting-value">GET /api/export/sarif, /api/export/evidence-package, CSV/JSON UI</div></div>
+                            <div class="setting-row"><span class="setting-label">Operations</span><div class="setting-value">/api/incidents, /api/remediation/actions, /api/sla/report, /api/on-call</div></div>
+                            <div class="setting-row"><span class="setting-label">Auth</span><div class="setting-value">Bearer token (RBAC: viewer/analyst/admin)</div></div>
+                        </div>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>Integration</th><th>Status</th><th>Mode / Details</th><th>Actions</th></tr></thead><tbody id="integrationsTable"></tbody></table></div>
                 </div>
-
-                <div id="section-rules" class="section-content hidden">
+<div id="section-rules" class="section-content hidden">
                     <div class="section-header">
                         <div><div class="section-title"><span class="section-icon">🧬</span> Detection Rules</div><div class="section-subtitle">Manage regex rules and test them against sample content</div></div>
                         <div class="section-actions"><button class="btn btn-secondary" onclick="loadRules()">Refresh</button></div>
@@ -756,6 +1399,18 @@ body[data-theme="light"] .alert-text span { color: #7f1d1d; }
     </div>
 </div>
 
+<div id="notificationPanel" class="notification-panel" aria-live="polite">
+    <div class="notification-header"><strong>Operations</strong><button class="btn-ghost" onclick="toggleNotifications()" aria-label="Close notifications">&times;</button></div>
+    <div id="notificationList"></div>
+</div>
+
+<div id="commandBackdrop" class="command-backdrop" onclick="if(event.target===this)closeCommandPalette()">
+    <div class="command-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div class="command-input-wrap"><span>⌕</span><input id="commandInput" type="text" placeholder="Type a command or page..." autocomplete="off"><span class="command-meta">ESC</span></div>
+        <div id="commandResults" class="command-results"></div>
+    </div>
+</div>
+
 <!-- Finding detail modal -->
 <div id="detailModal" class="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" onclick="if(event.target===this)closeDetailModal()">
     <div class="detail-card">
@@ -778,7 +1433,104 @@ let demoMode = false;
 let allFindings = [];
 let findingFilters = { search: '', severity: '', status: '', page: 1, perPage: 20 };
 
+/* ---------- Shared helpers (used across every dashboard section) ---------- */
+function esc(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/&/g, '&#38;')
+        .replace(/</g, '&#60;')
+        .replace(/>/g, '&#62;')
+        .replace(/"/g, '&#34;')
+        .replace(/\u0027/g, '&#39;');
+}
+
+function fmtDate(value) {
+    if (!value) return '-';
+    try {
+        const d = new Date(value);
+        if (isNaN(d.getTime())) return esc(value);
+        return d.toLocaleString(undefined, {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+    } catch (e) { return esc(value); }
+}
+
+function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = (value === null || value === undefined) ? '' : String(value);
+    return el;
+}
+
+function riskBadge(level) {
+    const r = String(level || 'low').toLowerCase();
+    const cls = (r === 'critical' || r === 'high') ? 'badge-sev-critical'
+        : (r === 'medium' ? 'badge-sev-high' : 'badge-stat-new');
+    return `<span class="badge ${cls}">${esc(r.toUpperCase())}</span>`;
+}
+
+async function fetchJSON(path, options) {
+    const opts = Object.assign({ headers: {} }, options || {});
+    const headers = Object.assign({}, opts.headers || {});
+    if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+    if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    const res = await fetch(API_BASE + path, Object.assign({}, opts, { headers }));
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = { raw: text }; }
+    if (!res.ok) {
+        const err = new Error((data && (data.detail || data.message)) || ('HTTP ' + res.status));
+        err.status = res.status;
+        err.payload = data;
+        throw err;
+    }
+    return data;
+}
+
+function showToast(message, isError) {
+    // Accepts a boolean (legacy) or a type string: 'success' | 'warning' | 'error'
+    let kind = 'success';
+    if (typeof isError === 'string') kind = isError.toLowerCase();
+    else if (isError === true) kind = 'error';
+    const colors = {
+        success: 'var(--success)',
+        warning: 'var(--warning, #f59e0b)',
+        error: 'var(--danger)',
+        info: 'var(--accent)'
+    };
+    let box = document.getElementById('globalToast');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'globalToast';
+        box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;max-width:420px;padding:10px 14px;border-radius:8px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);';
+        document.body.appendChild(box);
+    }
+    box.style.background = colors[kind] || colors.success;
+    box.style.color = '#fff';
+    box.textContent = message;
+    box.style.display = 'block';
+    setTimeout(() => { box.style.display = 'none'; }, 5000);
+}
+
+function setHtml(id, html) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+    return el;
+}
+
+async function triggerScan() {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    try {
+        const res = await fetch(API_BASE + '/api/scan/trigger', { method: 'POST', headers });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { showToast('Scan failed: ' + (d.detail || res.status), true); return; }
+        showToast('Scan started in background (pid ' + (d.pid || '?') + '). Findings will appear shortly.');
+        setTimeout(loadScans, 2000);
+    } catch (e) { showToast('Scan trigger failed: ' + e.message, true); }
+}
+
 async function init() {
+    loadWorkspaceStatus();
     try {
         const health = await fetch(API_BASE + '/api/health');
         const h = await health.json();
@@ -790,10 +1542,37 @@ async function init() {
         document.getElementById('app').classList.remove('hidden');
         document.getElementById('sidebarUser').textContent = 'Authenticated';
         loadData();
+        loadWorkspaceStatus();
     } else {
         document.getElementById('authScreen').style.display = 'flex';
         document.getElementById('app').classList.add('hidden');
     }
+
+    document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            openCommandPalette();
+        }
+        if (event.key === 'Escape') closeCommandPalette();
+    });
+
+    document.getElementById('commandInput').addEventListener('input', (event) => renderCommandResults(event.target.value));
+    document.getElementById('commandResults').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-command-index]');
+        if (button) runCommandIndex(button.dataset.commandIndex);
+    });
+    document.getElementById('globalSearchInput').addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            const query = event.target.value.trim();
+            if (!query) return;
+            findingFilters.search = query;
+            findingFilters.page = 1;
+            const findingSearch = document.getElementById('findingSearch');
+            if (findingSearch) findingSearch.value = query;
+            showSection('findings');
+            applyFindingFilters();
+        }
+    });
 }
 
 document.getElementById('loginForm').onsubmit = async (e) => {
@@ -853,6 +1632,105 @@ async function signup() {
             alert(data.detail || 'Signup failed');
         }
     } catch(e) { alert('Connection error'); }
+}
+
+async function importDarkWebIndicators() {
+    const sourceType = document.getElementById('darkWebSourceType')?.value || 'csv';
+    const content = document.getElementById('darkWebImportContent')?.value.trim() || '';
+    const result = document.getElementById('darkWebImportResult');
+    if (!content) {
+        if (result) result.textContent = 'Paste threat-intelligence content first.';
+        return;
+    }
+    const body = { source_type: sourceType };
+    if (sourceType === 'misp') {
+        try { body.misp_json = JSON.parse(content); }
+        catch (error) { if (result) result.textContent = 'MISP content must be valid JSON.'; return; }
+    } else {
+        body.content = content;
+    }
+    try {
+        const response = await fetchJSON('/api/dark-web/import', { method: 'POST', body: JSON.stringify(body) });
+        if (result) result.textContent = 'Imported ' + response.imported + ' indicators; ' + response.matched_findings + ' findings correlated.';
+        showToast('Threat-intelligence import complete', 'success');
+        loadData();
+    } catch (error) {
+        if (result) result.textContent = 'Import failed: ' + error.message;
+        showToast(error.message, 'error');
+    }
+}
+
+function fillDemoToken(token) {
+    document.getElementById('tokenInput').value = token;
+    document.getElementById('tokenInput').focus();
+}
+
+const commandActions = [
+    { label: 'Open findings', meta: 'Monitoring', action: () => showSection('findings') },
+    { label: 'Open dashboard', meta: 'Overview', action: () => showSection('dashboard') },
+    { label: 'Start a new scan', meta: 'Action', action: () => triggerScan() },
+    { label: 'View monitored users', meta: 'Identity', action: () => showSection('users') },
+    { label: 'Review incidents', meta: 'IRM', action: () => showSection('incidents') },
+    { label: 'Open alert suppression', meta: 'Noise control', action: () => showSection('suppression') },
+    { label: 'Open credential rotation', meta: 'NHI', action: () => showSection('rotation') },
+    { label: 'Generate evidence package', meta: 'Export', action: () => exportEvidencePackage() },
+    { label: 'Open settings', meta: 'Administration', action: () => showSection('settings') },
+    { label: 'Sign out', meta: 'Session', action: () => logout() }
+];
+
+function openCommandPalette(query = '') {
+    document.getElementById('commandBackdrop').classList.add('open');
+    const input = document.getElementById('commandInput');
+    input.value = query;
+    renderCommandResults(query);
+    setTimeout(() => input.focus(), 20);
+}
+
+function closeCommandPalette() {
+    document.getElementById('commandBackdrop').classList.remove('open');
+}
+
+function renderCommandResults(query) {
+    const needle = query.trim().toLowerCase();
+    const matches = commandActions.filter(item => (item.label + ' ' + item.meta).toLowerCase().includes(needle));
+    document.getElementById('commandResults').innerHTML = matches.map((item, index) =>
+        '<button type="button" class="command-item' + (index === 0 ? ' selected' : '') + '" data-command-index="' + commandActions.indexOf(item) + '"><strong>' + esc(item.label) + '</strong><span class="command-meta">' + esc(item.meta) + '</span></button>'
+    ).join('') || '<div class="empty-state">No matching commands</div>';
+}
+
+function runCommandIndex(index) {
+    closeCommandPalette();
+    const item = commandActions[Number(index)];
+    if (item) item.action();
+}
+
+async function toggleNotifications() {
+    const panel = document.getElementById('notificationPanel');
+    panel.classList.toggle('open');
+    if (!panel.classList.contains('open')) return;
+    try {
+        const data = await fetchJSON('/api/notifications/recent?limit=20');
+        const items = data.items || [];
+        document.getElementById('notificationCount').textContent = String(Math.min(items.length, 99));
+        document.getElementById('notificationList').innerHTML = items.map(item =>
+            '<div class="notification-item"><strong>' + esc(item.event_type || 'Operation') + '</strong><span>' + esc(fmtDate(item.event_time)) + ' - ' + esc(item.actor || 'system') + '</span></div>'
+        ).join('') || '<div class="empty-state">No recent operations</div>';
+    } catch (error) {
+        document.getElementById('notificationList').innerHTML = '<div class="empty-state">Unable to load notifications</div>';
+    }
+}
+
+async function loadWorkspaceStatus() {
+    try {
+        const status = await fetchJSON('/api/workspace/status');
+        const text = document.getElementById('systemStatusText');
+        if (text) text.textContent = status.status === 'attention'
+            ? status.critical_findings + ' critical findings need attention'
+            : 'All systems operational';
+    } catch (error) {
+        const text = document.getElementById('systemStatusText');
+        if (text) text.textContent = 'Status unavailable';
+    }
 }
 
 function logout() {
@@ -1107,24 +1985,27 @@ async function createRemediationPlan(findingId) {
 }
 
 async function loadIntegrations() {
-    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    const tbody = document.getElementById('integrationsTable');
+    if (!tbody) return;
     try {
-        const res = await fetch(API_BASE + '/api/integrations/status', { headers });
-        const status = await res.json();
-        const labels = { email: 'Email / SMTP', slack: 'Slack', teams: 'Microsoft Teams', siem: 'SIEM', jira: 'Jira', servicenow: 'ServiceNow', github: 'GitHub API', misp: 'MISP Threat Intel', remediation_webhook: 'Remediation Webhook' };
-        const container = document.getElementById('integrationCards');
-        container.innerHTML = '';
-                Object.entries(labels).forEach(([key, label]) => {
-            const info = status[key] || {};
+        const data = await fetchJSON('/api/integrations/status');
+        const set = (id, ok) => { const el=document.getElementById(id); if(el){ el.textContent = ok ? 'Configured' : 'Not set'; el.style.color = ok ? 'var(--success)' : 'var(--text-muted)'; el.style.fontSize='14px'; } };
+        set('intSlack', !!data.slack?.configured);
+        set('intTeams', !!data.teams?.configured);
+        set('intSiem', !!data.siem?.configured);
+        set('intTicketing', !!(data.jira?.configured || data.servicenow?.configured));
+        const labels = { email: 'Email / SMTP', slack: 'Slack Notifications', teams: 'Microsoft Teams Notifications', siem: 'SIEM / SOC Forwarding', jira: 'Jira Ticketing', servicenow: 'ServiceNow Ticketing', github: 'GitHub API', misp: 'MISP Threat Intel', remediation_webhook: 'Remediation Webhook' };
+        const rows = Object.entries(labels).map(([key, label]) => {
+            const info = data[key] || {};
             const configured = !!info.configured;
-            const testable = ['slack', 'teams', 'siem', 'remediation_webhook', 'email', 'jira', 'servicenow'].includes(key);
-            const ticketable = ['jira', 'servicenow'].includes(key);
-            const card = document.createElement('div');
-            card.className = 'settings-card integration-card';
-            card.innerHTML = `<div class="settings-title">${label}</div><div class="integration-state ${configured ? 'ok' : 'off'}">${configured ? 'Configured' : 'Not configured'}</div><small>${info.host || info.type || info.detail || ''}</small>${testable ? `<button class="btn btn-secondary btn-sm" onclick="testIntegration('${key}')">Test Connection</button>` : ''}${ticketable ? `<button class="btn btn-primary btn-sm" onclick="createTicket('${key}')" style="margin-left:8px">Create Test Ticket</button>` : ''}`;
-            container.appendChild(card);
+            const detail = [info.type ? `type=${info.type}` : '', info.host ? `host=${info.host}` : '', info.detail || '', info.configured === false ? 'set env var to enable' : 'ready'].filter(Boolean).join(' · ');
+            const testable = ['slack','teams','siem','remediation_webhook','email','jira','servicenow'].includes(key);
+            const ticketable = ['jira','servicenow'].includes(key);
+            const actions = `${testable ? `<button class="btn btn-secondary btn-sm" onclick="testIntegration('${key}')">Test</button>` : '<span style="color:var(--text-muted)">—</span>'} ${ticketable ? `<button class="btn btn-primary btn-sm" onclick="createTicket('${key}')">Create Test Ticket</button>` : ''}`;
+            return `<tr><td><strong>${esc(label)}</strong><div style="color:var(--text-muted);font-size:10px">${esc(key)}</div></td><td><span class="badge ${configured ? 'badge-stat-new' : 'badge-stat-false'}">${configured ? 'Configured' : 'Not configured'}</span></td><td style="font-size:10px;color:var(--text-muted)">${esc(detail)}</td><td>${actions}</td></tr>`;
         });
-    } catch(e) { console.error('Error loading integrations:', e); }
+        tbody.innerHTML = rows.join('');
+    } catch(e) { console.error('Error loading integrations:', e); tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Unable to load integrations</td></tr>'; }
 }
 
 async function testIntegration(name) {
@@ -1240,6 +2121,418 @@ async function removeAllowlistEntry(index) {
     } catch(e) { console.error('Error removing allowlist entry:', e); }
 }
 
+
+async function loadSettings() {
+    try {
+        const data = await fetchJSON('/api/settings');
+        const a = data.alerting || {};
+        const d = data.detection || {};
+        const g = data.github || {};
+        const c = data.compliance || {};
+
+        const check = (id, value) => { const el = document.getElementById(id); if (el) el.checked = !!value; };
+        const value = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        const text = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = (v === null || v === undefined || v === '') ? '-' : String(v); };
+
+        check('emailEnabled', a.email_enabled);
+        check('slackEnabled', a.slack_enabled);
+        check('alertingEnabled', a.enabled);
+        value('minSeverity', a.min_severity || 'medium');
+        text('settingSmtpHost', a.smtp_host);
+        text('settingSmtpPort', a.smtp_port);
+        text('settingRecipients', a.recipients);
+
+        check('entropyEnabled', d.enable_entropy);
+        value('entropyThreshold', d.entropy_threshold ?? 3.5);
+        value('maxFileSize', d.max_file_size_kb ?? 512);
+        check('verifyCreds', d.verify_credentials);
+        check('toggleExtScanners', d.enable_external_scanners);
+
+        text('settingToken', g.token_configured ? 'Configured' : 'Not set');
+        const tok = document.getElementById('settingToken');
+        if (tok) tok.style.color = g.token_configured ? 'var(--success)' : 'var(--text-muted)';
+        text('settingWebhook', g.webhook_secret_configured ? 'Configured' : 'Not set');
+        const wh = document.getElementById('settingWebhook');
+        if (wh) wh.style.color = g.webhook_secret_configured ? 'var(--success)' : 'var(--text-muted)';
+
+        check('gdprEnabled', c.gdpr_enabled);
+        check('soc2Enabled', c.soc2_enabled);
+        check('hipaaEnabled', c.hipaa_enabled);
+        check('dataMinimization', c.data_minimization);
+        check('redactionEnabled', c.redaction_enabled);
+
+        const avail = (data.external_scanners && data.external_scanners.available) || {};
+        const labels = {
+            extGitleaks: 'gitleaks', extTrufflehog: 'trufflehog', extSemgrep: 'semgrep',
+            extDetectSecrets: 'detect_secrets', extBandit: 'bandit', extSafety: 'safety',
+            extPipAudit: 'pip_audit', extReposilint: 'reposilint', extHadolint: 'hadolint',
+            extGitSecret: 'git_secret'
+        };
+        for (const [id, key] of Object.entries(labels)) {
+            const el = document.getElementById(id);
+            if (!el) continue;
+            const ok = !!avail[key];
+            el.textContent = ok ? '✅ Available' : '❌ Not installed';
+            el.style.color = ok ? 'var(--success)' : 'var(--text-muted)';
+        }
+        await loadScanSchedules();
+    } catch (e) { console.error('Error loading settings:', e); }
+}
+
+async function loadScanSchedules() {
+    try {
+        const data = await fetchJSON('/api/scan/schedules');
+        const tbody = document.getElementById('scheduleTable');
+        if (!tbody) return;
+        const items = data.items || [];
+        tbody.innerHTML = items.length ? items.map(item =>
+            '<tr><td>' + esc(item.name) + '</td><td>' + esc(item.interval_minutes) + ' min</td><td>' + esc(fmtDate(item.next_run_at)) + '</td><td><button class="btn btn-danger btn-sm" type="button" onclick="deleteScanSchedule(\'' + esc(item.id) + '\')">Delete</button></td></tr>'
+        ).join('') : '<tr><td colspan="4" class="muted">No schedules</td></tr>';
+    } catch (e) {
+        showToast('Unable to load scan schedules: ' + e.message, 'error');
+    }
+}
+
+async function createScanSchedule() {
+    const name = document.getElementById('scheduleName')?.value.trim();
+    const interval = parseInt(document.getElementById('scheduleInterval')?.value || '1440', 10);
+    if (!name) { showToast('Enter a schedule name', 'warning'); return; }
+    try {
+        await fetchJSON('/api/scan/schedules', { method: 'POST', body: JSON.stringify({ name, interval_minutes: interval, enabled: true }) });
+        document.getElementById('scheduleName').value = '';
+        await loadScanSchedules();
+        showToast('Scan schedule created', 'success');
+    } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function deleteScanSchedule(scheduleId) {
+    try {
+        await fetchJSON('/api/scan/schedules/' + encodeURIComponent(scheduleId), { method: 'DELETE' });
+        await loadScanSchedules();
+        showToast('Scan schedule removed', 'success');
+    } catch (e) { showToast(e.message, 'error'); }
+}
+
+async function saveSettings() {
+    const msg = document.getElementById('settingsSaveResult');
+    const get = id => { const el = document.getElementById(id); return el ? el.checked : false; };
+    const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const body = {
+        alerting: {
+            enabled: get('alertingEnabled'),
+            email_enabled: get('emailEnabled'),
+            slack_enabled: get('slackEnabled'),
+            min_severity: val('minSeverity') || 'medium'
+        },
+        detection: {
+            enable_entropy: get('entropyEnabled'),
+            entropy_threshold: parseFloat(val('entropyThreshold') || '3.5'),
+            max_file_size_kb: parseInt(val('maxFileSize') || '512', 10),
+            verify_credentials: get('verifyCreds'),
+            enable_external_scanners: get('toggleExtScanners')
+        },
+        compliance: {
+            gdpr_enabled: get('gdprEnabled'),
+            soc2_enabled: get('soc2Enabled'),
+            hipaa_enabled: get('hipaaEnabled'),
+            data_minimization: get('dataMinimization'),
+            redaction_enabled: get('redactionEnabled')
+        }
+    };
+    try {
+        await fetchJSON('/api/settings/alert', { method: 'POST', body: JSON.stringify(body) });
+        if (msg) { msg.textContent = 'Saved.'; msg.style.color = 'var(--success)'; }
+        showToast('Settings saved', 'success');
+        await loadSettings();
+    } catch (e) {
+        if (msg) { msg.textContent = 'Save failed: ' + e.message; msg.style.color = 'var(--danger)'; }
+        showToast('Save failed: ' + e.message, 'error');
+    }
+}
+
+async function loadComplianceData() {
+    // Preload latest summary for compliance section context
+    try { await fetchJSON('/api/stats/summary'); } catch (e) { /* ignore */ }
+}
+
+async function generateComplianceReport(framework) {
+    try {
+        const data = await fetchJSON('/api/compliance-report/' + encodeURIComponent(framework));
+        const name = (data.framework || framework).toUpperCase();
+        const status = data.compliance_status || 'generated';
+        const rows = Array.from(document.querySelectorAll('#complianceTable tr'));
+        rows.forEach(r => {
+            const cell = r.children[0];
+            if (!cell) return;
+            const txt = cell.textContent.trim().toLowerCase();
+            if ((framework==='gdpr' && txt==='gdpr') || (framework==='soc2' && txt.includes('soc2')) || (framework==='hipaa' && txt==='hipaa')) {
+                r.children[1].innerHTML = `<span class="badge ${status==='compliant'?'badge-stat-new':'badge-sev-high'}">${esc(status)}</span>`;
+                r.children[2].textContent = (data.severity_counts && data.severity_counts.critical) ?? '-';
+                r.children[3].textContent = (data.severity_counts && data.severity_counts.high) ?? '-';
+                r.children[4].textContent = (data.severity_counts && data.severity_counts.medium) ?? '-';
+                r.children[5].textContent = data.remediated_count ?? '-';
+            }
+        });
+        alert(`${name} report: ${status} (findings: ${data.total_findings ?? 0})`);
+    } catch (e) { alert('Unable to generate compliance report'); }
+}
+
+async function exportSarif() {
+    try {
+        const data = await fetchJSON('/api/export/sarif');
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'gitshield-findings.sarif';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    } catch (e) { alert('Unable to export SARIF'); }
+}
+
+async function exportEvidencePackage() {
+    try {
+        const data = await fetchJSON('/api/export/evidence-package');
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'gitshield-evidence-package.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    } catch (e) { alert('Unable to export evidence package'); }
+}
+
+async function loadPostIncidentReviews() {
+    const tbody = document.getElementById('pirTable');
+    try {
+        const data = await fetchJSON('/api/post-incident-reviews');
+        const items = data.items || [];
+        tbody.innerHTML = items.length ? items.map(r => `<tr><td>${esc(String(r.review_id || '').slice(0,8))}</td><td>${esc(r.incident_title || '')}</td><td><span class="severity-badge severity-${esc(r.severity || 'medium')}">${esc(r.severity || '')}</span></td><td>${esc(r.status || '')}</td><td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.root_cause || '')}</td><td>${fmtDate(r.created_at)}</td></tr>`).join('') : '<tr><td colspan="6" class="empty-state">No post-incident reviews</td></tr>';
+    } catch (e) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Unable to load reviews</td></tr>'; }
+}
+
+async function createPostIncidentReview() {
+    const title = document.getElementById('pirTitle').value.trim();
+    if (!title) return alert('Incident title is required');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    const body = {
+        incident_title: title,
+        finding_id: document.getElementById('pirFindingId').value ? parseInt(document.getElementById('pirFindingId').value, 10) : null,
+        severity: document.getElementById('pirSeverity').value,
+        root_cause: document.getElementById('pirRootCause').value,
+        lessons_learned: document.getElementById('pirLessons').value,
+        preventive_actions: document.getElementById('pirPreventive').value,
+        status: 'open'
+    };
+    const res = await fetch(API_BASE + '/api/post-incident-reviews', { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!res.ok) { const err = await res.json().catch(()=>({})); return alert(err.detail || 'Unable to create review'); }
+    document.getElementById('pirTitle').value=''; document.getElementById('pirRootCause').value=''; document.getElementById('pirLessons').value=''; document.getElementById('pirPreventive').value=''; document.getElementById('pirFindingId').value='';
+    loadPostIncidentReviews();
+}
+
+async function runPushProtectionScan() {
+    const content = document.getElementById('pushContent').value;
+    if (!content.trim()) return alert('Paste content to scan');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    const res = await fetch(API_BASE + '/api/push-protection/scan', { method: 'POST', headers, body: JSON.stringify({ file_path: document.getElementById('pushFilePath').value || 'sample.txt', content }) });
+    const data = await res.json().catch(()=>({}));
+    if (!res.ok) return alert(data.detail || 'Push protection scan failed');
+    const el = document.getElementById('pushResult');
+    el.innerHTML = `<span style="color:${data.blocked ? 'var(--danger)' : 'var(--success)'};font-weight:700">${esc(data.message || '')}</span> (${(data.findings||[]).length} finding(s))`;
+    document.getElementById('pushFindings').textContent = JSON.stringify(data.findings || [], null, 2);
+}
+
+
+
+
+async function loadActivity() {
+    const username = (document.getElementById('activityUser')?.value || '').trim();
+    await Promise.all([loadActivityTable(username), loadOsintLeads(username), loadAccessLogs(), loadActivityAnalytics(), loadActivityAlerts(username)]);
+}
+async function collectUserActivity() {
+    const username = document.getElementById('activityUser').value.trim();
+    if (!username) return alert('Enter GitHub username');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    const r = await fetch(API_BASE + '/api/activity/collect', {method:'POST', headers, body: JSON.stringify({github_username: username})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { document.getElementById('activityCollectResult').textContent = d.detail || 'Collection failed'; return; }
+    document.getElementById('activityCollectResult').textContent = `Collected ${d.events_fetched||0} events. New: ${d.inserted||0}. Risk alerts sent: ${d.notified||0}. Stored total: ${d.stored_total||0}.`;
+    const p = d.profile || {};
+    document.getElementById('activityProfile').innerHTML = `<b>${esc(p.login||username)}</b> ${p.name?('('+esc(p.name)+')'):''} · ${esc(p.type||'')} · repos:${esc(String(p.public_repos ?? ''))} · followers:${esc(String(p.followers ?? ''))}<br><span style="color:var(--text-muted)">Public profile fields only: location=${esc(p.location||'-')}, company=${esc(p.company||'-')}, blog=${esc(p.blog||'-')}</span>`;
+    loadActivityTable(username); loadOsintLeads(username); loadActivityAnalytics(); loadActivityAlerts(username);
+}
+async function loadActivityTable(username='') {
+    const u = username || document.getElementById('activityUser')?.value?.trim() || '';
+    const q = u ? `?github_username=${encodeURIComponent(u)}&limit=100` : '?limit=100';
+    const tbody = document.getElementById('activityTable');
+    try {
+        const d = await fetchJSON('/api/activity' + q);
+        const items = d.items || [];
+        tbody.innerHTML = items.map(i=>{ const r=(i.risk_level||'low').toLowerCase(); const rc=(r==='high'||r==='critical')?'var(--danger)':(r==='medium'?'var(--warning)':'var(--text-muted)'); const msg = esc(i.message||'') + (i.risk_reasons?`<div style="color:var(--text-muted);font-size:9px">${esc(i.risk_reasons)}</div>`:''); return `<tr><td>${fmtDate(i.event_time || i.created_at)}</td><td>${esc(i.github_username||'')}</td><td>${esc(i.event_type||'')}</td><td><span style="color:${rc};font-weight:700">${esc(r.toUpperCase())}</span></td><td>${esc(i.repo_full_name||'')}</td><td style="max-width:260px;white-space:normal">${msg}</td><td>${i.notified_at?'Yes':'-'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty-state">No activity collected yet</td></tr>';
+    } catch(e) { tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Unable to load activity</td></tr>'; }
+}
+async function loadActivityAnalytics() {
+    try {
+        const d = await fetchJSON('/api/activity/analytics?days=30');
+        const t = d.totals || {};
+        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        set('actTotal', t.total_events || 0);
+        set('actHighRisk', t.high_risk_events || 0);
+        set('actNotified', t.notified_events || 0);
+        const top = (d.by_event_type || [])[0];
+        set('actTopType', top ? (top.event_type || '-') : '-');
+    } catch(e) { console.error('loadActivityAnalytics', e); }
+}
+async function loadActivityAlerts(username='') {
+    const tbody = document.getElementById('activityAlertsBody');
+    if (!tbody) return;
+    const q = username ? `?github_username=${encodeURIComponent(username)}&limit=100` : '?limit=100';
+    try {
+        const d = await fetchJSON('/api/activity/alerts' + q);
+        const items = d.items || [];
+        tbody.innerHTML = items.length ? items.map(a => {
+            const r = (a.risk_level || 'low').toLowerCase();
+            const rc = (r==='high'||r==='critical') ? 'var(--danger)' : (r==='medium' ? 'var(--warning)' : 'var(--text-muted)');
+            const det = (a.error || a.channels_json || '').slice(0, 220);
+            return `<tr><td>${fmtDate(a.event_time || a.created_at)}</td><td>${esc(a.github_username||'')}</td><td><span class="badge">${esc(a.event_type||'')}</span></td><td><span style="color:${rc};font-weight:700">${esc(r.toUpperCase())}</span></td><td>${esc(a.status||'')}</td><td style="font-size:10px;color:var(--text-muted);max-width:380px;white-space:normal">${esc(det)}</td></tr>`;
+        }).join('') : '<tr><td colspan="6" class="empty-state">No activity alerts yet</td></tr>';
+    } catch(e) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Unable to load activity alerts</td></tr>'; }
+}
+async function sendTestNotification() {
+    const username = document.getElementById('activityUser').value.trim() || 'test-user';
+    const repo = document.getElementById('simRepo').value.trim() || 'bhabex0/GitShield';
+    const box = document.getElementById('simEventResult');
+    box.textContent = 'Sending test notification...';
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/integrations/test-notification', { method: 'POST', headers, body: JSON.stringify({ github_username: username, repository: repo, event_type: 'ManualTest', message: 'Manual test notification from GitShield dashboard' }) });
+        const d = await res.json().catch(()=>({}));
+        if (!res.ok) { box.textContent = 'Failed: ' + (d.detail || res.status); return; }
+        box.innerHTML = `<span style="color:${d.sent ? 'var(--success)' : 'var(--danger)'};font-weight:700">${d.sent ? 'Notification sent' : 'Notification failed'}</span> <span style="color:var(--text-muted)">${esc(JSON.stringify(d.results || d.error || []))}</span>`;
+        loadActivityAlerts(username); loadAudit();
+    } catch(e) { box.textContent = 'Failed: ' + e.message; }
+}
+async function simulateGithubEvent() {
+    const username = document.getElementById('activityUser').value.trim() || 'test-user';
+    const repo = document.getElementById('simRepo').value.trim() || 'bhabex0/GitShield';
+    const event = document.getElementById('simEventType').value;
+    const box = document.getElementById('simEventResult');
+    box.textContent = 'Simulating event...';
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    try {
+        const res = await fetch(API_BASE + '/api/webhooks/test-github-event', { method: 'POST', headers, body: JSON.stringify({ github_username: username, repository: repo, event }) });
+        const d = await res.json().catch(()=>({}));
+        if (!res.ok) { box.textContent = 'Failed: ' + (d.detail || res.status); return; }
+        box.innerHTML = `<span style="color:var(--success);font-weight:700">Simulated ${esc(event)}</span> <span style="color:var(--text-muted)">risk=${esc(d.risk_level||'n/a')} · notified=${d.notified ? 'yes' : 'no'}</span>`;
+        loadActivity();
+    } catch(e) { box.textContent = 'Failed: ' + e.message; }
+}
+async function loadOsintProfile() {
+    const username = document.getElementById('osintUser').value.trim() || document.getElementById('activityUser').value.trim();
+    if (!username) return alert('Enter GitHub username');
+    try {
+        const d = await fetchJSON('/api/osint/profile?github_username=' + encodeURIComponent(username));
+        const p = d.profile || {}; const piv = d.public_pivots || {};
+        document.getElementById('osintPivots').innerHTML = `
+            <div><b>Public GitHub profile:</b> ${p.html_url?`<a href="${esc(p.html_url)}" target="_blank" rel="noopener">${esc(p.html_url)}</a>`:'-'}</div>
+            <div><b>Name:</b> ${esc(p.name||'-')} | <b>Location (public):</b> ${esc(p.location||'-')} | <b>Company:</b> ${esc(p.company||'-')}</div>
+            <div><b>Blog:</b> ${p.blog?`<a href="${esc(p.blog)}" target="_blank" rel="noopener">${esc(p.blog)}</a>`:'-'} | <b>X:</b> ${esc(p.twitter_username||'-')}</div>
+            <div style="margin-top:6px"><b>Pivots (manual review):</b> <a href="${esc(piv.linkedin_search_url||'#')}" target="_blank" rel="noopener">LinkedIn search</a> · <a href="${esc(piv.x_search_url||'#')}" target="_blank" rel="noopener">X search</a> · <a href="${esc(piv.google_search_url||'#')}" target="_blank" rel="noopener">Google search</a></div>
+            <div style="margin-top:6px;color:var(--text-muted)">${esc(d.note||'Public OSINT only')}</div>`;
+        document.getElementById('osintUser').value = username;
+        loadOsintLeads(username);
+    } catch(e) { document.getElementById('osintPivots').textContent = 'Unable to load public profile/pivots'; }
+}
+async function saveOsintLead() {
+    const username = (document.getElementById('osintUser').value.trim() || document.getElementById('activityUser').value.trim());
+    const source = document.getElementById('osintSource').value.trim();
+    const profile_url = document.getElementById('osintUrl').value.trim();
+    if (!username || !source) return alert('GitHub username and source are required');
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' };
+    const body = { github_username: username, source, profile_url, display_name: document.getElementById('osintName').value.trim(), location: document.getElementById('osintLocation').value.trim(), confidence: document.getElementById('osintConfidence').value, notes: 'Analyst-reviewed public OSINT lead' };
+    const r = await fetch(API_BASE + '/api/osint/leads', {method:'POST', headers, body: JSON.stringify(body)});
+    const d = await r.json().catch(()=>({}));
+    document.getElementById('osintSaveMsg').textContent = r.ok ? 'Lead saved.' : (d.detail || 'Save failed');
+    if (r.ok) loadOsintLeads(username);
+}
+async function loadOsintLeads(username='') {
+    const u = username || document.getElementById('osintUser')?.value?.trim() || document.getElementById('activityUser')?.value?.trim() || '';
+    const q = u ? `?github_username=${encodeURIComponent(u)}` : '';
+    const tbody = document.getElementById('osintLeadsTable');
+    try {
+        const d = await fetchJSON('/api/osint/leads' + q);
+        const items = d.items || [];
+        tbody.innerHTML = items.map(i=>`<tr><td>${esc(i.github_username||'')}</td><td>${esc(i.source||'')}</td><td>${esc(i.display_name||'')}</td><td>${esc(i.location||'')}</td><td>${esc(i.confidence||'')}</td><td>${i.profile_url?`<a href="${esc(i.profile_url)}" target="_blank" rel="noopener">open</a>`:''}</td></tr>`).join('') || '<tr><td colspan="6" class="empty-state">No OSINT leads saved</td></tr>';
+    } catch(e) { tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Unable to load OSINT leads</td></tr>'; }
+}
+async function loadAccessLogs() {
+    const tbody = document.getElementById('accessLogsTable');
+    try {
+        const d = await fetchJSON('/api/access-logs?limit=100');
+        const items = d.items || [];
+        tbody.innerHTML = items.map(i=>`<tr><td>${fmtDate(i.event_time)}</td><td>${esc(i.actor||'')}</td><td>${esc(i.method||'')}</td><td style="max-width:220px;white-space:normal">${esc(i.path||'')}</td><td>${esc(String(i.status_code ?? ''))}</td><td>${esc(i.ip_address||'')}</td><td style="max-width:260px;white-space:normal">${esc(i.user_agent||'')}</td></tr>`).join('') || '<tr><td colspan="7" class="empty-state">No access logs</td></tr>';
+    } catch(e) { tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Unable to load access logs</td></tr>'; }
+}
+async function loadDevops() {
+    try {
+        const d = await fetchJSON('/api/devops/status');
+        const cicd = d.cicd || {}; const docker = d.docker || {}; const notify = d.notifications || {}; const api = d.api || {};
+        document.getElementById('devCicd').textContent = cicd.available ? 'Configured' : 'Missing';
+        document.getElementById('devCicd').style.color = cicd.available ? 'var(--success)' : 'var(--danger)';
+        document.getElementById('devCicdSub').textContent = (cicd.provider || 'CI/CD') + ' · ' + (cicd.path || '');
+        document.getElementById('devDocker').textContent = (docker.dockerfile && docker.compose) ? 'Ready' : 'Partial';
+        document.getElementById('devDocker').style.color = (docker.dockerfile && docker.compose) ? 'var(--success)' : 'var(--warning)';
+        document.getElementById('devSoc').textContent = 'Env-ready';
+        document.getElementById('devopsCicd').innerHTML = `<div><b>Provider:</b> ${esc(cicd.provider||'')}</div><div><b>Workflow:</b> <code>${esc(cicd.path||'')}</code></div><div><b>Stages:</b><ul style="margin:6px 0 0 18px;color:var(--text-muted);font-size:11px">${(cicd.stages||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+        document.getElementById('devopsDocker').innerHTML = `<div><b>Dockerfile:</b> ${docker.dockerfile?'✅':'❌'} <code>Dockerfile</code></div><div><b>Compose:</b> ${docker.compose?'✅':'❌'} <code>docker-compose.yml</code></div><div><b>Services:</b> ${esc((docker.compose_services||[]).join(', '))}</div><div><b>Quick start:</b> <code>${esc(docker.quick_start||'')}</code></div><div style="margin-top:8px"><b>Kubernetes:</b> ${(d.kubernetes?.k8s_manifests)?'✅ k8s/':''} ${(d.kubernetes?.helm_chart)?'✅ helm/':''}</div>`;
+        const soc = notify.siem_soc || {};
+        document.getElementById('devopsNotify').innerHTML = `
+            <div class="setting-row"><span class="setting-label">Slack notifications</span><div class="setting-value"><code>${esc(notify.slack?.env||'SLACK_WEBHOOK_URL')}</code></div></div>
+            <div class="setting-row"><span class="setting-label">Teams notifications</span><div class="setting-value"><code>${esc(notify.teams?.env||'TEAMS_WEBHOOK_URL')}</code></div></div>
+            <div class="setting-row"><span class="setting-label">Email (SMTP)</span><div class="setting-value"><code>${esc(notify.email?.env||'SMTP_*')}</code></div></div>
+            <div class="setting-row"><span class="setting-label">SIEM/SOC forwarding</span><div class="setting-value"><code>${esc(soc.env||'SIEM_ENDPOINT + SIEM_TYPE')}</code></div></div>
+            <div class="setting-row"><span class="setting-label">SIEM types</span><div class="setting-value">${esc((soc.types||[]).join(', '))}</div></div>
+            <div style="margin-top:8px;color:var(--text-muted);font-size:11px">Use the Integrations page to test Slack/Teams/SIEM/Jira/ServiceNow. Configure secrets as env vars (no secrets in repo).</div>`;
+        document.getElementById('devopsApiTable').innerHTML = (api.key_endpoints||[]).map(e=>`<tr><td><code>${esc(e.method)}</code></td><td><code>${esc(e.path)}</code></td><td style="color:var(--text-muted)">${esc(e.desc)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty-state">No endpoints</td></tr>';
+    } catch (e) { console.error('loadDevops failed', e); }
+}
+async function loadPdfCoverage() {
+  try {
+    const data = await fetchJSON('/api/features');
+    const list = data.features || [];
+    const implemented = data.implemented ?? list.filter(x=>x.status==='implemented').length;
+    const total = data.total ?? list.length;
+    const pct = data.coverage_pct ?? (total ? Math.round((implemented/total)*1000)/10 : 0);
+    setText('pdfTotal', total);
+    setText('pdfImplemented', implemented);
+    setText('pdfDashboard', pct + '%');
+    setText('pdfEnterpriseReady', data.enterprise_ready ? 'YES' : 'NO');
+    const principles = (data.design_principles || []).map(p => '<li>' + esc(p) + '</li>').join('');
+    const pEl = document.getElementById('enterprisePrinciples');
+    if (pEl) pEl.innerHTML = principles ? '<ul style="margin:0;padding-left:18px">' + principles + '</ul>' : '<span class="muted">No principles</span>';
+    const cEl = document.getElementById('enterpriseCrosscheck');
+    if (cEl) cEl.innerHTML = '<div><b>Source:</b> ' + esc(data.source_pdf || data.source || 'Comparison PDF') + '</div><div><b>Coverage:</b> ' + implemented + '/' + total + ' (' + pct + '%)</div><div><b>Result:</b> ' + (data.enterprise_ready ? '<span style="color:var(--success)">All PDF-listed features mapped and implemented</span>' : '<span style="color:var(--warning)">Gaps remain</span>') + '</div><div style="margin-top:8px" class="muted">Evidence and controls are shown per feature for enterprise review/audit readiness.</div>';
+    const tbody = document.getElementById('pdfCoverageTable');
+    if (!tbody) return;
+    tbody.innerHTML = list.length ? list.map(f => {
+      const ev = (f.evidence||[]).map(e=>'<div>'+esc(e)+'</div>').join('') || '-';
+      const ct = (f.controls||[]).map(c=>'<div>'+esc(c)+'</div>').join('') || '-';
+      const st = f.status==='implemented' ? '<span class="badge badge-ok">Implemented</span>' : '<span class="badge badge-warn">'+esc(f.status||'planned')+'</span>';
+      const dash = f.dashboard ? '<span class="badge badge-info">Yes</span>' : '<span class="badge">No</span>';
+      return '<tr><td>'+esc(f.name)+'</td><td>'+st+'</td><td>'+dash+'</td><td class="muted">'+ev+'</td><td class="muted">'+ct+'</td><td class="muted">'+esc(f.notes||'')+'</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="muted">No data</td></tr>';
+  } catch (e) { console.error('loadPdfCoverage', e); }
+}
+
+async function loadClientStatus() {
+    try {
+        const [mobile, ext] = await Promise.all([fetchJSON('/api/mobile/status'), fetchJSON('/api/extension/status')]);
+        document.getElementById('mobileStatus').innerHTML = mobile.available ? `<div><b>Status:</b> Available</div><div><b>Platform:</b> ${esc(mobile.platform || '')}</div><div><b>Path:</b> <code>${esc(mobile.path || '')}</code></div><div><b>Start:</b> <code>${esc(mobile.start || '')}</code></div>` : '<div>Mobile app not found in repository.</div>';
+        document.getElementById('extensionStatus').innerHTML = ext.available ? `<div><b>Status:</b> Available</div><div><b>Name:</b> ${esc(ext.name || '')}</div><div><b>Version:</b> ${esc(ext.version || '')}</div><div><b>Browsers:</b> ${esc((ext.browsers||[]).join(', '))}</div><div><b>Path:</b> <code>${esc(ext.path || '')}</code></div>` : '<div>Browser extension not found in repository.</div>';
+    } catch (e) {
+        document.getElementById('mobileStatus').textContent = 'Unable to load mobile status';
+        document.getElementById('extensionStatus').textContent = 'Unable to load extension status';
+    }
+}
 async function loadNhi() {
     const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
     try {
@@ -1265,6 +2558,302 @@ async function loadNhi() {
     } catch(e) { console.error('Error loading NHI:', e); }
 }
 
+/* ======================================================================
+   Alert suppression / noise control
+   ====================================================================== */
+async function loadSuppression() {
+  try {
+    const [stats, events] = await Promise.all([
+      fetchJSON('/api/alert-suppression/stats'),
+      fetchJSON('/api/alert-suppression/events?limit=100')
+    ]);
+    setText('supEnabled', stats.enabled ? 'ACTIVE' : 'DISABLED');
+    setText('supMinSeverity', String(stats.min_severity || '-').toUpperCase());
+    setText('supSuppressed', (stats.suppressed_events || 0).toLocaleString());
+    setText('supRate', (stats.suppression_rate_pct || 0) + '%');
+    setText('supWindow', (stats.dedup_window_minutes || 0) + ' min');
+
+    const health = document.getElementById('supHealthTable');
+    if (health) {
+      health.innerHTML = (stats.channel_health || []).length ? stats.channel_health.map(h => {
+        const state = h.healthy
+          ? '<span class="badge badge-stat-remediated">Healthy</span>'
+          : '<span class="badge badge-sev-critical">Degraded</span>';
+        return '<tr><td>' + esc(h.channel) + '</td><td>' + (h.consecutive_failures || 0) + '</td><td>' + esc(h.circuit_open_until || '-') + '</td><td>' + esc(h.last_success_at || '-') + '</td><td>' + state + '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No channel activity recorded yet</td></tr>';
+    }
+
+    const reasons = document.getElementById('supReasonTable');
+    if (reasons) {
+      reasons.innerHTML = (stats.by_reason || []).length ? stats.by_reason.map(r =>
+        '<tr><td>' + esc(r.reason) + '</td><td>' + (r.count || 0).toLocaleString() + '</td></tr>'
+      ).join('') : '<tr><td colspan="2" class="muted">No suppression decisions recorded yet</td></tr>';
+    }
+
+    const tbody = document.getElementById('supEventsTable');
+    if (tbody) {
+      tbody.innerHTML = (events.items || []).length ? events.items.map(e => {
+        const dec = e.decision === 'suppressed'
+          ? '<span class="badge badge-sev-medium">Suppressed</span>'
+          : '<span class="badge badge-stat-remediated">Allowed</span>';
+        return '<tr><td>' + esc(fmtDate(e.event_time)) + '</td><td>' + riskBadge(e.severity) + '</td><td>' + esc(e.channel || '-') + '</td><td>' + dec + '</td><td>' + esc(e.reason || '-') + '</td><td class="muted" style="font-family:monospace;font-size:10px">' + esc((e.fingerprint || '').slice(0, 16)) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="muted">No suppression events recorded yet</td></tr>';
+    }
+  } catch (e) { console.error('loadSuppression', e); }
+}
+
+async function testSuppression() {
+  try {
+    const severity = (document.getElementById('supTestSeverity') || {}).value || 'high';
+    const channel = (document.getElementById('supTestChannel') || {}).value || 'email';
+    const repo = (document.getElementById('supTestRepo') || {}).value || 'acme/webapp';
+    const result = await fetchJSON('/api/alert-suppression/test', {
+      method: 'POST',
+      body: JSON.stringify({ severity, channel, repository: repo, file_path: 'demo.py', rule_id: 'TEST-001' })
+    });
+    const el = document.getElementById('supTestResultText');
+    if (el) {
+      el.innerHTML = result.allowed
+        ? '<span style="color:var(--success)">ALLOWED</span> - reason: ' + esc(result.reason)
+        : '<span style="color:var(--warning)">SUPPRESSED</span> - reason: ' + esc(result.reason)
+          + (result.retry_after_seconds ? ' (retry in ' + result.retry_after_seconds + 's)' : '');
+    }
+    showToast('Suppression simulation complete', result.allowed ? 'success' : 'warning');
+    await loadSuppression();
+  } catch (e) { console.error('testSuppression', e); showToast('Simulation failed: ' + e.message, 'error'); }
+}
+
+/* ======================================================================
+   Credential rotation / live verification
+   ====================================================================== */
+async function loadRotation() {
+  try {
+    const status = (document.getElementById('rotFilterStatus') || {}).value || '';
+    const severity = (document.getElementById('rotFilterSeverity') || {}).value || '';
+    const [stats, cases, ver] = await Promise.all([
+      fetchJSON('/api/rotation/stats'),
+      fetchJSON('/api/rotation/cases?limit=200' + (status ? '&status=' + encodeURIComponent(status) : '') + (severity ? '&severity=' + encodeURIComponent(severity) : '')),
+      fetchJSON('/api/verification/summary')
+    ]);
+    setText('rotTotal', (stats.total_cases || 0).toLocaleString());
+    setText('rotOpen', (stats.open_cases || 0).toLocaleString());
+    setText('rotOverdue', (stats.overdue_cases || 0).toLocaleString());
+    setText('rotDueSoon', (stats.due_soon_24h || 0).toLocaleString());
+    setText('rotVerified', (ver.verified_live || 0).toLocaleString());
+    setText('rotAvg', stats.avg_rotation_hours != null ? stats.avg_rotation_hours : '-');
+
+    const prov = document.getElementById('verProviderTable');
+    if (prov) {
+      prov.innerHTML = (ver.by_provider || []).length ? ver.by_provider.map(p =>
+        '<tr><td>' + esc(p.provider) + '</td><td>' + (p.count || 0).toLocaleString() + '</td></tr>'
+      ).join('') : '<tr><td colspan="2" class="muted">No verifications recorded yet - enable detection.verify_credentials and re-scan</td></tr>';
+    }
+
+    const tbody = document.getElementById('rotationTable');
+    if (tbody) {
+      const items = cases.items || [];
+      tbody.innerHTML = items.length ? items.map(c => {
+        const due = c.due_at ? fmtDate(c.due_at) : '-';
+        const overdue = c.due_at && new Date(c.due_at) < new Date() && ['verified_revoked','accepted_risk','false_positive'].indexOf(c.status) < 0;
+        const dueHtml = overdue ? '<span style="color:var(--danger)">' + esc(due) + ' (overdue)</span>' : esc(due);
+        const statusBadge = '<span class="badge badge-stat-' + esc(c.status) + '">' + esc(String(c.status || '').replace(/_/g, ' ')) + '</span>';
+        return '<tr><td style="font-family:monospace;font-size:10px">' + esc(c.case_id) + '</td><td>' + riskBadge(c.severity) + '</td><td>' + statusBadge + '</td><td>' + esc(c.credential_type || '-') + (c.verified_live ? ' <span class="badge badge-sev-critical">LIVE</span>' : '') + '</td><td>' + esc(c.repository || '-') + '</td><td class="muted">' + esc(c.file_path || '-') + '</td><td>' + esc(c.owner || '-') + '</td><td>' + dueHtml + '</td><td><button class="btn btn-secondary btn-sm" onclick="updateRotationCase(\'' + esc(c.case_id) + '\')">Update</button></td></tr>';
+      }).join('') : '<tr><td colspan="9" class="muted">No rotation cases. Cases open automatically when a credential is verified live.</td></tr>';
+    }
+  } catch (e) { console.error('loadRotation', e); }
+}
+
+async function updateRotationCase(caseId) {
+  const next = prompt('New status for ' + caseId + '\nnew | triaged | rotation_in_progress | rotated | verified_revoked | accepted_risk | false_positive', 'triaged');
+  if (!next) return;
+  const notes = prompt('Optional note', '') || '';
+  try {
+    await fetchJSON('/api/rotation/cases/' + encodeURIComponent(caseId) + '/status', {
+      method: 'POST',
+      body: JSON.stringify({ status: next.trim(), notes })
+    });
+    showToast('Rotation case updated', 'success');
+    await loadRotation();
+  } catch (e) { console.error('updateRotationCase', e); showToast('Update failed: ' + e.message, 'error'); }
+}
+
+/* ======================================================================
+   Evidence / SBOM / chain of custody
+   ====================================================================== */
+async function loadEvidence() {
+  try {
+    const [summary, verify, ledger] = await Promise.all([
+      fetchJSON('/api/evidence/summary'),
+      fetchJSON('/api/evidence/ledger/verify'),
+      fetchJSON('/api/evidence/ledger?limit=100')
+    ]);
+    setText('evHashCoverage', (summary.hash_coverage_pct || 0) + '%');
+    setText('evHashed', (summary.with_sha256_hash || 0).toLocaleString());
+    setText('evAuditEvents', (summary.audit_events || 0).toLocaleString());
+    setText('evSnapshots', (summary.file_snapshots || 0).toLocaleString());
+    setText('evLedgerStatus', verify.valid ? 'INTACT' : (verify.status === 'skipped' ? 'N/A' : 'BROKEN'));
+    setText('evSigning', summary.signing_enabled ? 'HMAC-SHA256' : 'Unsigned');
+
+    setText('evVerifyState', verify.valid ? '<span style="color:var(--success)">Valid</span>' : (verify.status || '-'));
+    setText('evVerifyEntries', (verify.entries || 0).toLocaleString());
+    setText('evVerifyHead', (verify.head_hash || '-').slice(0, 32));
+    setHtml('evVerifyState', verify.valid ? '<span style="color:var(--success)">Valid</span>' : esc(verify.status || '-'));
+    setText('evVerifyMessage', verify.message || verify.reason || '-');
+
+    const tbody = document.getElementById('evLedgerTable');
+    if (tbody) {
+      const items = ledger.items || [];
+      tbody.innerHTML = items.length ? items.map(e =>
+        '<tr><td>' + esc(fmtDate(e.event_time)) + '</td><td>' + esc(e.actor || '-') + '</td><td>' + esc(e.event_type) + '</td><td>' + esc((e.entity_type || '-') + ' #' + (e.entity_id || '-')) + '</td><td class="muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis">' + esc(JSON.stringify(e.payload || {}).slice(0, 140)) + '</td><td class="muted" style="font-family:monospace;font-size:10px">' + esc((e.entry_hash || '').slice(0, 16)) + '</td></tr>'
+      ).join('') : '<tr><td colspan="6" class="muted">Ledger is empty - entries are appended on each scan</td></tr>';
+    }
+  } catch (e) { console.error('loadEvidence', e); }
+}
+
+async function loadProvenance() {
+  const id = (document.getElementById('evFindingId') || {}).value;
+  const el = document.getElementById('evProvenance');
+  if (!id) { if (el) el.textContent = 'Enter a finding ID first.'; return; }
+  try {
+    const manifest = await fetchJSON('/api/evidence/provenance/' + encodeURIComponent(id));
+    if (el) el.textContent = JSON.stringify(manifest, null, 2);
+  } catch (e) {
+    if (el) el.textContent = 'Unable to load provenance: ' + e.message;
+  }
+}
+
+async function anchorLedger() {
+  try {
+    const res = await fetchJSON('/api/evidence/ledger/anchor', { method: 'POST', body: JSON.stringify({ actor: authToken ? 'analyst' : 'system' }) });
+    showToast('Ledger anchored (head ' + String(res.head_hash || '').slice(0, 12) + ')', 'success');
+    await loadEvidence();
+  } catch (e) { console.error('anchorLedger', e); showToast('Anchor failed: ' + e.message, 'error'); }
+}
+
+/* ======================================================================
+   Coverage & blind spots
+   ====================================================================== */
+async function loadCoverage() {
+  try {
+    const data = await fetchJSON('/api/coverage/report');
+    setText('covUsers', (data.monitored_users || 0).toLocaleString());
+    setText('covRepos', (data.repositories || 0).toLocaleString());
+    setText('covFiles', (data.files_scanned || 0).toLocaleString());
+    setText('covRules', (data.rule_count || 0).toLocaleString());
+    setText('covVerCoverage', (data.verification && data.verification.coverage_pct != null ? data.verification.coverage_pct : 0) + '%');
+    setText('covRepoCoverage', (data.coverage_pct || 0) + '%');
+
+    const visible = document.getElementById('covVisible');
+    if (visible) {
+      visible.innerHTML = '<ul style="margin:0;padding-left:18px">' + (data.visible || []).map(v => '<li>' + esc(v) + '</li>').join('') + '</ul>';
+    }
+    const cats = document.getElementById('covCategories');
+    if (cats) {
+      const list = data.rule_categories || [];
+      cats.innerHTML = list.length ? '<ul style="margin:0;padding-left:18px">' + list.map(c => '<li><b>' + esc(c) + '</b></li>').join('') + '</ul>' : '<span class="muted">No categories</span>';
+    }
+    const tbody = document.getElementById('covBlindTable');
+    if (tbody) {
+      const blind = data.blind_spots || [];
+      tbody.innerHTML = blind.length ? blind.map(b =>
+        '<tr><td><b>' + esc(b.area) + '</b></td><td class="muted">' + esc(b.reason) + '</td><td class="muted">' + esc(b.mitigation) + '</td></tr>'
+      ).join('') : '<tr><td colspan="3" class="muted">No blind spots recorded</td></tr>';
+    }
+  } catch (e) { console.error('loadCoverage', e); }
+}
+
+/* ======================================================================
+   Observability & MCP
+   ====================================================================== */
+async function loadObservability() {
+  try {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    setText('obsEndpoint', window.location.origin + '/metrics');
+    try {
+      const res = await fetch(API_BASE + '/metrics', { headers });
+      const text = await res.text();
+      const el = document.getElementById('obsMetrics');
+      if (el) el.textContent = text.split('\n').slice(0, 140).join('\n') || 'No metrics emitted yet.';
+    } catch (e) {
+      const el = document.getElementById('obsMetrics');
+      if (el) el.textContent = 'Unable to fetch /metrics: ' + e.message;
+    }
+
+    const manifest = await fetchJSON('/api/mcp/manifest');
+    setText('mcpProtocol', (manifest.protocol || '-') + ' v' + (manifest.protocol_version || '-'));
+    setText('mcpTransport', manifest.transport || '-');
+    setText('mcpEndpoint', window.location.origin + (manifest.endpoint || '/api/mcp'));
+    const tbody = document.getElementById('mcpToolsTable');
+    if (tbody) {
+      const tools = manifest.tools || [];
+      tbody.innerHTML = tools.length ? tools.map(t =>
+        '<tr><td><code>' + esc(t.name) + '</code></td><td class="muted">' + esc(t.description) + '</td><td class="muted" style="font-family:monospace;font-size:10px">' + esc(JSON.stringify(t.inputSchema || {})) + '</td></tr>'
+      ).join('') : '<tr><td colspan="3" class="muted">No MCP tools registered</td></tr>';
+    }
+  } catch (e) { console.error('loadObservability', e); }
+}
+
+/* ======================================================================
+   Git history scan
+   ====================================================================== */
+async function runHistoryScan() {
+  const repo = (document.getElementById('histRepo') || {}).value || '';
+  const branch = (document.getElementById('histBranch') || {}).value || '';
+  const commits = (document.getElementById('histCommits') || {}).value || 50;
+  const statusEl = document.getElementById('histStatusText');
+  if (!repo) { if (statusEl) statusEl.textContent = 'Enter owner/repository first.'; return; }
+  if (statusEl) statusEl.textContent = 'Scanning ' + repo + ' history...';
+  try {
+    const res = await fetchJSON('/api/history/scan', {
+      method: 'POST',
+      body: JSON.stringify({ repository: repo, branch: branch || null, max_commits: Number(commits) || 50 })
+    });
+    if (statusEl) {
+      statusEl.textContent = 'Scanned ' + res.commits_scanned + ' commits / ' + res.files_scanned + ' files - ' + res.findings_count + ' findings (' + (res.stored_findings || 0) + ' stored)';
+    }
+    const tbody = document.getElementById('histTable');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td>' + esc(res.repository) + '</td><td>' + (res.commits_scanned || 0) + '</td><td>' + (res.files_scanned || 0) + '</td><td>' + (res.findings_count || 0) + '</td><td>' + (res.stored_findings || 0) + '</td><td>' + ((res.errors || []).length) + '</td><td>' + esc(fmtDate(res.finished_at)) + '</td></tr>';
+    }
+    showToast('History scan complete', 'success');
+  } catch (e) {
+    if (statusEl) statusEl.textContent = 'Scan failed: ' + e.message;
+    showToast('History scan failed: ' + e.message, 'error');
+  }
+}
+
+/* ======================================================================
+   Small download helpers
+   ====================================================================== */
+async function downloadText(path, filename) {
+  try {
+    const headers = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+    const res = await fetch(API_BASE + path, { headers });
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Downloaded ' + filename, 'success');
+  } catch (e) { console.error('downloadText', e); showToast('Download failed: ' + e.message, 'error'); }
+}
+
+async function downloadJson(path, filename) {
+  try {
+    const data = await fetchJSON(path);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Downloaded ' + filename, 'success');
+  } catch (e) { console.error('downloadJson', e); showToast('Download failed: ' + e.message, 'error'); }
+}
+
 function showSection(name, el) {
     document.querySelectorAll('.section-content').forEach(s => s.classList.add('hidden'));
     document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
@@ -1284,6 +2873,18 @@ function showSection(name, el) {
     if (name === 'integrations') loadIntegrations();
     if (name === 'rules') { loadRules(); loadAllowlist(); }
     if (name === 'nhi') loadNhi();
+    if (name === 'postincident') loadPostIncidentReviews();
+    if (name === 'pushprotection') {}
+    if (name === 'clients') loadClientStatus();
+    if (name === 'pdfcoverage') loadPdfCoverage();
+    if (name === 'devops') loadDevops();
+    if (name === 'activity') loadActivity();
+    if (name === 'suppression') loadSuppression();
+    if (name === 'rotation') loadRotation();
+    if (name === 'evidence') loadEvidence();
+    if (name === 'coverage') loadCoverage();
+    if (name === 'observability') loadObservability();
+    if (name === 'history') loadCoverage();
 }
 
 async function loadData() {

@@ -1,0 +1,13 @@
+{{- $config := .Values.config | default (.Files.Get "files/config.yaml") -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gitshield.fullname" . }}-config
+  labels:
+    {{- include "gitshield.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  config.yaml: |
+{{ $config | indent 4 }}

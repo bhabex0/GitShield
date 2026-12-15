@@ -1,20 +1,22 @@
-"""Dashboard authentication & RBAC.
+"""Fail-closed bearer authentication and role-based authorization.
 
-2026 best practice: OAuth2 / OIDC (Okta, Azure AD Entra ID, Google, GitHub)
-with role-based access control. IRM team members get analyst role; executives
-get viewer role; service accounts get api role.
-
-For demo/development, set DEMO_MODE=true to allow unauthenticated access.
+Development demo mode permits anonymous *read-only* access.  Mutating routes
+still require an authenticated analyst/admin.  Production tokens come from the
+registered-user database or explicit environment variables; no known demo token
+is accepted automatically when ``DEMO_MODE=false``.
 """
-import os
+from __future__ import annotations
+
 import hashlib
+import hmac
+import os
 import sqlite3
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 security = HTTPBearer(auto_error=False)
 
@@ -26,20 +28,46 @@ class Role(str, Enum):
     API = "api"
 
 
-# In-memory user store for MVP. Production: use a database + OIDC provider.
-# Demo credentials (bearer token prefix maps to user):
-#   Token "irm-analyst-token"  -> IRM Analyst (can triage findings)
-#   Token "irm-viewer-token"   -> IRM Viewer (read-only)
-#   Token "api-service-token"  -> API Service (read-only, API access)
-USERS: dict[str, dict[str, Any]] = {
-    "irm-analyst": {"role": Role.ANALYST, "name": "IRM Analyst"},
-    "irm-viewer": {"role": Role.VIEWER, "name": "IRM Viewer"},
-    "api-service": {"role": Role.API, "name": "API Service"},
+_DEMO_USERS = {
+    "irm-analyst-token": {"id": "irm-analyst", "role": Role.ANALYST, "name": "IRM Analyst"},
+    "irm-viewer-token": {"id": "irm-viewer", "role": Role.VIEWER, "name": "IRM Viewer"},
+    "api-service-token": {"id": "api-service", "role": Role.API, "name": "API Service"},
+    "irm-admin-token": {"id": "irm-admin", "role": Role.ADMIN, "name": "IRM Administrator"},
 }
 
 
+def _demo_mode() -> bool:
+    return os.getenv("DEMO_MODE", "false").strip().lower() in {"true", "1", "yes"}
+
+
+def _environment_users() -> dict[str, dict[str, Any]]:
+    configured = {}
+    for environment, user_id, role, name in (
+        ("GITSHIELD_ANALYST_TOKEN", "irm-analyst", Role.ANALYST, "IRM Analyst"),
+        ("GITSHIELD_VIEWER_TOKEN", "irm-viewer", Role.VIEWER, "IRM Viewer"),
+        ("GITSHIELD_API_TOKEN", "api-service", Role.API, "API Service"),
+        ("GITSHIELD_ADMIN_TOKEN", "irm-admin", Role.ADMIN, "IRM Administrator"),
+    ):
+        token = os.getenv(environment, "").strip()
+        if token:
+            configured[token] = {"id": user_id, "role": role, "name": name}
+    if _demo_mode():
+        for token, user in _DEMO_USERS.items():
+            configured.setdefault(token, dict(user))
+    return configured
+
+
+def _find_environment_user(token: str) -> dict[str, Any] | None:
+    # compare_digest avoids token-prefix matching and timing leaks through the
+    # direct Python string comparison operation.
+    for expected, user in _environment_users().items():
+        if hmac.compare_digest(expected, token):
+            return dict(user)
+    return None
+
+
 def _find_registered_user(token: str) -> dict[str, Any] | None:
-    """Look up a registered dashboard user by hashed bearer token."""
+    """Look up a registered dashboard user by its SHA-256 token digest."""
     db_url = os.getenv("DATABASE_URL", "sqlite:///./data/gitshield.db")
     if not db_url.startswith("sqlite:///"):
         return None
@@ -50,56 +78,51 @@ def _find_registered_user(token: str) -> dict[str, Any] | None:
         return None
 
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
     try:
-        conn = sqlite3.connect(str(db_path))
-        conn.row_factory = sqlite3.Row
         row = conn.execute(
             "SELECT username, role FROM user_roles WHERE api_token = ? LIMIT 1",
             (token_hash,),
         ).fetchone()
-        conn.close()
     except sqlite3.Error:
         return None
+    finally:
+        conn.close()
     if row is None:
         return None
     try:
         role = Role(row["role"])
     except ValueError:
-        role = Role.VIEWER
+        return None
     return {"id": row["username"], "role": role, "name": row["username"]}
 
 
-def _demo_mode() -> bool:
-    return os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
+# API service identities are read-only, not superusers.
+_ROLE_LEVEL = {Role.VIEWER: 0, Role.API: 0, Role.ANALYST: 1, Role.ADMIN: 2}
 
 
 def require_role(required: Role):
     def dependency(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
-        # Demo mode: allow unauthenticated access as viewer (no login needed)
-        if _demo_mode():
-            return {"id": "demo-viewer", "role": Role.VIEWER, "name": "Demo Viewer"}
-
-        # MVP: accept any bearer token and map to a demo user by token prefix.
-        # Production: validate JWT/OIDC token and extract roles.
-        if credentials is None:
+        user = None
+        if credentials is not None and credentials.credentials:
+            user = _find_environment_user(credentials.credentials)
+            if user is None:
+                user = _find_registered_user(credentials.credentials)
+            if user is None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid bearer token",
+                )
+        elif _demo_mode():
+            user = {"id": "demo-viewer", "role": Role.VIEWER, "name": "Demo Viewer"}
+        else:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Authentication required",
             )
-        token = credentials.credentials
-        user = None
-        for uid, info in USERS.items():
-            if token.startswith(uid):
-                user = {"id": uid, **info}
-                break
-        if user is None:
-            user = _find_registered_user(token)
-        if user is None:
-            # Fallback: treat unknown token as viewer (read-only)
-            user = {"id": "anonymous", "role": Role.VIEWER, "name": "Anonymous"}
 
-        role_hierarchy = {Role.VIEWER: 0, Role.ANALYST: 1, Role.ADMIN: 2, Role.API: 3}
-        if role_hierarchy.get(user["role"], 0) < role_hierarchy.get(required, 0):
+        if _ROLE_LEVEL[user["role"]] < _ROLE_LEVEL[required]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Role {required.value} required",

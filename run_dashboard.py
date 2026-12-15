@@ -43,10 +43,89 @@ print("Demo access: DEMO_MODE=true (no login required)")
 print("=" * 60)
 print()
 
-import uvicorn
-uvicorn.run(
-    "src.dashboard.app:app",
-    host=os.getenv("DASHBOARD_HOST"),
-    port=int(os.getenv("DASHBOARD_PORT")),
-    reload=False,
-)
+import subprocess
+import threading
+
+reload_enabled = os.getenv("DASHBOARD_RELOAD", "true").lower() in {"1", "true", "yes"}
+project_root = Path(__file__).resolve().parent
+host = os.getenv("DASHBOARD_HOST", "127.0.0.1")
+port = int(os.getenv("DASHBOARD_PORT", "8080"))
+
+
+if not reload_enabled:
+    import uvicorn
+
+    uvicorn.run(
+        "src.dashboard.app:app",
+        host=host,
+        port=port,
+        reload=False,
+    )
+else:
+    from watchdog.events import FileSystemEventHandler
+    from watchdog.observers import Observer
+
+    class GitShieldReloadHandler(FileSystemEventHandler):
+        watched_suffixes = {".py", ".html", ".css", ".js", ".json", ".yaml", ".yml"}
+
+        def __init__(self):
+            self.process = None
+            self.restart_timer = None
+
+        def start_server(self):
+            command = [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "src.dashboard.app:app",
+                "--host",
+                host,
+                "--port",
+                str(port),
+            ]
+            self.process = subprocess.Popen(command, cwd=project_root)
+
+        def stop_server(self):
+            if self.process is None:
+                return
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait(timeout=5)
+
+        def restart_server(self):
+            print("[watchdog] Change detected; restarting GitShield dashboard...", flush=True)
+            self.stop_server()
+            self.start_server()
+
+        def on_any_event(self, event):
+            if event.is_directory:
+                return
+            path = Path(event.src_path)
+            if path.suffix.lower() not in self.watched_suffixes:
+                return
+            if any(part in {".git", "__pycache__", ".venv", ".pytest_cache"} for part in path.parts):
+                return
+            if self.restart_timer is not None:
+                self.restart_timer.cancel()
+            self.restart_timer = threading.Timer(0.3, self.restart_server)
+            self.restart_timer.daemon = True
+            self.restart_timer.start()
+
+    handler = GitShieldReloadHandler()
+    observer = Observer()
+    handler.start_server()
+    observer.schedule(handler, str(project_root / "src"), recursive=True)
+    observer.schedule(handler, str(project_root / "data"), recursive=True)
+    observer.start()
+
+    try:
+        observer.join()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        observer.stop()
+        observer.join(timeout=5)
+        handler.stop_server()

@@ -3,7 +3,9 @@ import csv
 import json
 import os
 import sqlite3
+import time
 import uuid
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,28 +13,29 @@ from typing import Any
 import yaml
 from dotenv import load_dotenv
 
-from .scanner.advanced_detector import AdvancedDetector, ADVANCED_RULES, ADVANCED_COMPOSITE_RULES, create_advanced_detector
-from .scanner.compliance import ComplianceReporter, datetime_utc_now as compliance_datetime
+from .scanner.advanced_detector import create_advanced_detector
+from .scanner.alert_suppressor import suppressor_from_env
+from .scanner.compliance import ComplianceReporter
 from .scanner.config_validation import validate_config, ConfigError
-from .scanner.credential_verifier import batch_verify, get_verifier, verify_finding as verify_single_finding
-from .scanner.dark_web_monitor import DarkWebMonitor, create_dark_web_monitor, import_misp_file, import_stix_file
-from .scanner.dspm_discovery import DSPMDiscovery, quick_scan_content
-from .scanner.ml_detector import MLSecretDetector, quick_ml_scan
-from .scanner.on_call import OnCallManager, create_oncall_manager, quick_escalate
-from .scanner.post_incident import PostIncidentReviewManager, create_pir_manager
-from .scanner.push_protection import PushProtection, push_protection
-from .scanner.sla_tracker import SLA_Tracker, create_sla_tracker
+from .scanner.credential_verifier import verify_finding as verify_single_finding
+from .scanner.dspm_discovery import DSPMDiscovery
+from .scanner.evidence_ledger import EvidenceLedger
+from .scanner.ml_detector import MLSecretDetector
+from .scanner.on_call import OnCallManager
+from .scanner.post_incident import PostIncidentReviewManager
+from .scanner.push_protection import PushProtection
+from .scanner.rotation_tracker import RotationTracker
+from .scanner.sla_tracker import SLA_Tracker
 from .scanner.db import (
     complete_scan,
     connect,
     create_scan,
-    get_previous_file_hash,
     init_db,
     insert_alert,
     insert_dark_web_correlation,
-    insert_file_snapshot,
     list_findings,
     log_event,
+    record_repository_snapshots,
     upsert_dark_web_alert,
     upsert_finding,
     upsert_repo,
@@ -45,26 +48,27 @@ from .scanner.github_app import GitHubAppClient, load_private_key
 from .scanner.github_client import GitHubClient
 from .scanner.hasher import finding_fingerprint, sha256_text
 from .scanner.logging import setup_logging
-from .scanner.nhi_governance import NHIGovernance, NHICredential, NHIService
+from .scanner.nhi_governance import NHIGovernance, NHIService
 from .scanner.notifier import Notifier
 from .scanner.report import export_findings_csv, export_findings_json
-from .scanner.remediation_engine import RemediationAction, RemediationEngine, create_default_engine
 from .scanner.report import export_findings_csv, export_findings_json
 from .scanner.risk_scorer import RiskScorer
 from .scanner.sarif import export_findings_sarif
+from .scanner.secret_lifecycle import ensure_verification_schema, verify_and_track
 from .scanner.security_campaign import SecurityCampaignManager
-from .scanner.siem import send_to_siem
 from .scanner.siem_advanced import create_siem_event, dispatch_to_siem
+from .scanner.siem_integrations import send_to_siem_endpoint
+from .scanner.ticketing import jira_create_ticket, servicenow_create_incident
 from .scanner.threat_intel import (
     DarkWebCorrelationEngine,
     MISPImporter,
     ThreatIntelDatabase,
     CustomTICollector,
 )
-from .scanner.verification import verify_finding
-from .scanner.external_scanners import ExternalScannerManager, run_all_available_scanners
+from .scanner.external_scanners import ExternalScannerManager
 
-logger = setup_logging(level=os.getenv("LOG_LEVEL", "INFO"), json_logs=os.getenv("JSON_LOGS", "false").lower() == "true")
+logger = setup_logging(level=os.getenv("LOG_LEVEL", "INFO"),
+                       json_logs=os.getenv("JSON_LOGS", "false").lower() == "true")
 
 
 def load_config(path: str | Path) -> dict[str, Any]:
@@ -87,7 +91,56 @@ def load_config(path: str | Path) -> dict[str, Any]:
                 config.setdefault("detection", {}).setdefault("allowlist", []).extend(allowlist)
         except (OSError, json.JSONDecodeError):
             logger.warning("Unable to load allowlist from %s", allowlist_path)
+    _apply_dashboard_overrides(config)
     return config
+
+
+def _apply_dashboard_overrides(config: dict[str, Any]) -> None:
+    """Overlay settings saved from the dashboard onto the YAML configuration.
+
+    Without this, toggles in the dashboard Settings section (for example
+    "Verify Credentials") would be persisted but silently ignored by the
+    scanner - the exact class of bug where a feature appears to exist but
+    never actually runs.
+    """
+    settings_path = Path(os.getenv("DATA_DIR", "./data")) / "dashboard_settings.json"
+    if not settings_path.exists():
+        return
+    try:
+        persisted = json.loads(settings_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    if not isinstance(persisted, dict):
+        return
+
+    detection = persisted.get("detection")
+    if isinstance(detection, dict):
+        target = config.setdefault("detection", {})
+        for key in (
+            "enable_entropy",
+            "entropy_threshold",
+            "max_file_size_kb",
+            "verify_credentials",
+            "enable_external_scanners",
+            "enable_ml_detection",
+            "enable_advanced_detection",
+            "enable_push_protection",
+        ):
+            if key in detection:
+                target[key] = detection[key]
+
+    alerting = persisted.get("alerting")
+    if isinstance(alerting, dict):
+        target = config.setdefault("alerting", {})
+        if "min_severity" in alerting:
+            target["min_severity"] = alerting["min_severity"]
+        if "enabled" in alerting:
+            target["enabled"] = alerting["enabled"]
+        channels = target.setdefault("channels", {})
+        if "email_enabled" in alerting:
+            channels.setdefault("email", {})["enabled"] = bool(alerting["email_enabled"])
+        if "slack_enabled" in alerting:
+            channels.setdefault("slack", {})["enabled"] = bool(alerting["slack_enabled"])
 
 
 def load_users(config: dict[str, Any], config_path: str | Path) -> list[dict[str, Any]]:
@@ -102,9 +155,12 @@ def load_users(config: dict[str, Any], config_path: str | Path) -> list[dict[str
             with p.open("r", encoding="utf-8-sig", newline="") as f:
                 for row in csv.DictReader(f):
                     if row.get("github_username"):
-                        users.append({k: (v.strip() if isinstance(v, str) else v) for k, v in row.items()})
+                        users.append({k: (v.strip() if isinstance(v, str) else v)
+                                     for k, v in row.items()})
 
-    # Merge active monitored users from the DB (dashboard-added users).
+    # The database is authoritative once an account has been onboarded.  A
+    # YAML/CSV entry must never silently reactivate an offboarded employee.
+    db_users: dict[str, dict[str, Any]] = {}
     db_url = os.getenv("DATABASE_URL", "sqlite:///./data/gitshield.db")
     if db_url.startswith("sqlite:///"):
         db_path = Path(db_url[len("sqlite:///"):])
@@ -115,24 +171,32 @@ def load_users(config: dict[str, Any], config_path: str | Path) -> list[dict[str
                 conn = sqlite3.connect(str(db_path))
                 conn.row_factory = sqlite3.Row
                 rows = conn.execute(
-                    "SELECT company_user_id, github_username, email, department, status, approved_by, approved_at FROM monitored_users WHERE status='active'"
+                    "SELECT company_user_id, github_username, email, department, status, approved_by, approved_at, org_id, team_id FROM monitored_users"
                 ).fetchall()
                 conn.close()
                 for row in rows:
-                    users.append({k: row[k] for k in row.keys()})
-            except Exception:
-                pass
+                    item = {k: row[k] for k in row.keys()}
+                    db_users[str(item["github_username"]).lower()] = item
+            except sqlite3.Error as exc:
+                logger.warning("Unable to read monitored-user scope: %s", exc)
 
     seen = set()
     out = []
-    for u in users:
-        uname = str(u.get("github_username", "")).strip().lower()
+    for candidate in users:
+        uname = str(candidate.get("github_username", "")).strip().lower()
         if not uname or uname in seen:
             continue
         seen.add(uname)
-        u = dict(u)
-        u["github_username"] = uname
-        out.append(u)
+        persisted = db_users.get(uname)
+        user = dict(persisted or candidate)
+        user["github_username"] = uname
+        if str(user.get("status", "active")).lower() != "active":
+            logger.info("Skipping inactive/offboarded GitHub account: %s", uname)
+            continue
+        if not user.get("approved_by") or not user.get("approved_at"):
+            logger.warning("Skipping unapproved GitHub account: %s", uname)
+            continue
+        out.append(user)
     return out
 
 
@@ -198,7 +262,16 @@ def cmd_export(args: argparse.Namespace) -> int:
         conn.close()
 
 
-def _send_alerts(conn, scan_id, finding_id, payload, notifier, siem_endpoint=None, siem_type="generic", ticket_system=None, ticket_config=None):
+def _send_alerts(
+        conn,
+        scan_id,
+        finding_id,
+        payload,
+        notifier,
+        siem_endpoint=None,
+        siem_type="generic",
+        ticket_system=None,
+        ticket_config=None):
     results = []
     for result in notifier.send(payload):
         insert_alert(
@@ -299,6 +372,107 @@ def _create_ticket(payload, ticket_system, ticket_config):
     return {"system": ticket_system, "status": "failed", "error": "Unknown ticketing system"}
 
 
+def _run_external_scanners(
+    conn,
+    *,
+    config: dict[str, Any],
+    scan_id: int,
+    repository_id: int,
+    monitored_user_id: int,
+    repo: dict[str, Any],
+    branch: str,
+    branch_sha: str,
+) -> dict[str, int]:
+    """Clone and externally scan a public repository exactly once.
+
+    Public repositories do not need a credentialed clone URL.  Avoiding tokens
+    in command arguments also prevents them from appearing in process listings
+    or clone errors.
+    """
+    import subprocess
+    import tempfile
+
+    totals = {"external_findings": 0, "verified_findings": 0}
+    with tempfile.TemporaryDirectory(prefix="gitshield_scan_") as temporary:
+        destination = Path(temporary) / "repository"
+        env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+        try:
+            clone = subprocess.run(
+                ["git", "clone", "--depth", "1", "--branch", branch,
+                    "--", repo["html_url"], str(destination)],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
+            if clone.returncode != 0:
+                logger.warning("External scanner clone failed for %s (exit %s)",
+                               repo["full_name"], clone.returncode)
+                return totals
+            manager = ExternalScannerManager(config.get("detection", {}))
+            findings = manager.run_all(str(destination), os.getenv("GITHUB_TOKEN"))
+        except subprocess.TimeoutExpired:
+            logger.warning("Git clone timeout for external scanners: %s", repo["full_name"])
+            return totals
+        except Exception as exc:
+            logger.warning("External scanner error for %s: %s", repo["full_name"], exc)
+            return totals
+
+        hash_cache: dict[str, str] = {}
+        for external in findings:
+            totals["external_findings"] += 1
+            if external.verified:
+                totals["verified_findings"] += 1
+            fingerprint = finding_fingerprint({
+                "rule_id": f"EXT:{external.tool}:{external.detector_id}",
+                "repo": repo["full_name"],
+                "file_path": external.file_path,
+                "category": external.category,
+                "evidence": external.evidence_redacted,
+            })
+            file_hash = hash_cache.get(external.file_path, "")
+            if external.file_path not in hash_cache:
+                candidate = (destination / external.file_path).resolve()
+                try:
+                    candidate.relative_to(destination.resolve())
+                    if candidate.is_file():
+                        file_hash = sha256_text(candidate.read_text(
+                            encoding="utf-8", errors="replace"))
+                except (OSError, ValueError):
+                    file_hash = ""
+                hash_cache[external.file_path] = file_hash
+            finding = {
+                "finding_fingerprint": fingerprint,
+                "scan_id": scan_id,
+                "repository_id": repository_id,
+                "monitored_user_id": monitored_user_id,
+                "rule_id": f"EXT:{external.tool}:{external.detector_id}",
+                "rule_name": external.detector_name,
+                "category": external.category,
+                "severity": external.severity,
+                "file_path": external.file_path,
+                "file_url": f"{repo['html_url']}/blob/{branch}/{external.file_path}",
+                "commit_sha": external.commit_sha or branch_sha,
+                "file_hash_sha256": file_hash,
+                "evidence_redacted": external.evidence_redacted,
+                "match_count": 1,
+            }
+            finding_id, is_new = upsert_finding(conn, finding)
+            if is_new:
+                log_event(
+                    conn,
+                    actor="system",
+                    event_type="finding_created",
+                    entity_type="finding",
+                    entity_id=str(finding_id),
+                    scan_id=scan_id,
+                    finding_id=finding_id,
+                    details={"tool": external.tool, "detector": external.detector_name,
+                             "verified": external.verified},
+                )
+    return totals
+
+
 def run_scan(config_path: str) -> int:
     load_dotenv()
     config = load_config(config_path)
@@ -327,9 +501,27 @@ def run_scan(config_path: str) -> int:
     conn = db_connect_from_env()
     init_db(conn, schema_path())
 
+    # --- Enterprise safety rails -------------------------------------------
+    # Alert suppression (dedup / severity gate / rate limit / circuit breaker)
+    suppressor = suppressor_from_env(conn)
+    # Rotation case tracking with SLA due dates
+    rotation_tracker = RotationTracker(conn)
+    # Tamper-evident chain-of-custody ledger
+    ledger = EvidenceLedger(conn)
+    # Credential verification columns on findings
+    ensure_verification_schema(conn)
+
     scan_uuid = str(uuid.uuid4())
     scan_id = create_scan(conn, scan_uuid)
-    log_event(conn, actor="system", event_type="scan_started", entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details={"config_path": config_path})
+    log_event(conn, actor="system", event_type="scan_started", entity_type="scan",
+              entity_id=scan_uuid, scan_id=scan_id, details={"config_path": config_path})
+    ledger.append_event(
+        "scan_started",
+        actor="system",
+        entity_type="scan",
+        entity_id=scan_uuid,
+        payload={"config_path": config_path, "verify_credentials": bool(verify_credentials)},
+    )
 
     # GitHub auth: App or PAT
     github_token = os.getenv("GITHUB_TOKEN")
@@ -348,22 +540,36 @@ def run_scan(config_path: str) -> int:
             logger.warning("GitHub App auth failed, falling back to PAT: %s", e)
 
     gh = GitHubClient(token=github_token)
-    notifier = Notifier(config)
+    notifier = Notifier(config, suppressor=suppressor)
     rules = config.get("detection", {}).get("rules", [])
     allowlist = config.get("detection", {}).get("allowlist", [])
     mon = config.get("monitoring", {})
     max_bytes = int(mon.get("max_file_size_kb", 512)) * 1024
     users = load_users(config, config_path)
 
-    # Initialize ML detector
-    enable_ml = config.get("detection", {}).get("enable_ml_detection", True)
-    ml_detector = MLSecretDetector(entropy_threshold=entropy_threshold) if enable_ml else None
+    # Initialize optional detectors once per scan, not once per file.
+    detection_config = config.get("detection", {})
+    enable_ml = detection_config.get("enable_ml_detection", True)
+    ml_detector = MLSecretDetector(
+        entropy_threshold=entropy_threshold,
+        model_path=detection_config.get("ml_model_path") or os.getenv("GITSHIELD_ML_MODEL_PATH"),
+    ) if enable_ml else None
+    if ml_detector:
+        logger.info("ML detection backend: %s", getattr(ml_detector, "backend", "unknown"))
+    enable_advanced = detection_config.get("enable_advanced_detection", False)
+    adv_detector = create_advanced_detector() if enable_advanced else None
+    ml_min_confidence = float(detection_config.get("ml_min_confidence", 0.7))
 
-    # Initialize push protection
-    enable_push_protection = config.get("detection", {}).get("enable_push_protection", False)
-    push_protector = PushProtection(detector if enable_ml else None, rules, allowlist) if enable_push_protection else None
+    # Initialize push protection without referencing an undefined detector.
+    enable_push_protection = detection_config.get("enable_push_protection", False)
+    push_protector = PushProtection(ml_detector or MLSecretDetector(
+        entropy_threshold=entropy_threshold), rules, allowlist) if enable_push_protection else None
 
-    totals = {"users": 0, "repos": 0, "files": 0, "findings": 0, "external_findings": 0, "verified_findings": 0, "ml_findings": 0}
+    totals: dict[str, Any] = {"users": 0, "repos": 0, "files": 0, "findings": 0,
+              "external_findings": 0, "verified_findings": 0, "ml_findings": 0,
+              "risk_scores": 0, "campaign": {}, "sla_metrics": {},
+              "dspm_assets": 0, "critical_assets": 0, "escalations": 0,
+              "pir_count": 0, "dark_web_correlations": 0}
     try:
         for user in users:
             username = user.get("github_username")
@@ -376,7 +582,8 @@ def run_scan(config_path: str) -> int:
                 repos = gh.list_public_repos(username)
             except Exception as e:
                 logger.error("User scan error for %s: %s", username, e)
-                log_event(conn, actor="system", event_type="user_scan_error", entity_type="user", entity_id=str(username), scan_id=scan_id, details={"error": str(e)})
+                log_event(conn, actor="system", event_type="user_scan_error", entity_type="user",
+                          entity_id=str(username), scan_id=scan_id, details={"error": str(e)})
                 continue
             for repo in repos:
                 repo_id = upsert_repo(conn, monitored_user_id, repo)
@@ -386,7 +593,15 @@ def run_scan(config_path: str) -> int:
                     branch_sha = gh.get_default_branch_sha(repo["full_name"], branch)
                 except Exception as e:
                     logger.error("Repo scan error %s: %s", repo["full_name"], e)
-                    log_event(conn, actor="system", event_type="repo_scan_error", entity_type="repo", entity_id=repo["full_name"], scan_id=scan_id, details={"error": str(e)})
+                    log_event(
+                        conn,
+                        actor="system",
+                        event_type="repo_scan_error",
+                        entity_type="repo",
+                        entity_id=repo["full_name"],
+                        scan_id=scan_id,
+                        details={
+                            "error": str(e)})
                     continue
                 if not branch_sha:
                     continue
@@ -394,10 +609,20 @@ def run_scan(config_path: str) -> int:
                     tree = gh.list_tree(repo["full_name"], branch_sha)
                 except Exception as e:
                     logger.error("Repo tree error %s: %s", repo["full_name"], e)
-                    log_event(conn, actor="system", event_type="repo_tree_error", entity_type="repo", entity_id=repo["full_name"], scan_id=scan_id, details={"error": str(e)})
+                    log_event(
+                        conn,
+                        actor="system",
+                        event_type="repo_tree_error",
+                        entity_type="repo",
+                        entity_id=repo["full_name"],
+                        scan_id=scan_id,
+                        details={
+                            "error": str(e)})
                     continue
                 total_blobs = len([i for i in tree if i.get("type") == "blob"])
                 blob_count = 0
+                snapshot_files: list[dict[str, Any]] = []
+                snapshot_complete = True
                 logger.info("Scanning repo %s: %d blobs to process", repo["full_name"], total_blobs)
                 for item in tree:
                     if item.get("type") != "blob":
@@ -409,59 +634,160 @@ def run_scan(config_path: str) -> int:
                     blob_sha = item.get("sha")
                     blob_count += 1
                     if blob_count % 50 == 0:
-                        logger.info("  Scanning %s: %d/%d blobs", repo["full_name"], blob_count, total_blobs)
+                        logger.info("  Scanning %s: %d/%d blobs",
+                                    repo["full_name"], blob_count, total_blobs)
                     try:
-                        text = gh.get_blob_text(repo["full_name"], blob_sha)
+                        text = gh.get_blob_text(repo["full_name"], blob_sha or "")
                     except Exception as e:
+                        snapshot_complete = False
                         logger.error("Blob fetch error %s/%s: %s", repo["full_name"], path, e)
-                        log_event(conn, actor="system", event_type="blob_fetch_error", entity_type="file", entity_id=path, scan_id=scan_id, details={"repo": repo["full_name"], "error": str(e)})
+                        log_event(
+                            conn,
+                            actor="system",
+                            event_type="blob_fetch_error",
+                            entity_type="file",
+                            entity_id=path,
+                            scan_id=scan_id,
+                            details={
+                                "repo": repo["full_name"],
+                                "error": str(e)})
                         continue
                     if text is None:
+                        snapshot_complete = False
                         continue
                     totals["files"] += 1
                     file_hash = sha256_text(text)
-                    prev_hash = get_previous_file_hash(conn, repo_id, path)
-                    snapshot_status = "new" if prev_hash is None else ("unchanged" if prev_hash == file_hash else "modified")
-                    insert_file_snapshot(conn, scan_id=scan_id, repository_id=repo_id, file_path=path, commit_sha=branch_sha, blob_sha=blob_sha, file_hash_sha256=file_hash, file_size=size, status=snapshot_status)
+                    snapshot_files.append({
+                        "file_path": path,
+                        "file_hash_sha256": file_hash,
+                        "blob_sha": blob_sha,
+                        "file_size": size,
+                    })
 
                     # Internal regex detection
-                    detections = detect_text(text, path, rules, allowlist)
+                    detections = detect_text(text, path, rules, allowlist,
+                                             include_raw=verify_credentials)
                     for det in detections:
-                        fp_payload = {"rule_id": det["rule_id"], "repo": repo["full_name"], "file_path": path, "category": det["category"], "evidence": det["evidence_redacted"]}
+                        fp_payload = {
+                            "rule_id": det["rule_id"],
+                            "repo": repo["full_name"],
+                            "file_path": path,
+                            "category": det["category"],
+                            "evidence": det["evidence_redacted"]}
                         fp = finding_fingerprint(fp_payload)
                         finding = {
-                            "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                            "rule_id": det["rule_id"], "rule_name": det["rule_name"], "category": det["category"], "severity": det["severity"],
-                            "file_path": path, "file_url": f"{repo['html_url']}/blob/{branch}/{path}", "commit_sha": branch_sha,
-                            "file_hash_sha256": file_hash, "evidence_redacted": det["evidence_redacted"], "match_count": det["match_count"],
+                            "finding_fingerprint": fp,
+                            "scan_id": scan_id,
+                            "repository_id": repo_id,
+                            "monitored_user_id": monitored_user_id,
+                            "rule_id": det["rule_id"],
+                            "rule_name": det["rule_name"],
+                            "category": det["category"],
+                            "severity": det["severity"],
+                            "file_path": path,
+                            "file_url": f"{
+                                repo['html_url']}/blob/{branch}/{path}",
+                            "commit_sha": branch_sha,
+                            "file_hash_sha256": file_hash,
+                            "evidence_redacted": det["evidence_redacted"],
+                            "match_count": det["match_count"],
                         }
                         finding_id, is_new = upsert_finding(conn, finding)
                         totals["findings"] += 1
                         event_type = "finding_created" if is_new else "finding_updated"
-                        log_event(conn, actor="system", event_type=event_type, entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": det["rule_id"], "severity": det["severity"], "repo": repo["full_name"], "path": path})
+                        log_event(
+                            conn,
+                            actor="system",
+                            event_type=event_type,
+                            entity_type="finding",
+                            entity_id=str(finding_id),
+                            scan_id=scan_id,
+                            finding_id=finding_id,
+                            details={
+                                "rule_id": det["rule_id"],
+                                "severity": det["severity"],
+                                "repo": repo["full_name"],
+                                "path": path})
 
-                        if notifier.enabled and severity_gte(det["severity"], notifier.min_severity()) and is_new:
+                        # Live credential verification -> rotation case (GitGuardian-style)
+                        if verify_credentials:
+                            try:
+                                vres = verify_and_track(
+                                    conn,
+                                    finding_id=finding_id,
+                                    rule_id=det["rule_id"],
+                                    rule_name=det["rule_name"],
+                                    category=det["category"],
+                                    severity=det["severity"],
+                                    raw_secret=det.get("raw_match", ""),
+                                    repository=repo["full_name"],
+                                    file_path=path,
+                                    github_user=username,
+                                    owner=user.get("company_user_id", ""),
+                                    fingerprint=fp,
+                                    rotation_tracker=rotation_tracker,
+                                )
+                                if vres.get("verified_live"):
+                                    totals["verified_findings"] += 1
+                                    log_event(
+                                        conn,
+                                        actor="system",
+                                        event_type="credential_verified_live",
+                                        entity_type="finding",
+                                        entity_id=str(finding_id),
+                                        scan_id=scan_id,
+                                        finding_id=finding_id,
+                                        details={
+                                            "provider": vres.get("provider"),
+                                            "status": vres.get("status"),
+                                            "rotation_case": (
+                                                vres.get("rotation_case") or {}).get("case_id")})
+                                elif vres.get("status") == "not_applicable":
+                                    pass
+                            except Exception as e:
+                                logger.warning(
+                                    "Credential verification failed for %s: %s", det["rule_id"], e)
+
+                        if notifier.enabled and severity_gte(
+                                det["severity"], notifier.min_severity()) and is_new:
                             payload = {
-                                "finding_fingerprint": fp, "severity": det["severity"], "rule_id": det["rule_id"], "rule_name": det["rule_name"], "category": det["category"],
-                                "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": username,
-                                "referenced_user": username, "repository": repo["full_name"], "file_path": path,
-                                "file_url": finding["file_url"], "commit_sha": branch_sha, "file_hash_sha256": file_hash,
-                                "evidence_redacted": det["evidence_redacted"], "match_count": det["match_count"],
+                                "finding_fingerprint": fp,
+                                "severity": det["severity"],
+                                "rule_id": det["rule_id"],
+                                "rule_name": det["rule_name"],
+                                "category": det["category"],
+                                "company_user": {
+                                    k: user.get(k) for k in [
+                                        "company_user_id",
+                                        "email",
+                                        "department"]},
+                                "github_user": username,
+                                "referenced_user": username,
+                                "repository": repo["full_name"],
+                                "file_path": path,
+                                "file_url": finding["file_url"],
+                                "commit_sha": branch_sha,
+                                "file_hash_sha256": file_hash,
+                                "evidence_redacted": det["evidence_redacted"],
+                                "match_count": det["match_count"],
                                 "recommended_action": "Validate with repo owner, remove sensitive data, rotate credentials if applicable, and document IRM case.",
                             }
                             ticket_config = {
-                                "jira_url": os.getenv("JIRA_URL", ""),
-                                "jira_email": os.getenv("JIRA_EMAIL", ""),
-                                "jira_api_token": os.getenv("JIRA_API_TOKEN", ""),
-                                "jira_project_key": os.getenv("JIRA_PROJECT_KEY", ""),
-                                "jira_issue_type": os.getenv("JIRA_ISSUE_TYPE", "Security"),
-                                "jira_labels": [l.strip() for l in os.getenv("JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()],
-                                "servicenow_url": os.getenv("SERVICENOW_URL", ""),
-                                "servicenow_username": os.getenv("SERVICENOW_USERNAME", ""),
-                                "servicenow_password": os.getenv("SERVICENOW_PASSWORD", ""),
-                                "servicenow_assignment_group": os.getenv("SERVICENOW_ASSIGNMENT_GROUP", ""),
-                                "servicenow_caller_id": os.getenv("SERVICENOW_CALLER_ID", ""),
-                            }
+                                "jira_url": os.getenv(
+                                    "JIRA_URL", ""), "jira_email": os.getenv(
+                                    "JIRA_EMAIL", os.getenv(
+                                        "JIRA_USER", "")), "jira_api_token": os.getenv(
+                                    "JIRA_API_TOKEN", ""), "jira_project_key": os.getenv(
+                                    "JIRA_PROJECT_KEY", ""), "jira_issue_type": os.getenv(
+                                    "JIRA_ISSUE_TYPE", "Security"), "jira_labels": [
+                                    l.strip() for l in os.getenv(
+                                        "JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()], "servicenow_url": os.getenv(
+                                        "SERVICENOW_URL", ""), "servicenow_username": os.getenv(
+                                            "SERVICENOW_USERNAME", os.getenv(
+                                                "SERVICENOW_USER", "")), "servicenow_password": os.getenv(
+                                                    "SERVICENOW_PASSWORD", ""), "servicenow_assignment_group": os.getenv(
+                                                        "SERVICENOW_ASSIGNMENT_GROUP", ""), "servicenow_caller_id": os.getenv(
+                                                            "SERVICENOW_CALLER_ID", ""), }
                             _send_alerts(
                                 conn, scan_id, finding_id, payload, notifier,
                                 siem_endpoint, siem_type, ticket_system, ticket_config,
@@ -469,155 +795,320 @@ def run_scan(config_path: str) -> int:
 
                     # Entropy detection
                     if enable_entropy:
-                        entropy_findings = detect_high_entropy_strings(text, path, threshold=entropy_threshold, allowlist=allowlist)
+                        entropy_findings = detect_high_entropy_strings(
+                            text, path, threshold=entropy_threshold, allowlist=allowlist)
                         for ef in entropy_findings:
-                            fp = finding_fingerprint({"rule_id": "ENT-001", "repo": repo["full_name"], "file_path": path, "category": "potential_secret", "evidence": ef["evidence_redacted"]})
+                            fp = finding_fingerprint({"rule_id": "ENT-001",
+                                                      "repo": repo["full_name"],
+                                                      "file_path": path,
+                                                      "category": "potential_secret",
+                                                      "evidence": ef["evidence_redacted"]})
                             finding = {
-                                "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                                "rule_id": "ENT-001", "rule_name": ef["rule_name"], "category": ef["category"], "severity": ef["severity"],
-                                "file_path": path, "file_url": f"{repo['html_url']}/blob/{branch}/{path}", "commit_sha": branch_sha,
-                                "file_hash_sha256": file_hash, "evidence_redacted": ef["evidence_redacted"], "match_count": ef["match_count"],
+                                "finding_fingerprint": fp,
+                                "scan_id": scan_id,
+                                "repository_id": repo_id,
+                                "monitored_user_id": monitored_user_id,
+                                "rule_id": "ENT-001",
+                                "rule_name": ef["rule_name"],
+                                "category": ef["category"],
+                                "severity": ef["severity"],
+                                "file_path": path,
+                                "file_url": f"{
+                                    repo['html_url']}/blob/{branch}/{path}",
+                                "commit_sha": branch_sha,
+                                "file_hash_sha256": file_hash,
+                                "evidence_redacted": ef["evidence_redacted"],
+                                "match_count": ef["match_count"],
                             }
                             finding_id, is_new = upsert_finding(conn, finding)
                             totals["findings"] += 1
-                            log_event(conn, actor="system", event_type="finding_created" if is_new else "finding_updated", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": "ENT-001", "severity": ef["severity"], "entropy": ef["entropy"], "length": ef["string_length"]})
+                            log_event(
+                                conn,
+                                actor="system",
+                                event_type="finding_created" if is_new else "finding_updated",
+                                entity_type="finding",
+                                entity_id=str(finding_id),
+                                scan_id=scan_id,
+                                finding_id=finding_id,
+                                details={
+                                    "rule_id": "ENT-001",
+                                    "severity": ef["severity"],
+                                    "entropy": ef["entropy"],
+                                    "length": ef["string_length"]})
 
-                    # Advanced detection engine (contextual analysis, composite rules, encoding decode)
-                    enable_advanced = config.get("detection", {}).get("enable_advanced_detection", False)
-                    if enable_advanced:
-                        adv_detector = create_advanced_detector()
+                    # Advanced detection engine (contextual analysis, composite rules,
+                    # encoding decode)
+                    if adv_detector:
                         adv_findings = adv_detector.scan(text, path)
-                        for af in adv_findings:
-                            fp_payload = {"rule_id": af["rule_id"], "repo": repo["full_name"], "file_path": path, "category": af["category"], "evidence": af["evidence_redacted"]}
+                        for advanced_finding in adv_findings:
+                            af = asdict(advanced_finding)
+                            fp_payload = {
+                                "rule_id": af["rule_id"],
+                                "repo": repo["full_name"],
+                                "file_path": path,
+                                "category": af["category"],
+                                "evidence": af["evidence_redacted"]}
                             fp = finding_fingerprint(fp_payload)
                             finding = {
-                                "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                                "rule_id": af["rule_id"], "rule_name": af["rule_name"], "category": af["category"], "severity": af["severity"],
-                                "file_path": path, "file_url": f"{repo['html_url']}/blob/{branch}/{path}", "commit_sha": branch_sha,
-                                "file_hash_sha256": file_hash, "evidence_redacted": af["evidence_redacted"], "match_count": af["match_count"],
+                                "finding_fingerprint": fp,
+                                "scan_id": scan_id,
+                                "repository_id": repo_id,
+                                "monitored_user_id": monitored_user_id,
+                                "rule_id": af["rule_id"],
+                                "rule_name": af["rule_name"],
+                                "category": af["category"],
+                                "severity": af["severity"],
+                                "file_path": path,
+                                "file_url": f"{
+                                    repo['html_url']}/blob/{branch}/{path}",
+                                "commit_sha": branch_sha,
+                                "file_hash_sha256": file_hash,
+                                "evidence_redacted": af["evidence_redacted"],
+                                "match_count": af["match_count"],
                                 "confidence": af["confidence"],
                                 "entropy": af["entropy"],
-                                "raw_match": af["raw_match"]
-                            }
+                                "raw_match": af["raw_match"]}
                             finding_id, is_new = upsert_finding(conn, finding)
                             totals["findings"] += 1
                             event_type = "finding_created" if is_new else "finding_updated"
-                            log_event(conn, actor="system", event_type=event_type, entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": af["rule_id"], "severity": af["severity"], "confidence": af["confidence"], "repo": repo["full_name"], "path": path})
+                            log_event(
+                                conn,
+                                actor="system",
+                                event_type=event_type,
+                                entity_type="finding",
+                                entity_id=str(finding_id),
+                                scan_id=scan_id,
+                                finding_id=finding_id,
+                                details={
+                                    "rule_id": af["rule_id"],
+                                    "severity": af["severity"],
+                                    "confidence": af["confidence"],
+                                    "repo": repo["full_name"],
+                                    "path": path})
 
-                            if notifier.enabled and severity_gte(af["severity"], notifier.min_severity()) and is_new:
+                            if verify_credentials:
+                                try:
+                                    vres = verify_and_track(
+                                        conn,
+                                        finding_id=finding_id,
+                                        rule_id=af["rule_id"],
+                                        rule_name=af["rule_name"],
+                                        category=af["category"],
+                                        severity=af["severity"],
+                                        raw_secret=af.get("raw_match", ""),
+                                        repository=repo["full_name"],
+                                        file_path=path,
+                                        github_user=username,
+                                        owner=user.get("company_user_id", ""),
+                                        fingerprint=fp,
+                                        rotation_tracker=rotation_tracker,
+                                    )
+                                    if vres.get("verified_live"):
+                                        totals["verified_findings"] += 1
+                                        log_event(
+                                            conn,
+                                            actor="system",
+                                            event_type="credential_verified_live",
+                                            entity_type="finding",
+                                            entity_id=str(finding_id),
+                                            scan_id=scan_id,
+                                            finding_id=finding_id,
+                                            details={
+                                                "provider": vres.get("provider"),
+                                                "status": vres.get("status")})
+                                except Exception as e:
+                                    logger.warning(
+                                        "Credential verification failed for %s: %s", af["rule_id"], e)
+
+                            if notifier.enabled and severity_gte(
+                                    af["severity"], notifier.min_severity()) and is_new:
                                 payload = {
-                                    "finding_fingerprint": fp, "severity": af["severity"], "rule_id": af["rule_id"], "rule_name": af["rule_name"], "category": af["category"],
-                                    "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": username,
-                                    "referenced_user": username, "repository": repo["full_name"], "file_path": path,
-                                    "file_url": finding["file_url"], "commit_sha": branch_sha, "file_hash_sha256": file_hash,
-                                    "evidence_redacted": af["evidence_redacted"], "match_count": af["match_count"],
+                                    "finding_fingerprint": fp,
+                                    "severity": af["severity"],
+                                    "rule_id": af["rule_id"],
+                                    "rule_name": af["rule_name"],
+                                    "category": af["category"],
+                                    "company_user": {
+                                        k: user.get(k) for k in [
+                                            "company_user_id",
+                                            "email",
+                                            "department"]},
+                                    "github_user": username,
+                                    "referenced_user": username,
+                                    "repository": repo["full_name"],
+                                    "file_path": path,
+                                    "file_url": finding["file_url"],
+                                    "commit_sha": branch_sha,
+                                    "file_hash_sha256": file_hash,
+                                    "evidence_redacted": af["evidence_redacted"],
+                                    "match_count": af["match_count"],
                                     "confidence": af["confidence"],
                                     "recommended_action": "Validate with repo owner, remove sensitive data, rotate credentials if applicable, and document IRM case.",
                                 }
                                 ticket_config = {
-                                    "jira_url": os.getenv("JIRA_URL", ""),
-                                    "jira_email": os.getenv("JIRA_EMAIL", ""),
-                                    "jira_api_token": os.getenv("JIRA_API_TOKEN", ""),
-                                    "jira_project_key": os.getenv("JIRA_PROJECT_KEY", ""),
-                                    "jira_issue_type": os.getenv("JIRA_ISSUE_TYPE", "Security"),
-                                    "jira_labels": [l.strip() for l in os.getenv("JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()],
-                                    "servicenow_url": os.getenv("SERVICENOW_URL", ""),
-                                    "servicenow_username": os.getenv("SERVICENOW_USERNAME", ""),
-                                    "servicenow_password": os.getenv("SERVICENOW_PASSWORD", ""),
-                                    "servicenow_assignment_group": os.getenv("SERVICENOW_ASSIGNMENT_GROUP", ""),
-                                    "servicenow_caller_id": os.getenv("SERVICENOW_CALLER_ID", ""),
-                                }
+                                    "jira_url": os.getenv(
+                                        "JIRA_URL", ""), "jira_email": os.getenv(
+                                        "JIRA_EMAIL", os.getenv(
+                                            "JIRA_USER", "")), "jira_api_token": os.getenv(
+                                        "JIRA_API_TOKEN", ""), "jira_project_key": os.getenv(
+                                        "JIRA_PROJECT_KEY", ""), "jira_issue_type": os.getenv(
+                                        "JIRA_ISSUE_TYPE", "Security"), "jira_labels": [
+                                        l.strip() for l in os.getenv(
+                                            "JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()], "servicenow_url": os.getenv(
+                                        "SERVICENOW_URL", ""), "servicenow_username": os.getenv(
+                                            "SERVICENOW_USERNAME", os.getenv(
+                                                "SERVICENOW_USER", "")), "servicenow_password": os.getenv(
+                                                    "SERVICENOW_PASSWORD", ""), "servicenow_assignment_group": os.getenv(
+                                                        "SERVICENOW_ASSIGNMENT_GROUP", ""), "servicenow_caller_id": os.getenv(
+                                                            "SERVICENOW_CALLER_ID", ""), }
                                 _send_alerts(
                                     conn, scan_id, finding_id, payload, notifier,
                                     siem_endpoint, siem_type, ticket_system, ticket_config,
                                 )
 
-                    # ML-based detection (Phase 1: AI-Powered Secret Detection)
-                    if enable_ml and ml_detector:
-                        ml_findings = ml_detector.scan_with_ml(text, path, detections if 'detections' in locals() else None, min_confidence=entropy_threshold)
+                    # ML-only candidates are persisted here; regex findings were
+                    # already persisted above and must not be duplicated/dropped.
+                    if ml_detector:
+                        ml_findings = ml_detector.scan_text(text, path)
+                        ml_findings = [
+                            finding for finding in ml_findings if float(
+                                finding.get(
+                                    "ml_score",
+                                    finding.get(
+                                        "confidence",
+                                        0.0))) >= ml_min_confidence]
                         for mf in ml_findings:
-                            fp_payload = {"rule_id": mf.get("rule_id"), "repo": repo["full_name"], "file_path": path, "category": mf.get("category"), "evidence": mf.get("evidence_redacted")}
+                            fp_payload = {
+                                "rule_id": mf.get("rule_id"),
+                                "repo": repo["full_name"],
+                                "file_path": path,
+                                "category": mf.get("category"),
+                                "evidence": mf.get("evidence_redacted")}
                             fp = finding_fingerprint(fp_payload)
                             finding = {
-                                "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                                "rule_id": mf.get("rule_id"), "rule_name": mf.get("rule_name"), "category": mf.get("category"), "severity": mf.get("severity"),
-                                "file_path": path, "file_url": f"{repo['html_url']}/blob/{branch}/{path}", "commit_sha": branch_sha,
-                                "file_hash_sha256": file_hash, "evidence_redacted": mf.get("evidence_redacted"), "match_count": mf.get("match_count"),
+                                "finding_fingerprint": fp,
+                                "scan_id": scan_id,
+                                "repository_id": repo_id,
+                                "monitored_user_id": monitored_user_id,
+                                "rule_id": mf.get("rule_id"),
+                                "rule_name": mf.get("rule_name"),
+                                "category": mf.get("category"),
+                                "severity": mf.get("severity"),
+                                "file_path": path,
+                                "file_url": f"{
+                                    repo['html_url']}/blob/{branch}/{path}",
+                                "commit_sha": branch_sha,
+                                "file_hash_sha256": file_hash,
+                                "evidence_redacted": mf.get("evidence_redacted"),
+                                "match_count": mf.get("match_count"),
                                 "ml_score": mf.get("ml_score"),
                                 "combined_score": mf.get("combined_score"),
                                 "entity_type": mf.get("entity_type"),
                                 "source": mf.get("source"),
                             }
                             finding_id, is_new = upsert_finding(conn, finding)
+                            totals["findings"] += 1
                             totals["ml_findings"] += 1
-                            log_event(conn, actor="system", event_type="finding_created", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"rule_id": mf.get("rule_id"), "severity": mf.get("severity"), "ml_score": mf.get("ml_score"), "repo": repo["full_name"], "path": path})
+                            log_event(
+                                conn,
+                                actor="system",
+                                event_type="finding_created" if is_new else "finding_updated",
+                                entity_type="finding",
+                                entity_id=str(finding_id),
+                                scan_id=scan_id,
+                                finding_id=finding_id,
+                                details={
+                                    "rule_id": mf.get("rule_id"),
+                                    "severity": mf.get("severity"),
+                                    "ml_score": mf.get("ml_score"),
+                                    "repo": repo["full_name"],
+                                    "path": path})
 
-                            if notifier.enabled and severity_gte(mf.get("severity"), notifier.min_severity()) and is_new:
+                            if notifier.enabled and severity_gte(
+                                    mf.get("severity") or "medium", notifier.min_severity()) and is_new:
                                 payload = {
-                                    "finding_fingerprint": fp, "severity": mf.get("severity"), "rule_id": mf.get("rule_id"), "rule_name": mf.get("rule_name"), "category": mf.get("category"),
-                                    "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": username,
-                                    "referenced_user": username, "repository": repo["full_name"], "file_path": path,
-                                    "file_url": finding["file_url"], "commit_sha": branch_sha, "file_hash_sha256": file_hash,
-                                    "evidence_redacted": mf.get("evidence_redacted"), "match_count": mf.get("match_count"),
+                                    "finding_fingerprint": fp,
+                                    "severity": mf.get("severity"),
+                                    "rule_id": mf.get("rule_id"),
+                                    "rule_name": mf.get("rule_name"),
+                                    "category": mf.get("category"),
+                                    "company_user": {
+                                        k: user.get(k) for k in [
+                                            "company_user_id",
+                                            "email",
+                                            "department"]},
+                                    "github_user": username,
+                                    "referenced_user": username,
+                                    "repository": repo["full_name"],
+                                    "file_path": path,
+                                    "file_url": finding["file_url"],
+                                    "commit_sha": branch_sha,
+                                    "file_hash_sha256": file_hash,
+                                    "evidence_redacted": mf.get("evidence_redacted"),
+                                    "match_count": mf.get("match_count"),
                                     "ml_score": mf.get("ml_score"),
                                     "recommended_action": "Validate with repo owner, remove sensitive data, rotate credentials if applicable, and document IRM case.",
                                 }
                                 ticket_config = {
-                                    "jira_url": os.getenv("JIRA_URL", ""),
-                                    "jira_email": os.getenv("JIRA_EMAIL", ""),
-                                    "jira_api_token": os.getenv("JIRA_API_TOKEN", ""),
-                                    "jira_project_key": os.getenv("JIRA_PROJECT_KEY", ""),
-                                    "jira_issue_type": os.getenv("JIRA_ISSUE_TYPE", "Security"),
-                                    "jira_labels": [l.strip() for l in os.getenv("JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()],
-                                    "servicenow_url": os.getenv("SERVICENOW_URL", ""),
-                                    "servicenow_username": os.getenv("SERVICENOW_USERNAME", ""),
-                                    "servicenow_password": os.getenv("SERVICENOW_PASSWORD", ""),
-                                    "servicenow_assignment_group": os.getenv("SERVICENOW_ASSIGNMENT_GROUP", ""),
-                                    "servicenow_caller_id": os.getenv("SERVICENOW_CALLER_ID", ""),
-                                }
+                                    "jira_url": os.getenv(
+                                        "JIRA_URL", ""), "jira_email": os.getenv(
+                                        "JIRA_EMAIL", os.getenv(
+                                            "JIRA_USER", "")), "jira_api_token": os.getenv(
+                                        "JIRA_API_TOKEN", ""), "jira_project_key": os.getenv(
+                                        "JIRA_PROJECT_KEY", ""), "jira_issue_type": os.getenv(
+                                        "JIRA_ISSUE_TYPE", "Security"), "jira_labels": [
+                                        l.strip() for l in os.getenv(
+                                            "JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()], "servicenow_url": os.getenv(
+                                        "SERVICENOW_URL", ""), "servicenow_username": os.getenv(
+                                            "SERVICENOW_USERNAME", os.getenv(
+                                                "SERVICENOW_USER", "")), "servicenow_password": os.getenv(
+                                                    "SERVICENOW_PASSWORD", ""), "servicenow_assignment_group": os.getenv(
+                                                        "SERVICENOW_ASSIGNMENT_GROUP", ""), "servicenow_caller_id": os.getenv(
+                                                            "SERVICENOW_CALLER_ID", ""), }
                                 _send_alerts(
                                     conn, scan_id, finding_id, payload, notifier,
                                     siem_endpoint, siem_type, ticket_system, ticket_config,
                                 )
 
-                    # External scanners (Gitleaks, TruffleHog, Semgrep, Detect-Secrets, Bandit, Safety, pip-audit, Reposilint, Hadolint, GitSecret)
-                    if enable_external:
-                        import tempfile
-                        import subprocess as _subprocess
+                if enable_external:
+                    external_totals = _run_external_scanners(
+                        conn,
+                        config=config,
+                        scan_id=scan_id,
+                        repository_id=repo_id,
+                        monitored_user_id=monitored_user_id,
+                        repo=repo,
+                        branch=branch,
+                        branch_sha=branch_sha,
+                    )
+                    totals["findings"] += external_totals["external_findings"]
+                    totals["external_findings"] += external_totals["external_findings"]
+                    totals["verified_findings"] += external_totals["verified_findings"]
 
-                        # Clone repo to temp dir for external scanners
-                        repo_url = repo.get("html_url", "").replace("github.com/", "github.com/")
-                        if github_token:
-                            repo_url = repo_url.replace("https://github.com/", f"https://{github_token}@github.com/")
-
-                        tmpdir = tempfile.mkdtemp(prefix="gitshield_scan_")
-                        try:
-                            clone_cmd = ["git", "clone", "--depth", "1", "--branch", branch, repo_url, tmpdir]
-                            clone_result = _subprocess.run(clone_cmd, capture_output=True, text=True, timeout=120)
-                            if clone_result.returncode == 0:
-                                ext_manager = ExternalScannerManager(config.get("detection", {}))
-                                ext_findings = ext_manager.run_all(tmpdir, github_token)
-                                for ef in ext_findings:
-                                    totals["external_findings"] += 1
-                                    if ef.verified:
-                                        totals["verified_findings"] += 1
-                                    fp = finding_fingerprint({"rule_id": f"EXT:{ef.tool}:{ef.detector_id}", "repo": repo["full_name"], "file_path": ef.file_path, "category": ef.category, "evidence": ef.evidence_redacted})
-                                    finding = {
-                                        "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                                        "rule_id": f"EXT:{ef.tool}:{ef.detector_id}", "rule_name": ef.detector_name, "category": ef.category, "severity": ef.severity,
-                                        "file_path": ef.file_path, "file_url": f"{repo['html_url']}/blob/{branch}/{ef.file_path}", "commit_sha": ef.commit_sha or branch_sha,
-                                        "file_hash_sha256": file_hash, "evidence_redacted": ef.evidence_redacted, "match_count": 1,
-                                    }
-                                    finding_id, is_new = upsert_finding(conn, finding)
-                                    if is_new:
-                                        log_event(conn, actor="system", event_type="finding_created", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"tool": ef.tool, "detector": ef.detector_name, "verified": ef.verified})
-                        except _subprocess.TimeoutExpired:
-                            logger.warning("Git clone timeout for external scanners: %s", repo["full_name"])
-                        except Exception as e:
-                            logger.warning("External scanner error for %s: %s", repo["full_name"], e)
-                        finally:
-                            import shutil as _shutil
-                            _shutil.rmtree(tmpdir, ignore_errors=True)
+                # Only a complete tree walk may create deletion tombstones.
+                # Otherwise a transient GitHub/blob failure could look like a
+                # deleted file on the next scan.
+                if snapshot_complete:
+                    change_summary = record_repository_snapshots(
+                        conn,
+                        scan_id=scan_id,
+                        repository_id=repo_id,
+                        current_files=snapshot_files,
+                        commit_sha=branch_sha,
+                    )
+                    log_event(
+                        conn,
+                        actor="system",
+                        event_type="repository_changes_classified",
+                        entity_type="repo",
+                        entity_id=repo["full_name"],
+                        scan_id=scan_id,
+                        details=change_summary,
+                    )
+                else:
+                    logger.warning(
+                        "Skipping deletion/rename classification for %s: incomplete tree walk",
+                        repo["full_name"])
 
         # ===== PHASE 5: Post-Scan Processing ====
         # Risk Scoring, Campaign Management, Dark Web Correlation
@@ -626,16 +1117,21 @@ def run_scan(config_path: str) -> int:
         logger.info("Running risk scoring on findings...")
         scorer = RiskScorer()
         all_findings = list_findings(conn)
-        scored_findings = scorer.score_batch(all_findings)
+        ti_db = ThreatIntelDatabase()
+        correlator = DarkWebCorrelationEngine(ti_db)
+        correlations = correlator.correlate_all_findings(all_findings)
+        scored_findings = scorer.score_batch(all_findings, {"dark_web": correlations})
         risk_summary = {"critical": 0, "high": 0, "medium": 0, "low": 0}
         for f, risk in scored_findings:
             risk_level = risk.risk_level
             if risk_level in risk_summary:
                 risk_summary[risk_level] += 1
             # Update finding with risk score in DB
+            # Risk re-scoring is not a lifecycle transition; do not overwrite
+            # updated_at or SLA timestamps on every scan.
             conn.execute(
-                "UPDATE findings SET risk_score=?, updated_at=? WHERE id=?",
-                (risk.total_score, utc_now(), f["id"]),
+                "UPDATE findings SET risk_score=? WHERE id=?",
+                (risk.total_score, f["id"]),
             )
             log_event(
                 conn, actor="system", event_type="finding_risk_scored",
@@ -644,7 +1140,7 @@ def run_scan(config_path: str) -> int:
                 details={"rule_id": f.get("rule_id"), "severity": f.get("severity"),
                          "risk_score": risk.total_score, "risk_level": risk_level},
             )
-        totals["risk_scores"] = risk_summary
+        totals["risk_scores"] = sum(risk_summary.values()) if risk_summary else 0
         conn.commit()
 
         # --- Campaign Management ---
@@ -675,9 +1171,15 @@ def run_scan(config_path: str) -> int:
             "campaign_id": campaign.campaign_id,
             "name": campaign.name,
             "status": campaign_metrics.get("status") if campaign_metrics else "unknown",
-            "total_findings": campaign_metrics.get("total_findings", 0) if campaign_metrics else 0,
-            "remediated": campaign_metrics.get("remediated", 0) if campaign_metrics else 0,
-            "remediation_rate": campaign_metrics.get("remediation_rate", 0) if campaign_metrics else 0,
+            "total_findings": campaign_metrics.get(
+                "total_findings",
+                0) if campaign_metrics else 0,
+            "remediated": campaign_metrics.get(
+                "remediated",
+                0) if campaign_metrics else 0,
+            "remediation_rate": campaign_metrics.get(
+                "remediation_rate",
+                0) if campaign_metrics else 0,
         }
         log_event(
             conn, actor="system", event_type="campaign_created",
@@ -687,22 +1189,46 @@ def run_scan(config_path: str) -> int:
         )
 
         # --- Dark Web Correlation ---
-        logger.info("Correlating findings with threat intelligence...")
-        ti_db = ThreatIntelDatabase()
-        correlator = DarkWebCorrelationEngine(ti_db)
-        correlations = correlator.correlate_all_findings(all_findings)
+        logger.info("Persisting threat-intelligence correlations...")
         created = 0
-        for fingerprint, matches in correlations.items():
+        findings_by_id = {str(f["id"]): f for f in all_findings}
+        for matches in correlations.values():
             for match in matches:
-                log_event(
-                    conn, actor="system", event_type="dark_web_correlated",
-                    entity_type="dark_web_alert", entity_id=match.indicator_id,
-                    finding_id=fingerprint[:8] if fingerprint else None,
-                    details={"match_type": match.match_type,
-                             "confidence": match.confidence,
-                             "source": match.source},
+                finding_dw: dict[str, Any] | None = findings_by_id.get(str(match.finding_id))
+                if not finding_dw:
+                    continue
+                alert_id = upsert_dark_web_alert(conn, {
+                    "provider": match.source,
+                    "alert_id": match.indicator_id,
+                    "indicator_type": match.indicator_type,
+                    "indicator_value_redacted": f"indicator:{match.indicator_id[:12]}",
+                    "confidence": match.confidence,
+                    "raw_metadata": {"source_ref": match.source_ref, "match_id": match.match_id},
+                })
+                inserted = insert_dark_web_correlation(
+                    conn,
+                    dark_web_alert_id=alert_id,
+                    finding_id=int(finding_dw["id"]),
+                    monitored_user_id=int(finding_dw["monitored_user_id"]),
+                    reason=match.match_type,
                 )
-                created += 1
+                if inserted:
+                    created += 1
+                    log_event(
+                        conn,
+                        actor="system",
+                        event_type="dark_web_correlated",
+                        entity_type="dark_web_alert",
+                        entity_id=match.indicator_id,
+                        scan_id=scan_id,
+                        finding_id=int(finding_dw["id"]),
+                        details={
+                            "match_id": match.match_id,
+                            "match_type": match.match_type,
+                            "confidence": match.confidence,
+                            "source": match.source,
+                        },
+                    )
         totals["dark_web_correlations"] = created
         conn.commit()
 
@@ -723,7 +1249,7 @@ def run_scan(config_path: str) -> int:
                 branch = repo.get("default_branch") or "main"
                 try:
                     branch_sha = gh.get_default_branch_sha(repo["full_name"], branch)
-                    tree = gh.list_tree(repo["full_name"], branch_sha)
+                    tree = gh.list_tree(repo["full_name"], branch_sha or "")
                 except Exception:
                     continue
                 for item in tree:
@@ -734,7 +1260,7 @@ def run_scan(config_path: str) -> int:
                     if should_ignore(path, config) or size > max_bytes:
                         continue
                     try:
-                        text = gh.get_blob_text(repo["full_name"], item.get("sha"))
+                        text = gh.get_blob_text(repo["full_name"], item.get("sha") or "")
                     except Exception:
                         continue
                     if text is None:
@@ -748,7 +1274,7 @@ def run_scan(config_path: str) -> int:
         totals["critical_assets"] = len(critical_assets)
         log_event(
             conn, actor="system", event_type="dspm_discovery_complete",
-            entity_type="dspm", entity_id=scan_id,
+            entity_type="dspm", entity_id=str(scan_id),
             details={"assets_found": len(dspm_findings), "critical_assets": len(critical_assets)}
         )
 
@@ -765,8 +1291,8 @@ def run_scan(config_path: str) -> int:
         }
         log_event(
             conn, actor="system", event_type="sla_tracking_complete",
-            entity_type="sla", entity_id=scan_id,
-            details=sla_report.__dict__ if hasattr(sla_report, '__dict__') else sla_report,
+            entity_type="sla", entity_id=str(scan_id),
+            details=sla_report.__dict__ if hasattr(sla_report, '__dict__') else {"report": str(sla_report)},
         )
 
         # --- On-Call Management ---
@@ -807,7 +1333,7 @@ def run_scan(config_path: str) -> int:
         totals["escalations"] = escalated_count
         log_event(
             conn, actor="system", event_type="escalation_complete",
-            entity_type="escalation", entity_id=scan_id,
+            entity_type="escalation", entity_id=str(scan_id),
             details={"escalated_count": escalated_count},
         )
 
@@ -818,10 +1344,29 @@ def run_scan(config_path: str) -> int:
         for f in all_findings:
             if f.get("severity") == "critical":
                 pir = pir_manager.create_review(
-                    finding_fingerprint=f.get("finding_fingerprint", ""),
-                    incident_title=f"Data Leak: {f.get('rule_name', 'Unknown')} in {f.get('repo_full_name', 'Unknown')}",
-                    incident_description=f"Data leakage detected: {f.get('rule_name', 'Unknown')} in {f.get('repo_full_name', 'Unknown')} by {f.get('github_username', 'unknown')}",
-                    severity=f.get("severity", "critical"),
+                    finding_fingerprint=f.get(
+                        "finding_fingerprint",
+                        ""),
+                    incident_title=f"Data Leak: {
+                        f.get(
+                            'rule_name',
+                            'Unknown')} in {
+                        f.get(
+                            'repo_full_name',
+                            'Unknown')}",
+                    incident_description=f"Data leakage detected: {
+                        f.get(
+                            'rule_name',
+                            'Unknown')} in {
+                        f.get(
+                            'repo_full_name',
+                            'Unknown')} by {
+                        f.get(
+                            'github_username',
+                            'unknown')}",
+                    severity=f.get(
+                        "severity",
+                        "critical"),
                     detected_at=f.get("first_seen_at"),
                     remediated_at=f.get("last_seen_at") if f.get("status") == "remediated" else None,
                     created_by="system",
@@ -830,18 +1375,31 @@ def run_scan(config_path: str) -> int:
         totals["pir_count"] = pir_count
         log_event(
             conn, actor="system", event_type="pir_created",
-            entity_type="pir", entity_id=scan_id,
+            entity_type="pir", entity_id=str(scan_id),
             details={"pir_count": pir_count},
         )
 
         complete_scan(conn, scan_id, status="completed", totals=totals)
-        log_event(conn, actor="system", event_type="scan_completed", entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details=totals)
+        log_event(conn, actor="system", event_type="scan_completed", entity_type="scan",
+                  entity_id=scan_uuid, scan_id=scan_id, details=totals)
+        ledger.append_event(
+            "scan_completed",
+            actor="system",
+            entity_type="scan",
+            entity_id=scan_uuid,
+            payload=dict(totals),
+        )
+        try:
+            ledger.anchor({"scan_uuid": scan_uuid, "totals": totals})
+        except Exception:
+            pass
         logger.info("Scan %s completed: %s", scan_uuid, totals)
         print(f"Scan {scan_uuid} completed: {totals}")
         return 0
     except Exception as e:
         complete_scan(conn, scan_id, status="failed", totals=totals, error=str(e))
-        log_event(conn, actor="system", event_type="scan_failed", entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details={"error": str(e), **totals})
+        log_event(conn, actor="system", event_type="scan_failed", entity_type="scan",
+                  entity_id=scan_uuid, scan_id=scan_id, details={"error": str(e), **totals})
         logger.error("Scan %s failed: %s", scan_uuid, e)
         print(f"Scan {scan_uuid} failed: {e}")
         return 1
@@ -902,8 +1460,9 @@ def cmd_correlate_dark_web() -> int:
                 log_event(
                     conn, actor="system", event_type="dark_web_correlated",
                     entity_type="dark_web_alert", entity_id=match.indicator_id,
-                    finding_id=fingerprint[:8] if fingerprint else None,
-                    details={"match_type": match.match_type, "confidence": match.confidence, "source": match.source},
+                    finding_id=int(fingerprint[:8]) if fingerprint else None,
+                    details={"match_type": match.match_type,
+                             "confidence": match.confidence, "source": match.source},
                 )
                 created += 1
         logger.info("Created %d dark-web/threat-intel correlations", created)
@@ -921,7 +1480,8 @@ def run_demo(config_path: str) -> int:
     init_db(conn, schema_path())
     scan_uuid = str(uuid.uuid4())
     scan_id = create_scan(conn, scan_uuid)
-    log_event(conn, actor="system", event_type="demo_scan_started", entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details={"mode": "demo"})
+    log_event(conn, actor="system", event_type="demo_scan_started", entity_type="scan",
+              entity_id=scan_uuid, scan_id=scan_id, details={"mode": "demo"})
 
     siem_type = os.getenv("SIEM_TYPE", "generic")
     ticket_system = os.getenv("TICKET_SYSTEM", "")
@@ -930,9 +1490,17 @@ def run_demo(config_path: str) -> int:
     allowlist = config.get("detection", {}).get("allowlist", [])
     users = load_users(config, config_path)
     if not users:
-        users = [{"company_user_id": "EMP-DEMO", "github_username": "demo-user", "email": "demo@company.example", "department": "Engineering", "approved_by": "security-manager", "approved_at": utc_now()}]
+        users = [{"company_user_id": "EMP-DEMO",
+                  "github_username": "demo-user",
+                  "email": "demo@company.example",
+                  "department": "Engineering",
+                  "approved_by": "security-manager",
+                  "approved_at": utc_now()}]
 
-    sample_repo = {"full_name": "demo-user/public-scripts", "html_url": "https://github.com/demo-user/public-scripts", "default_branch": "main"}
+    sample_repo = {
+        "full_name": "demo-user/public-scripts",
+        "html_url": "https://github.com/demo-user/public-scripts",
+        "default_branch": "main"}
     sample_files = [
         {"path": "config/prod.env", "content": "AWS_KEY=AKIAIOSFODNN7EXAMPLE\nDB_PASSWORD=SuperSecret123\n"},
         {"path": "scripts/export.py", "content": "customer_id='CUST-123456'\nemail='client@example.com'\n"},
@@ -947,73 +1515,157 @@ def run_demo(config_path: str) -> int:
             repo_id = upsert_repo(conn, monitored_user_id, sample_repo)
             totals["repos"] += 1
             branch_sha = "demo" + scan_uuid[:12]
+            demo_snapshot_files: list[dict[str, Any]] = []
             for f in sample_files:
                 totals["files"] += 1
                 file_hash = sha256_text(f["content"])
-                prev_hash = get_previous_file_hash(conn, repo_id, f["path"])
-                snapshot_status = "new" if prev_hash is None else ("unchanged" if prev_hash == file_hash else "modified")
-                insert_file_snapshot(conn, scan_id=scan_id, repository_id=repo_id, file_path=f["path"], commit_sha=branch_sha, blob_sha=file_hash[:40], file_hash_sha256=file_hash, file_size=len(f["content"]), status=snapshot_status)
+                demo_snapshot_files.append({
+                    "file_path": f["path"],
+                    "file_hash_sha256": file_hash,
+                    "blob_sha": file_hash[:40],
+                    "file_size": len(f["content"]),
+                })
                 detections = detect_text(f["content"], f["path"], rules, allowlist)
                 for det in detections:
-                    fp = finding_fingerprint({"rule_id": det["rule_id"], "repo": sample_repo["full_name"], "file_path": f["path"], "category": det["category"], "evidence": det["evidence_redacted"]})
-                    finding = {
-                        "finding_fingerprint": fp, "scan_id": scan_id, "repository_id": repo_id, "monitored_user_id": monitored_user_id,
-                        "rule_id": det["rule_id"], "rule_name": det["rule_name"], "category": det["category"], "severity": det["severity"],
-                        "file_path": f["path"], "file_url": f"{sample_repo['html_url']}/blob/main/{f['path']}", "commit_sha": branch_sha,
-                        "file_hash_sha256": file_hash, "evidence_redacted": det["evidence_redacted"], "match_count": det["match_count"],
-                    }
+                    fp = finding_fingerprint({"rule_id": det["rule_id"],
+                                              "repo": sample_repo["full_name"],
+                                              "file_path": f["path"],
+                                              "category": det["category"],
+                                              "evidence": det["evidence_redacted"]})
+                    finding = {"finding_fingerprint": fp,
+                               "scan_id": scan_id,
+                               "repository_id": repo_id,
+                               "monitored_user_id": monitored_user_id,
+                               "rule_id": det["rule_id"],
+                               "rule_name": det["rule_name"],
+                               "category": det["category"],
+                               "severity": det["severity"],
+                               "file_path": f["path"],
+                               "file_url": f"{sample_repo['html_url']}/blob/main/{f['path']}",
+                               "commit_sha": branch_sha,
+                               "file_hash_sha256": file_hash,
+                               "evidence_redacted": det["evidence_redacted"],
+                               "match_count": det["match_count"],
+                               }
                     finding_id, is_new = upsert_finding(conn, finding)
                     totals["findings"] += 1
-                    log_event(conn, actor="system", event_type="finding_created" if is_new else "finding_updated", entity_type="finding", entity_id=str(finding_id), scan_id=scan_id, finding_id=finding_id, details={"demo": True, "rule_id": det["rule_id"]})
-                    if notifier.enabled and severity_gte(det["severity"], notifier.min_severity()) and is_new:
+                    log_event(
+                        conn,
+                        actor="system",
+                        event_type="finding_created" if is_new else "finding_updated",
+                        entity_type="finding",
+                        entity_id=str(finding_id),
+                        scan_id=scan_id,
+                        finding_id=finding_id,
+                        details={
+                            "demo": True,
+                            "rule_id": det["rule_id"]})
+                    if notifier.enabled and severity_gte(
+                            det["severity"], notifier.min_severity()) and is_new:
                         payload = {
-                            "finding_fingerprint": fp, "severity": det["severity"], "rule_id": det["rule_id"], "rule_name": det["rule_name"], "category": det["category"],
-                            "company_user": {k: user.get(k) for k in ["company_user_id", "email", "department"]}, "github_user": user.get("github_username"),
-                            "referenced_user": user.get("github_username"), "repository": sample_repo["full_name"], "file_path": f["path"],
-                            "file_url": finding["file_url"], "commit_sha": branch_sha, "file_hash_sha256": file_hash,
-                            "evidence_redacted": det["evidence_redacted"], "match_count": det["match_count"],
+                            "finding_fingerprint": fp,
+                            "severity": det["severity"],
+                            "rule_id": det["rule_id"],
+                            "rule_name": det["rule_name"],
+                            "category": det["category"],
+                            "company_user": {
+                                k: user.get(k) for k in [
+                                    "company_user_id",
+                                    "email",
+                                    "department"]},
+                            "github_user": user.get("github_username"),
+                            "referenced_user": user.get("github_username"),
+                            "repository": sample_repo["full_name"],
+                            "file_path": f["path"],
+                            "file_url": finding["file_url"],
+                            "commit_sha": branch_sha,
+                            "file_hash_sha256": file_hash,
+                            "evidence_redacted": det["evidence_redacted"],
+                            "match_count": det["match_count"],
                             "recommended_action": "Validate with repo owner, remove sensitive data, rotate credentials if applicable, and document IRM case.",
                         }
                         ticket_config = {
-                            "jira_url": os.getenv("JIRA_URL", ""),
-                            "jira_email": os.getenv("JIRA_EMAIL", ""),
-                            "jira_api_token": os.getenv("JIRA_API_TOKEN", ""),
-                            "jira_project_key": os.getenv("JIRA_PROJECT_KEY", ""),
-                            "jira_issue_type": os.getenv("JIRA_ISSUE_TYPE", "Security"),
-                            "jira_labels": [l.strip() for l in os.getenv("JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()],
-                            "servicenow_url": os.getenv("SERVICENOW_URL", ""),
-                            "servicenow_username": os.getenv("SERVICENOW_USERNAME", ""),
-                            "servicenow_password": os.getenv("SERVICENOW_PASSWORD", ""),
-                            "servicenow_assignment_group": os.getenv("SERVICENOW_ASSIGNMENT_GROUP", ""),
-                            "servicenow_caller_id": os.getenv("SERVICENOW_CALLER_ID", ""),
-                        }
+                            "jira_url": os.getenv(
+                                "JIRA_URL", ""), "jira_email": os.getenv(
+                                "JIRA_EMAIL", os.getenv(
+                                    "JIRA_USER", "")), "jira_api_token": os.getenv(
+                                "JIRA_API_TOKEN", ""), "jira_project_key": os.getenv(
+                                "JIRA_PROJECT_KEY", ""), "jira_issue_type": os.getenv(
+                                "JIRA_ISSUE_TYPE", "Security"), "jira_labels": [
+                                l.strip() for l in os.getenv(
+                                    "JIRA_LABELS", "gitshield,data-leakage").split(",") if l.strip()], "servicenow_url": os.getenv(
+                                        "SERVICENOW_URL", ""), "servicenow_username": os.getenv(
+                                            "SERVICENOW_USERNAME", os.getenv(
+                                                "SERVICENOW_USER", "")), "servicenow_password": os.getenv(
+                                                    "SERVICENOW_PASSWORD", ""), "servicenow_assignment_group": os.getenv(
+                                                        "SERVICENOW_ASSIGNMENT_GROUP", ""), "servicenow_caller_id": os.getenv(
+                                                            "SERVICENOW_CALLER_ID", ""), }
                         _send_alerts(
                             conn, scan_id, finding_id, payload, notifier,
                             os.getenv("SIEM_ENDPOINT", ""), siem_type, ticket_system, ticket_config,
                         )
 
+            change_summary = record_repository_snapshots(
+                conn,
+                scan_id=scan_id,
+                repository_id=repo_id,
+                current_files=demo_snapshot_files,
+                commit_sha=branch_sha,
+            )
+            log_event(
+                conn,
+                actor="system",
+                event_type="repository_changes_classified",
+                entity_type="repo",
+                entity_id=sample_repo["full_name"],
+                scan_id=scan_id,
+                details=change_summary,
+            )
+
         # Demo dark-web import/correlation (approved-provider simulation)
-        sample_dw = [{"provider": "approved-threat-intel", "alert_id": "DW-DEMO-001", "indicator_type": "file_hash", "indicator_value_redacted": "hash:demo", "confidence": "high", "raw_metadata": {"file_hash_sha256": sha256_text(sample_files[0]["content"])}}]
+        sample_dw = [{"provider": "approved-threat-intel",
+                      "alert_id": "DW-DEMO-001",
+                      "indicator_type": "file_hash",
+                      "indicator_value_redacted": "hash:demo",
+                      "confidence": "high",
+                      "raw_metadata": {"file_hash_sha256": sha256_text(sample_files[0]["content"])}}]
         for a in sample_dw:
             dw_id = upsert_dark_web_alert(conn, a)
-            log_event(conn, actor="system", event_type="dark_web_alert_imported", entity_type="dark_web_alert", entity_id=str(dw_id), details=a)
+            log_event(conn, actor="system", event_type="dark_web_alert_imported",
+                      entity_type="dark_web_alert", entity_id=str(dw_id), details=a)
         findings = list_findings(conn)
         for f in findings:
             if f.get("file_hash_sha256") == sha256_text(sample_files[0]["content"]):
-                dw_row = conn.execute("SELECT id FROM dark_web_alerts WHERE provider_alert_id='DW-DEMO-001'").fetchone()
+                dw_row = conn.execute(
+                    "SELECT id FROM dark_web_alerts WHERE provider_alert_id='DW-DEMO-001'").fetchone()
                 if dw_row:
-                    insert_dark_web_correlation(conn, dark_web_alert_id=int(dw_row["id"]), finding_id=f["id"], monitored_user_id=f["monitored_user_id"], reason="file_hash_match")
-                    log_event(conn, actor="system", event_type="dark_web_correlated", entity_type="dark_web_alert", entity_id=str(dw_row["id"]), finding_id=f["id"], details={"reason": "file_hash_match"})
+                    insert_dark_web_correlation(
+                        conn,
+                        dark_web_alert_id=int(dw_row["id"]),
+                        finding_id=int(f["id"]),
+                        monitored_user_id=int(f["monitored_user_id"]),
+                        reason="file_hash_match")
+                    log_event(
+                        conn,
+                        actor="system",
+                        event_type="dark_web_correlated",
+                        entity_type="dark_web_alert",
+                        entity_id=str(dw_row["id"]),
+                        finding_id=int(f["id"]),
+                        details={
+                            "reason": "file_hash_match"})
 
         complete_scan(conn, scan_id, status="completed", totals=totals)
-        log_event(conn, actor="system", event_type="demo_scan_completed", entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details=totals)
+        log_event(conn, actor="system", event_type="demo_scan_completed",
+                  entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details=totals)
         logger.info("Demo scan %s completed: %s", scan_uuid, totals)
         print(f"Demo scan {scan_uuid} completed: {totals}")
         print("Artifacts: DB updated, audit log recorded, alerts processed, dark-web correlation simulated.")
         return 0
     except Exception as e:
         complete_scan(conn, scan_id, status="failed", totals=totals, error=str(e))
-        log_event(conn, actor="system", event_type="demo_scan_failed", entity_type="scan", entity_id=scan_uuid, scan_id=scan_id, details={"error": str(e)})
+        log_event(conn, actor="system", event_type="demo_scan_failed", entity_type="scan",
+                  entity_id=scan_uuid, scan_id=scan_id, details={"error": str(e)})
         logger.error("Demo scan failed: %s", e)
         print(f"Demo scan failed: {e}")
         return 1
@@ -1158,7 +1810,17 @@ def cmd_risk_score() -> int:
                 critical_count += 1
             elif crit == "HIGH":
                 high_count += 1
-            print(f"{f.get('rule_id', 'unknown'):<20} {risk.total_score:<8} {crit:<12} {f.get('rule_name', 'unknown')[:28]:<30}")
+            print(
+                f"{
+                    f.get(
+                        'rule_id',
+                        'unknown'):<20} {
+                    risk.total_score:<8} {
+                    crit:<12} {
+                        f.get(
+                            'rule_name',
+                            'unknown')[
+                                :28]:<30}")
 
         print("-" * 70)
         print(f"Critical risk: {critical_count}, High risk: {high_count}")
@@ -1431,32 +2093,177 @@ def cmd_pir_summary() -> int:
         return 0
     finally:
         conn.close()
+
+
+def cmd_darkweb(source: str, telegram_token: str | None) -> int:
+    """Run dark web scan for specified sources."""
+    import asyncio
+    from .scanner.darkweb_scanner import create_darkweb_scanner
+
+    telegram_token = telegram_token or os.getenv("TELEGRAM_BOT_TOKEN")
+    scanner = create_darkweb_scanner(telegram_bot_token=telegram_token)
+
+    async def run_scan():
+        async with scanner:
+            results = await scanner.scan([source])
+            return results
+
+    results = asyncio.run(run_scan())
+    print(f"Dark web scan ({source}) completed:")
+    print(f"  Paste sites: {results.get('paste', 0)} indicators imported")
+    print(f"  Telegram: {results.get('telegram', 0)} indicators imported")
+    print(f"  Leak DBs: {results.get('leak', 0)} indicators imported")
+    print(f"  Total: {results.get('total', 0)} new threat indicators")
+    return 0
+
+
+def cmd_worker() -> int:
+    """Run background scheduler with APScheduler."""
+    from apscheduler.schedulers.background import BackgroundScheduler
+    from apscheduler.triggers.cron import CronTrigger
+    import signal
+    import sys
+
+    scheduler = BackgroundScheduler()
+    load_dotenv()
+
+    config = load_config("src/config.example.yaml")
+    scan_interval_hours = config.get("monitoring", {}).get("scan_interval_hours", 6)
+
+    def scheduled_scan():
+        print(f"[{utc_now()}] Running scheduled scan...")
+        try:
+            run_scan("src/config.example.yaml")
+            print(f"[{utc_now()}] Scheduled scan completed")
+        except Exception as e:
+            print(f"[{utc_now()}] Scheduled scan failed: {e}")
+
+    # Schedule recurring scan
+    scheduler.add_job(
+        scheduled_scan,
+        CronTrigger(hour=f"*/{scan_interval_hours}"),
+        id="scheduled_scan",
+        replace_existing=True,
+    )
+
+    # Also run once at startup
+    scheduler.add_job(
+        scheduled_scan,
+        trigger="date",
+        run_date=datetime.now(timezone.utc),
+        id="startup_scan",
+    )
+
+    print(f"Starting GitShield worker - scans every {scan_interval_hours} hours")
+    print("Press Ctrl+C to stop")
+
+    scheduler.start()
+
+    def shutdown(signum, frame):
+        print("Shutting down worker...")
+        scheduler.shutdown()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, shutdown)
+    signal.signal(signal.SIGTERM, shutdown)
+
+    try:
+        while True:
+            time.sleep(60)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        scheduler.shutdown()
+    return 0
+
+
+def cmd_health() -> int:
+    """Liveness/readiness health check."""
+    load_dotenv()
+    db_url = os.getenv("DATABASE_URL", "sqlite:///./data/gitshield.db")
+    if db_url.startswith("sqlite:///"):
+        path_str = db_url[len("sqlite:///"):]
+        if not Path(path_str).is_absolute():
+            path_str = str(Path.cwd() / path_str)
+        db_path = Path(path_str)
+    else:
+        print("UNHEALTHY: Non-SQLite database not supported for health check")
+        return 1
+
+    if not db_path.exists():
+        print("UNHEALTHY: Database file not found")
+        return 1
+
+    try:
+        conn = sqlite3.connect(str(db_path))
+        conn.execute("SELECT 1")
+        conn.close()
+        print("HEALTHY")
+        return 0
+    except Exception as e:
+        print(f"UNHEALTHY: {e}")
+        return 1
+
+
+def cmd_version() -> int:
+    """Show version and exit."""
+    print("GitShield 0.2.0")
+    return 0
+
     parser = argparse.ArgumentParser(description="GitShield MVP")
     parser.add_argument("--config", default="src/config.example.yaml", help="Path to YAML config")
-    parser.add_argument("--init-db", action="store_true", help="Initialize database schema and exit")
+    parser.add_argument("--init-db", action="store_true",
+                        help="Initialize database schema and exit")
     parser.add_argument("--export-json", help="Export findings to JSON file")
     parser.add_argument("--export-csv", help="Export findings to CSV file")
     parser.add_argument("--export-sarif", help="Export findings to SARIF file")
-    parser.add_argument("--sarif-repo", default="unknown/unknown", help="Repo name for SARIF export")
-    parser.add_argument("--demo", action="store_true", help="Run local end-to-end demo with sample data (no GitHub credentials required)")
-    parser.add_argument("--import-misp", help="Import threat indicators from MISP (open-source) JSON file")
-    parser.add_argument("--import-custom-ti", help="Import custom threat intelligence indicators (CSV or STIX 2.1)")
-    parser.add_argument("--ti-source-type", choices=["csv", "stix"], default="csv", help="Type of custom TI source (default: csv)")
-    parser.add_argument("--correlate-dark-web", action="store_true", help="Correlate findings against imported threat indicators")
-    parser.add_argument("--verify-credentials", action="store_true", help="Verify credentials for all findings using provider APIs")
-    parser.add_argument("--nhi-summary", action="store_true", help="Show NHI (Non-Human Identity) governance summary")
-    parser.add_argument("--risk-score", action="store_true", help="Score all findings using the risk scoring engine")
-    parser.add_argument("--campaign-summary", action="store_true", help="Show security campaign summary")
-    parser.add_argument("--compliance-report", choices=["gdpr", "soc2", "hipaa"], help="Generate compliance report")
-    parser.add_argument("--compliance-period-start", help="Compliance report period start date (ISO format)")
-    parser.add_argument("--compliance-period-end", help="Compliance report period end date (ISO format)")
+    parser.add_argument("--sarif-repo", default="unknown/unknown",
+                        help="Repo name for SARIF export")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run local end-to-end demo with sample data (no GitHub credentials required)")
+    parser.add_argument(
+        "--import-misp", help="Import threat indicators from MISP (open-source) JSON file")
+    parser.add_argument("--import-custom-ti",
+                        help="Import custom threat intelligence indicators (CSV or STIX 2.1)")
+    parser.add_argument("--ti-source-type", choices=["csv", "stix"],
+                        default="csv", help="Type of custom TI source (default: csv)")
+    parser.add_argument("--correlate-dark-web", action="store_true",
+                        help="Correlate findings against imported threat indicators")
+    parser.add_argument("--verify-credentials", action="store_true",
+                        help="Verify credentials for all findings using provider APIs")
+    parser.add_argument("--nhi-summary", action="store_true",
+                        help="Show NHI (Non-Human Identity) governance summary")
+    parser.add_argument("--risk-score", action="store_true",
+                        help="Score all findings using the risk scoring engine")
+    parser.add_argument("--campaign-summary", action="store_true",
+                        help="Show security campaign summary")
+    parser.add_argument("--compliance-report",
+                        choices=["gdpr", "soc2", "hipaa"], help="Generate compliance report")
+    parser.add_argument("--compliance-period-start",
+                        help="Compliance report period start date (ISO format)")
+    parser.add_argument("--compliance-period-end",
+                        help="Compliance report period end date (ISO format)")
     parser.add_argument("--compliance-output", help="Output file for compliance report")
-    parser.add_argument("--siem-dispatch", choices=["splunk_hec", "sentinel_cef", "sentinel_json", "elastic_ecs", "webhook", "soar_trigger"], help="Dispatch findings to SIEM")
-    parser.add_argument("--siem-endpoint-override", help="SIEM endpoint URL (overrides SIEM_ENDPOINT env var)")
+    parser.add_argument("--siem-dispatch", choices=["splunk_hec", "sentinel_cef", "sentinel_json",
+                        "elastic_ecs", "webhook", "soar_trigger"], help="Dispatch findings to SIEM")
+    parser.add_argument("--siem-endpoint-override",
+                        help="SIEM endpoint URL (overrides SIEM_ENDPOINT env var)")
     parser.add_argument("--dspm-discovery", action="store_true", help="Run DSPM data discovery")
     parser.add_argument("--sla-report", action="store_true", help="Show SLA tracking report")
     parser.add_argument("--oncall-escalate", action="store_true", help="Run on-call escalation")
-    parser.add_argument("--pir-summary", action="store_true", help="Show post-incident review summary")
+    parser.add_argument("--pir-summary", action="store_true",
+                        help="Show post-incident review summary")
+    parser.add_argument("--darkweb", choices=["paste", "telegram", "leak", "all"],
+                        help="Run dark web scan (paste|telegram|leak|all)")
+    parser.add_argument("--darkweb-telegram-token", help="Telegram bot token for channel scanning")
+    parser.add_argument("--worker", action="store_true",
+                        help="Run background scheduler (APScheduler)")
+    parser.add_argument("--health", action="store_true",
+                        help="Liveness/readiness health check")
+    parser.add_argument("--version", action="store_true",
+                        help="Show version and exit")
     args = parser.parse_args()
 
     if args.init_db:
@@ -1498,30 +2305,58 @@ def cmd_pir_summary() -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="GitShield MVP")
     parser.add_argument("--config", default="src/config.example.yaml", help="Path to YAML config")
-    parser.add_argument("--init-db", action="store_true", help="Initialize database schema and exit")
+    parser.add_argument("--init-db", action="store_true",
+                        help="Initialize database schema and exit")
     parser.add_argument("--export-json", help="Export findings to JSON file")
     parser.add_argument("--export-csv", help="Export findings to CSV file")
     parser.add_argument("--export-sarif", help="Export findings to SARIF file")
-    parser.add_argument("--sarif-repo", default="unknown/unknown", help="Repo name for SARIF export")
-    parser.add_argument("--demo", action="store_true", help="Run local end-to-end demo with sample data (no GitHub credentials required)")
-    parser.add_argument("--import-misp", help="Import threat indicators from MISP (open-source) JSON file")
-    parser.add_argument("--import-custom-ti", help="Import custom threat intelligence indicators (CSV or STIX 2.1)")
-    parser.add_argument("--ti-source-type", choices=["csv", "stix"], default="csv", help="Type of custom TI source (default: csv)")
-    parser.add_argument("--correlate-dark-web", action="store_true", help="Correlate findings against imported threat indicators")
-    parser.add_argument("--verify-credentials", action="store_true", help="Verify credentials for all findings using provider APIs")
-    parser.add_argument("--nhi-summary", action="store_true", help="Show NHI (Non-Human Identity) governance summary")
-    parser.add_argument("--risk-score", action="store_true", help="Score all findings using the risk scoring engine")
-    parser.add_argument("--campaign-summary", action="store_true", help="Show security campaign summary")
-    parser.add_argument("--compliance-report", choices=["gdpr", "soc2", "hipaa"], help="Generate compliance report")
-    parser.add_argument("--compliance-period-start", help="Compliance report period start date (ISO format)")
-    parser.add_argument("--compliance-period-end", help="Compliance report period end date (ISO format)")
+    parser.add_argument("--sarif-repo", default="unknown/unknown",
+                        help="Repo name for SARIF export")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run local end-to-end demo with sample data (no GitHub credentials required)")
+    parser.add_argument(
+        "--import-misp", help="Import threat indicators from MISP (open-source) JSON file")
+    parser.add_argument("--import-custom-ti",
+                        help="Import custom threat intelligence indicators (CSV or STIX 2.1)")
+    parser.add_argument("--ti-source-type", choices=["csv", "stix"],
+                        default="csv", help="Type of custom TI source (default: csv)")
+    parser.add_argument("--correlate-dark-web", action="store_true",
+                        help="Correlate findings against imported threat indicators")
+    parser.add_argument("--verify-credentials", action="store_true",
+                        help="Verify credentials for all findings using provider APIs")
+    parser.add_argument("--nhi-summary", action="store_true",
+                        help="Show NHI (Non-Human Identity) governance summary")
+    parser.add_argument("--risk-score", action="store_true",
+                        help="Score all findings using the risk scoring engine")
+    parser.add_argument("--campaign-summary", action="store_true",
+                        help="Show security campaign summary")
+    parser.add_argument("--compliance-report",
+                        choices=["gdpr", "soc2", "hipaa"], help="Generate compliance report")
+    parser.add_argument("--compliance-period-start",
+                        help="Compliance report period start date (ISO format)")
+    parser.add_argument("--compliance-period-end",
+                        help="Compliance report period end date (ISO format)")
     parser.add_argument("--compliance-output", help="Output file for compliance report")
-    parser.add_argument("--siem-dispatch", choices=["splunk_hec", "sentinel_cef", "sentinel_json", "elastic_ecs", "webhook", "soar_trigger"], help="Dispatch findings to SIEM")
-    parser.add_argument("--siem-endpoint-override", help="SIEM endpoint URL (overrides SIEM_ENDPOINT env var)")
+    parser.add_argument("--siem-dispatch", choices=["splunk_hec", "sentinel_cef", "sentinel_json",
+                        "elastic_ecs", "webhook", "soar_trigger"], help="Dispatch findings to SIEM")
+    parser.add_argument("--siem-endpoint-override",
+                        help="SIEM endpoint URL (overrides SIEM_ENDPOINT env var)")
     parser.add_argument("--dspm-discovery", action="store_true", help="Run DSPM data discovery")
     parser.add_argument("--sla-report", action="store_true", help="Show SLA tracking report")
     parser.add_argument("--oncall-escalate", action="store_true", help="Run on-call escalation")
-    parser.add_argument("--pir-summary", action="store_true", help="Show post-incident review summary")
+    parser.add_argument("--pir-summary", action="store_true",
+                        help="Show post-incident review summary")
+    parser.add_argument("--darkweb", choices=["paste", "telegram", "leak", "all"],
+                        help="Run dark web scan (paste|telegram|leak|all)")
+    parser.add_argument("--darkweb-telegram-token", help="Telegram bot token for channel scanning")
+    parser.add_argument("--worker", action="store_true",
+                        help="Run background scheduler (APScheduler)")
+    parser.add_argument("--health", action="store_true",
+                        help="Liveness/readiness health check")
+    parser.add_argument("--version", action="store_true",
+                        help="Show version and exit")
     args = parser.parse_args()
 
     if args.init_db:
@@ -1560,6 +2395,14 @@ def main() -> None:
         raise SystemExit(cmd_oncall_escalate())
     if args.pir_summary:
         raise SystemExit(cmd_pir_summary())
+    if args.darkweb:
+        raise SystemExit(cmd_darkweb(args.darkweb, args.darkweb_telegram_token))
+    if args.worker:
+        raise SystemExit(cmd_worker())
+    if args.health:
+        raise SystemExit(cmd_health())
+    if args.version:
+        raise SystemExit(cmd_version())
     if args.export_json or args.export_csv or args.export_sarif:
         raise SystemExit(cmd_export(args))
     if args.demo:

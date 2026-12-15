@@ -1,7 +1,6 @@
 """Base detector class and Finding data model."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 

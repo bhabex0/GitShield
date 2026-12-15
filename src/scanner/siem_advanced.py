@@ -469,6 +469,3 @@ def dispatch_to_siem(event: SIEMEvent, siem_type: str,
         },
         "endpoint": endpoint
     }
-
-
-import uuid

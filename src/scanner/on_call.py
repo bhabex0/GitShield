@@ -4,8 +4,8 @@ On-call rotation, escalation policies, and automated escalation of unacknowledge
 """
 
 import hashlib
-from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 
@@ -59,7 +59,8 @@ class EscalationPolicy:
     """Escalation policy for unacknowledged alerts."""
     policy_id: str
     name: str
-    severity_levels: dict[str, dict[str, Any]]  # severity -> {escalation_after_hours, escalate_to, max_escalations}
+    # severity -> {escalation_after_hours, escalate_to, max_escalations}
+    severity_levels: dict[str, dict[str, Any]]
     default_escalation_hours: int = 4
 
 
@@ -176,7 +177,8 @@ class OnCallManager:
             existing.escalated_at = utc_now_iso()
         else:
             existing = EscalationRecord(
-                escalation_id=hashlib.sha256(f"{finding_fingerprint}:{utc_now_iso()}".encode()).hexdigest()[:16],
+                escalation_id=hashlib.sha256(
+                    f"{finding_fingerprint}:{utc_now_iso()}".encode()).hexdigest()[:16],
                 finding_fingerprint=finding_fingerprint,
                 current_level=current_level,
                 escalated_at=utc_now_iso(),

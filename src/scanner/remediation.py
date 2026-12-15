@@ -40,9 +40,10 @@ class AWSKeyRevoker(RemediationAction):
             iam = boto3.client("iam", region_name="us-east-1")
             # Find the user associated with the key
             try:
-                response = iam.list_access_keys(UserName=context.get("iam_user", "")) if context and context.get("iam_user") else None
+                response = iam.list_access_keys(UserName=context.get(
+                    "iam_user", "")) if context and context.get("iam_user") else None
             except ClientError:
-                response = None
+                pass
 
             # Deactivate the key
             iam.update_access_key(

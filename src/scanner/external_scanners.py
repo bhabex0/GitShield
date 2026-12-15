@@ -16,7 +16,6 @@ All tools are open-source. No commercial dependencies.
 """
 
 import json
-import os
 import shutil
 import subprocess
 import tempfile
@@ -95,7 +94,8 @@ class ExternalScannerManager:
     # Individual Scanner Wrappers
     # ========================================================================
 
-    def _run_gitleaks(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_gitleaks(self, repo_path: str, github_token: str
+                      | None = None) -> list[ExternalFinding]:
         """Run Gitleaks - SAST secret detector."""
         cfg = self.scanners.get("gitleaks", {})
         binary = cfg.get("binary_path", "gitleaks")
@@ -132,7 +132,8 @@ class ExternalScannerManager:
             ))
         return findings
 
-    def _run_trufflehog(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_trufflehog(self, repo_path: str, github_token: str
+                        | None = None) -> list[ExternalFinding]:
         """Run TruffleHog - secret scanning across git history."""
         cfg = self.scanners.get("trufflehog", {})
         binary = cfg.get("binary_path", "trufflehog")
@@ -160,10 +161,12 @@ class ExternalScannerManager:
                     detector_name=item.get("DetectorName", "trufflehog-detection"),
                     category="secret",
                     severity=self._map_severity(item.get("Severity", "medium")),
-                    file_path=item.get("SourceMetadata", {}).get("Data", {}).get("Filesystem", {}).get("path", ""),
+                    file_path=item.get("SourceMetadata", {}).get(
+                        "Data", {}).get("Filesystem", {}).get("path", ""),
                     evidence_redacted=str(item.get("Raw", "***REDACTED***"))[:100],
                     match_count=1,
-                    commit_sha=item.get("SourceMetadata", {}).get("Data", {}).get("Filesystem", {}).get("commit"),
+                    commit_sha=item.get("SourceMetadata", {}).get(
+                        "Data", {}).get("Filesystem", {}).get("commit"),
                     verified=item.get("Verified", False),
                     repo="",
                 ))
@@ -171,7 +174,8 @@ class ExternalScannerManager:
         except (subprocess.TimeoutExpired, FileNotFoundError):
             return []
 
-    def _run_semgrep(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_semgrep(self, repo_path: str, github_token: str
+                     | None = None) -> list[ExternalFinding]:
         """Run Semgrep - static analysis."""
         cfg = self.scanners.get("semgrep", {})
         binary = cfg.get("binary_path", "semgrep")
@@ -196,7 +200,8 @@ class ExternalScannerManager:
                 category=self._map_semgrep_category(result_item.get("check_id", "")),
                 severity=self._map_severity(result_item.get("extra", {}).get("severity", "medium")),
                 file_path=result_item.get("path", ""),
-                evidence_redacted=str(result_item.get("extra", {}).get("lines", "***REDACTED***"))[:100],
+                evidence_redacted=str(result_item.get(
+                    "extra", {}).get("lines", "***REDACTED***"))[:100],
                 match_count=1,
                 commit_sha=None,
                 verified=False,
@@ -204,7 +209,8 @@ class ExternalScannerManager:
             ))
         return findings
 
-    def _run_detect_secrets(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_detect_secrets(self, repo_path: str, github_token: str
+                            | None = None) -> list[ExternalFinding]:
         """Run detect-secrets (Yelp)."""
         cfg = self.scanners.get("detect_secrets", {})
         binary = cfg.get("binary_path", "detect-secrets")
@@ -312,7 +318,8 @@ class ExternalScannerManager:
             ))
         return findings
 
-    def _run_pip_audit(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_pip_audit(self, repo_path: str, github_token: str
+                       | None = None) -> list[ExternalFinding]:
         """Run pip-audit - Python package auditor."""
         cfg = self.scanners.get("pip_audit", {})
         binary = cfg.get("binary_path", "pip-audit")
@@ -348,7 +355,8 @@ class ExternalScannerManager:
             ))
         return findings
 
-    def _run_reposilint(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_reposilint(self, repo_path: str, github_token: str
+                        | None = None) -> list[ExternalFinding]:
         """Run Reposilint - repository linter."""
         cfg = self.scanners.get("reposilint", {})
         binary = cfg.get("binary_path", "reposilint")
@@ -380,7 +388,8 @@ class ExternalScannerManager:
             ))
         return findings
 
-    def _run_hadolint(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_hadolint(self, repo_path: str, github_token: str
+                      | None = None) -> list[ExternalFinding]:
         """Run Hadolint - Dockerfile linter."""
         cfg = self.scanners.get("hadolint", {})
         binary = cfg.get("binary_path", "hadolint")
@@ -416,7 +425,8 @@ class ExternalScannerManager:
                 ))
         return findings
 
-    def _run_git_secret(self, repo_path: str, github_token: str | None = None) -> list[ExternalFinding]:
+    def _run_git_secret(self, repo_path: str, github_token: str
+                        | None = None) -> list[ExternalFinding]:
         """Run git-secret - secret detection in git history."""
         cfg = self.scanners.get("git_secret", {})
         binary = cfg.get("binary_path", "git-secret")
@@ -491,16 +501,37 @@ def run_all_available_scanners(
     config = {
         "enable_external_scanners": True,
         "external_scanners": {
-            "gitleaks": {"enabled": True, "binary_path": "gitleaks"},
-            "trufflehog": {"enabled": True, "binary_path": "trufflehog", "only_verified": verified_only},
-            "semgrep": {"enabled": True, "binary_path": "semgrep"},
-            "detect_secrets": {"enabled": True, "binary_path": "detect-secrets"},
-            "bandit": {"enabled": True, "binary_path": "bandit"},
-            "safety": {"enabled": True, "binary_path": "safety"},
-            "pip_audit": {"enabled": True, "binary_path": "pip-audit"},
-            "reposilint": {"enabled": True, "binary_path": "reposilint"},
-            "hadolint": {"enabled": True, "binary_path": "hadolint"},
-            "git_secret": {"enabled": True, "binary_path": "git-secret"},
+            "gitleaks": {
+                "enabled": True,
+                "binary_path": "gitleaks"},
+            "trufflehog": {
+                "enabled": True,
+                "binary_path": "trufflehog",
+                "only_verified": verified_only},
+            "semgrep": {
+                "enabled": True,
+                "binary_path": "semgrep"},
+            "detect_secrets": {
+                "enabled": True,
+                "binary_path": "detect-secrets"},
+            "bandit": {
+                "enabled": True,
+                "binary_path": "bandit"},
+            "safety": {
+                "enabled": True,
+                "binary_path": "safety"},
+            "pip_audit": {
+                "enabled": True,
+                "binary_path": "pip-audit"},
+            "reposilint": {
+                "enabled": True,
+                "binary_path": "reposilint"},
+            "hadolint": {
+                "enabled": True,
+                "binary_path": "hadolint"},
+            "git_secret": {
+                "enabled": True,
+                "binary_path": "git-secret"},
         },
     }
 

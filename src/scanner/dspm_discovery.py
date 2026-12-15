@@ -149,7 +149,14 @@ class DSPMDiscovery:
             base_score += 15
 
         # Boost for config files (likely contain secrets)
-        if any(p in file_path.lower() for p in [".env", "config", "settings", ".yaml", ".yml", ".json"]):
+        if any(
+            p in file_path.lower() for p in [
+                ".env",
+                "config",
+                "settings",
+                ".yaml",
+                ".yml",
+                ".json"]):
             base_score += 10
 
         # Boost for backup files
@@ -218,11 +225,29 @@ class DSPMDiscovery:
         """Determine asset type from file path."""
         path_lower = file_path.lower()
 
-        if any(p in path_lower for p in [".env", "config", "settings", ".yaml", ".yml", ".json", ".toml", ".ini"]):
+        if any(
+            p in path_lower for p in [
+                ".env",
+                "config",
+                "settings",
+                ".yaml",
+                ".yml",
+                ".json",
+                ".toml",
+                ".ini"]):
             return "config_file"
         if any(p in path_lower for p in [".sql", ".db", ".sqlite", ".dump", ".bak"]):
             return "database"
-        if any(p in path_lower for p in [".py", ".js", ".ts", ".java", ".go", ".rb", ".php", ".cs"]):
+        if any(
+            p in path_lower for p in [
+                ".py",
+                ".js",
+                ".ts",
+                ".java",
+                ".go",
+                ".rb",
+                ".php",
+                ".cs"]):
             return "source_code"
         if any(p in path_lower for p in [".md", ".txt", ".rst", ".doc", ".pdf"]):
             return "documentation"

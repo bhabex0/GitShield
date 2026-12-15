@@ -1,5 +1,5 @@
 """Detection engine - orchestrates multiple detectors."""
-from typing import Any, Dict, List
+from typing import List
 
 from gitshield.core.config import config
 from gitshield.detectors import Detector, Finding
@@ -41,7 +41,12 @@ class DetectionEngine:
                 return d
         raise ValueError("Detector '%s' not found" % name)
 
-    def detect_all(self, content: str, file_path: str, repo_name: str = "", **kwargs) -> List[Finding]:
+    def detect_all(
+            self,
+            content: str,
+            file_path: str,
+            repo_name: str = "",
+            **kwargs) -> List[Finding]:
         """Run all enabled detectors and return merged, deduplicated findings."""
         all_findings: List[Finding] = []
         for detector in self.detectors:

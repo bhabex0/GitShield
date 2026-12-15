@@ -3,9 +3,8 @@ Slack Integration - GitShield Enterprise
 Sends formatted alerts to Slack channels with interactive buttons for triage.
 """
 
-import json
 import requests
-from typing import Any, Optional
+from typing import Any
 from datetime import datetime
 
 
@@ -42,72 +41,69 @@ class SlackIntegration:
             "low": "🟡"
         }.get(severity, "⚪")
 
-        blocks = [
-            {
-                "type": "header",
-                "text": {
-                    "type": "plain_text",
-                    "text": f"{severity_emoji} GitShield Alert: {severity.upper()}"
-                }
-            },
-            {
-                "type": "section",
-                "fields": [
-                    {"type": "mrkdwn", "text": f"*Rule:* {finding.get('rule_name', 'Unknown')}"},
-                    {"type": "mrkdwn", "text": f"*Repo:* {finding.get('repo_full_name', 'Unknown')}"},
-                    {"type": "mrkdwn", "text": f"*File:* `{finding.get('file_path', 'Unknown')}`"},
-                    {"type": "mrkdwn", "text": f"*User:* {finding.get('github_username', 'Unknown')}"},
-                    {"type": "mrkdwn", "text": f"*File Hash:* `{finding.get('file_hash_sha256', 'N/A')[:16]}...`"},
-                    {"type": "mrkdwn", "text": f"*Risk Score:* {finding.get('risk_score', 0)}/100"}
-                ]
-            },
-            {
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"*Evidence:* `{finding.get('evidence_redacted', '***REDACTED***')}`\n*View:* <{finding.get('file_url', '')}|Open on GitHub>"
-                }
-            },
-            {
-                "type": "actions",
-                "elements": [
-                    {
-                        "type": "button",
-                        "text": {"type": "plain_text", "text": "✅ Triaged"},
-                        "style": "primary",
-                        "action_id": f"triage_{finding.get('finding_fingerprint', '')}"
-                    },
-                    {
-                        "type": "button",
-                        "text": {"type": "plain_text", "text": "⚠️ False Positive"},
-                        "action_id": f"false_positive_{finding.get('finding_fingerprint', '')}"
-                    },
-                    {
-                        "type": "button",
-                        "text": {"type": "plain_text", "text": "✅ Remediated"},
-                        "style": "danger",
-                        "action_id": f"remediated_{finding.get('finding_fingerprint', '')}"
-                    }
-                ]
-            },
-            {
-                "type": "context",
-                "elements": [
-                    {
-                        "type": "mrkdwn",
-                        "text": f"First Seen: {finding.get('first_seen_at', 'Unknown')} | GitShield v0.2.0"
-                    }
-                ]
-            }
-        ]
+        blocks = [{"type": "header",
+                   "text": {"type": "plain_text",
+                            "text": f"{severity_emoji} GitShield Alert: {severity.upper()}"}},
+                  {"type": "section",
+                   "fields": [{"type": "mrkdwn",
+                               "text": f"*Rule:* {finding.get('rule_name',
+                                                              'Unknown')}"},
+                              {"type": "mrkdwn",
+                               "text": f"*Repo:* {finding.get('repo_full_name',
+                                                              'Unknown')}"},
+                              {"type": "mrkdwn",
+                               "text": f"*File:* `{finding.get('file_path',
+                                                               'Unknown')}`"},
+                              {"type": "mrkdwn",
+                               "text": f"*User:* {finding.get('github_username',
+                                                              'Unknown')}"},
+                              {"type": "mrkdwn",
+                               "text": f"*File Hash:* `{finding.get('file_hash_sha256',
+                                                                    'N/A')[:16]}...`"},
+                              {"type": "mrkdwn",
+                               "text": f"*Risk Score:* {finding.get('risk_score',
+                                                                    0)}/100"}]},
+                  {"type": "section",
+                   "text": {"type": "mrkdwn",
+                            "text": f"*Evidence:* `{finding.get('evidence_redacted',
+                                                                '***REDACTED***')}`\n*View:* <{finding.get('file_url',
+                                                                                                           '')}|Open on GitHub>"}},
+                  {"type": "actions",
+                   "elements": [{"type": "button",
+                                 "text": {"type": "plain_text",
+                                          "text": "✅ Triaged"},
+                                 "style": "primary",
+                                 "action_id": f"triage_{finding.get('finding_fingerprint',
+                                                                    '')}"},
+                                {"type": "button",
+                                 "text": {"type": "plain_text",
+                                          "text": "⚠️ False Positive"},
+                                 "action_id": f"false_positive_{finding.get('finding_fingerprint',
+                                                                            '')}"},
+                                {"type": "button",
+                                 "text": {"type": "plain_text",
+                                          "text": "✅ Remediated"},
+                                 "style": "danger",
+                                 "action_id": f"remediated_{finding.get('finding_fingerprint',
+                                                                        '')}"}]},
+                  {"type": "context",
+                   "elements": [{"type": "mrkdwn",
+                                 "text": f"First Seen: {finding.get('first_seen_at',
+                                                                    'Unknown')} | GitShield v0.2.0"}]}]
 
         payload = {
             "channel": self.channel,
             "username": "GitShield",
             "icon_emoji": ":shield:",
             "blocks": blocks,
-            "text": f"GitShield {severity.upper()} Alert: {finding.get('rule_name', 'Unknown')} in {finding.get('repo_full_name', 'Unknown')}"
-        }
+            "text": f"GitShield {
+                severity.upper()} Alert: {
+                finding.get(
+                    'rule_name',
+                    'Unknown')} in {
+                    finding.get(
+                        'repo_full_name',
+                        'Unknown')}"}
 
         try:
             resp = requests.post(self.webhook_url, json=payload, timeout=30)
@@ -117,7 +113,8 @@ class SlackIntegration:
         except Exception as e:
             return {"status": "failed", "error": str(e)}
 
-    def send_summary(self, findings: list[dict[str, Any]], channel: str | None = None) -> dict[str, Any]:
+    def send_summary(self, findings: list[dict[str, Any]],
+                     channel: str | None = None) -> dict[str, Any]:
         """
         Send a summary of multiple findings to Slack.
         """
@@ -160,21 +157,29 @@ class SlackIntegration:
         # Add top 5 critical findings
         critical_findings = [f for f in findings if f.get("severity") == "critical"][:5]
         for f in critical_findings:
-            blocks.append({
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"• `{f.get('rule_name', 'Unknown')}` in `{f.get('repo_full_name', 'Unknown')}` by `{f.get('github_username', 'Unknown')}`"
-                }
-            })
+            blocks.append(
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"• `{
+                            f.get(
+                                'rule_name',
+                                'Unknown')}` in `{
+                            f.get(
+                                'repo_full_name',
+                                'Unknown')}` by `{
+                            f.get(
+                                'github_username',
+                                'Unknown')}`"}})
 
         payload = {
             "channel": channel,
             "username": "GitShield",
             "icon_emoji": ":shield:",
             "blocks": blocks,
-            "text": f"GitShield Scan Summary: {len(findings)} findings ({critical} critical, {high} high)"
-        }
+            "text": f"GitShield Scan Summary: {
+                len(findings)} findings ({critical} critical, {high} high)"}
 
         try:
             resp = requests.post(self.webhook_url, json=payload, timeout=30)

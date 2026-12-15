@@ -13,8 +13,6 @@ Supported providers:
 - Twilio (account)
 - Generic HTTP bearer token verification
 """
-import json
-import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
@@ -32,13 +30,33 @@ class VerificationResult:
     checked_at: str | None = None
 
 
+def classify_verification_result(result: VerificationResult) -> tuple[str, bool]:
+    """Return the persisted lifecycle status and whether the credential is live.
+
+    ``VerificationResult`` deliberately has no ``status``/``is_live`` fields.
+    Provider errors are inconclusive when no provider assessment was possible
+    (confidence 0, for example a missing local dependency), and network errors
+    otherwise.  A contradictory ``verified=True`` plus ``error`` is never live.
+    """
+    if result.error:
+        return ("inconclusive" if result.confidence == 0 else "network"), False
+    if result.verified:
+        return "live", True
+    if result.confidence >= 0.8:
+        return "invalid", False
+    return "inconclusive", False
+
+
 class BaseVerifier(ABC):
     """Base class for credential verifiers."""
 
     provider_name: str = "base"
 
     @abstractmethod
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         """Verify if a secret is still active."""
         ...
 
@@ -48,10 +66,12 @@ class AWSKeyVerifier(BaseVerifier):
 
     provider_name = "aws"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         try:
             import boto3
-            from botocore.exceptions import ClientError
 
             secret_key = context.get("secret_key", "") if context else ""
             region = context.get("region", "us-east-1") if context else "us-east-1"
@@ -112,10 +132,14 @@ class GitHubTokenVerifier(BaseVerifier):
 
     provider_name = "github"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
-        import requests
-
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         try:
+            import requests
+
+            timeout = (context or {}).get("timeout", 15)
             resp = requests.get(
                 "https://api.github.com/user",
                 headers={
@@ -123,7 +147,7 @@ class GitHubTokenVerifier(BaseVerifier):
                     "User-Agent": "gitshield-verifier",
                     "Accept": "application/vnd.github+json"
                 },
-                timeout=15
+                timeout=timeout
             )
             if resp.status_code == 200:
                 user_data = resp.json()
@@ -147,13 +171,15 @@ class GitHubTokenVerifier(BaseVerifier):
                     checked_at=datetime_utc_now()
                 )
             else:
+                unavailable = resp.status_code == 429 or resp.status_code >= 500
                 return VerificationResult(
                     provider=self.provider_name,
                     secret_type="github_token",
                     secret_value_redacted=secret_value[:4] + "****",
                     verified=False,
                     confidence=0.3,
-                    detail=f"GitHub API returned {resp.status_code}",
+                    detail=f"GitHub API returned {resp.status_code}; verification inconclusive",
+                    error=f"GitHub API unavailable ({resp.status_code})" if unavailable else None,
                     checked_at=datetime_utc_now()
                 )
         except Exception as e:
@@ -174,14 +200,18 @@ class SlackTokenVerifier(BaseVerifier):
 
     provider_name = "slack"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
-        import requests
-
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         try:
+            import requests
+
+            timeout = (context or {}).get("timeout", 15)
             resp = requests.post(
                 "https://slack.com/api/auth.test",
                 headers={"Authorization": f"Bearer {secret_value}"},
-                timeout=15
+                timeout=timeout
             )
             if resp.status_code == 200:
                 data = resp.json()
@@ -195,22 +225,35 @@ class SlackTokenVerifier(BaseVerifier):
                         detail=f"Slack token is live - Team: {data.get('team')}, User: {data.get('user')}",
                         checked_at=datetime_utc_now()
                     )
+                code = str(data.get("error", "unknown"))
+                invalid_errors = {
+                    "account_inactive", "invalid_auth", "not_authed",
+                    "token_expired", "token_revoked",
+                }
+                is_invalid = code in invalid_errors
+                is_unavailable = code in {"internal_error", "ratelimited", "fatal_error"}
                 return VerificationResult(
                     provider=self.provider_name,
                     secret_type="slack_token",
                     secret_value_redacted=secret_value[:4] + "****",
                     verified=False,
-                    confidence=0.9,
-                    detail=f"Slack token invalid: {data.get('error', 'unknown')}",
+                    confidence=0.95 if is_invalid else 0.3,
+                    detail=(
+                        f"Slack token invalid: {code}" if is_invalid
+                        else f"Slack verification inconclusive: {code}"
+                    ),
+                    error=f"Slack verification unavailable: {code}" if is_unavailable else None,
                     checked_at=datetime_utc_now()
                 )
+            unavailable = resp.status_code == 429 or resp.status_code >= 500
             return VerificationResult(
                 provider=self.provider_name,
                 secret_type="slack_token",
                 secret_value_redacted=secret_value[:4] + "****",
                 verified=False,
                 confidence=0.3,
-                detail=f"Slack API returned {resp.status_code}",
+                detail=f"Slack API returned {resp.status_code}; verification inconclusive",
+                error=f"Slack API unavailable ({resp.status_code})" if unavailable else None,
                 checked_at=datetime_utc_now()
             )
         except Exception as e:
@@ -231,14 +274,18 @@ class StripeKeyVerifier(BaseVerifier):
 
     provider_name = "stripe"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
-        import requests
-
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         try:
+            import requests
+
+            timeout = (context or {}).get("timeout", 15)
             resp = requests.get(
                 "https://api.stripe.com/v1/customers?limit=1",
                 headers={"Authorization": f"Bearer {secret_value}"},
-                timeout=15
+                timeout=timeout
             )
             if resp.status_code == 200:
                 return VerificationResult(
@@ -250,7 +297,7 @@ class StripeKeyVerifier(BaseVerifier):
                     detail="Stripe API key is live - customers list accessible",
                     checked_at=datetime_utc_now()
                 )
-            elif resp.status_code in (401, 403):
+            elif resp.status_code == 401:
                 return VerificationResult(
                     provider=self.provider_name,
                     secret_type="stripe_api_key",
@@ -260,13 +307,15 @@ class StripeKeyVerifier(BaseVerifier):
                     detail="Stripe API key is invalid or revoked",
                     checked_at=datetime_utc_now()
                 )
+            unavailable = resp.status_code == 429 or resp.status_code >= 500
             return VerificationResult(
                 provider=self.provider_name,
                 secret_type="stripe_api_key",
                 secret_value_redacted=secret_value[:4] + "****",
                 verified=False,
                 confidence=0.3,
-                detail=f"Stripe API returned {resp.status_code}",
+                detail=f"Stripe API returned {resp.status_code}; verification inconclusive",
+                error=f"Stripe API unavailable ({resp.status_code})" if unavailable else None,
                 checked_at=datetime_utc_now()
             )
         except Exception as e:
@@ -287,16 +336,32 @@ class GenericBearerTokenVerifier(BaseVerifier):
 
     provider_name = "generic_bearer"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
-        import requests
-
-        endpoint = context.get("verification_endpoint", "https://api.github.com/user") if context else "https://api.github.com/user"
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
+        endpoint = str((context or {}).get("verification_endpoint", "")).strip()
+        if not endpoint:
+            return VerificationResult(
+                provider=self.provider_name,
+                secret_type="generic_bearer_token",
+                secret_value_redacted=secret_value[:4] + "****",
+                verified=False,
+                confidence=0.0,
+                detail="No explicit verification_endpoint configured; credential was not sent anywhere",
+                error="Generic verification is not configured",
+                checked_at=datetime_utc_now()
+            )
 
         try:
+            import requests
+
+            timeout = (context or {}).get("timeout", 15)
             resp = requests.get(
                 endpoint,
-                headers={"Authorization": f"Bearer {secret_value}", "User-Agent": "gitshield-verifier"},
-                timeout=15
+                headers={"Authorization": f"Bearer {secret_value}",
+                         "User-Agent": "gitshield-verifier"},
+                timeout=timeout
             )
             if resp.status_code in (200, 201):
                 return VerificationResult(
@@ -305,26 +370,28 @@ class GenericBearerTokenVerifier(BaseVerifier):
                     secret_value_redacted=secret_value[:4] + "****",
                     verified=True,
                     confidence=0.7,
-                    detail=f"Generic bearer token is live - {endpoint} returned {resp.status_code}",
+                    detail=f"Generic bearer token accepted by the configured endpoint ({resp.status_code})",
                     checked_at=datetime_utc_now()
                 )
-            elif resp.status_code in (401, 403):
+            elif resp.status_code == 401:
                 return VerificationResult(
                     provider=self.provider_name,
                     secret_type="generic_bearer_token",
                     secret_value_redacted=secret_value[:4] + "****",
                     verified=False,
                     confidence=0.8,
-                    detail=f"Generic bearer token is invalid - {endpoint} returned {resp.status_code}",
+                    detail="Generic bearer token rejected by the configured endpoint (401)",
                     checked_at=datetime_utc_now()
                 )
+            unavailable = resp.status_code == 429 or resp.status_code >= 500
             return VerificationResult(
                 provider=self.provider_name,
                 secret_type="generic_bearer_token",
                 secret_value_redacted=secret_value[:4] + "****",
                 verified=False,
                 confidence=0.3,
-                detail=f"Verification inconclusive - {endpoint} returned {resp.status_code}",
+                detail=f"Verification inconclusive - configured endpoint returned {resp.status_code}",
+                error=f"Verification endpoint unavailable ({resp.status_code})" if unavailable else None,
                 checked_at=datetime_utc_now()
             )
         except Exception as e:

@@ -7,7 +7,8 @@ from typing import Any
 import requests
 
 
-def send_to_siem(finding: dict[str, Any], endpoint: str | None, timeout: int = 15) -> dict[str, Any]:
+def send_to_siem(finding: dict[str, Any], endpoint: str
+                 | None, timeout: int = 15) -> dict[str, Any]:
     if not endpoint:
         return {"channel": "siem", "status": "skipped", "error": "SIEM endpoint not configured"}
 
@@ -33,7 +34,8 @@ def send_to_siem(finding: dict[str, Any], endpoint: str | None, timeout: int = 1
     try:
         resp = requests.post(endpoint, json=payload, timeout=timeout)
         if resp.status_code >= 400:
-            return {"channel": "siem", "endpoint": endpoint, "status": "failed", "error": f"HTTP {resp.status_code}: {resp.text[:200]}"}
+            return {"channel": "siem", "endpoint": endpoint, "status": "failed",
+                    "error": f"HTTP {resp.status_code}: {resp.text[:200]}"}
         return {"channel": "siem", "endpoint": endpoint, "status": "sent", "error": None}
     except Exception as e:
         return {"channel": "siem", "endpoint": endpoint, "status": "failed", "error": str(e)}

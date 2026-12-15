@@ -164,7 +164,8 @@ class NHIGovernance:
         secret_value = finding.get("raw_match", "")
         secret_hash = hashlib.sha256(secret_value.encode()).hexdigest() if secret_value else ""
 
-        nhi_id = f"nhi-{hashlib.sha256((finding.get('rule_id', '') + finding.get('file_path', '')).encode()).hexdigest()[:12]}"
+        nhi_id = f"nhi-{hashlib.sha256((finding.get('rule_id', '')
+                                        + finding.get('file_path', '')).encode()).hexdigest()[:12]}"
 
         credential_type = self.classify_credential_type(finding.get("rule_name", ""))
         criticality = self.classify_criticality(
@@ -176,7 +177,8 @@ class NHIGovernance:
         # Set rotation due date
         policy = self.rotation_policies.get(credential_type, {})
         rotation_days = policy.get("rotation_days", 90)
-        rotation_due = (datetime.now(timezone.utc) + timedelta(days=rotation_days)).isoformat().replace("+00:00", "Z")
+        rotation_due = (datetime.now(timezone.utc) + timedelta(days=rotation_days)
+                        ).isoformat().replace("+00:00", "Z")
 
         credential = NHICredential(
             nhi_id=nhi_id,
@@ -201,6 +203,44 @@ class NHIGovernance:
 
         self.register_credential(credential)
         return credential
+
+    def list_inventory(self) -> list[dict[str, Any]]:
+        """Return a redacted inventory. Secret values are never included."""
+        items: list[dict[str, Any]] = []
+        for cred in self.credentials.values():
+            items.append({
+                "nhi_id": cred.nhi_id,
+                "name": cred.name,
+                "credential_type": cred.credential_type,
+                "owner_service": cred.owner_service,
+                "owner_team": cred.owner_team,
+                "secret_hash": cred.secret_hash,
+                "is_live": cred.is_live,
+                "revoked": cred.revoked,
+                "criticality": cred.criticality,
+                "rotation_due": cred.rotation_due,
+                "last_rotated": cred.last_rotated,
+                "rule_id": cred.metadata.get("rule_id", ""),
+                "file_path": cred.metadata.get("file_path", ""),
+            })
+        return items
+
+    def governance_report(self) -> dict[str, Any]:
+        """Inventory plus rotation and criticality posture."""
+        summary = self.get_nhi_summary()
+        due = [
+            item for item in self.list_inventory()
+            if item["nhi_id"] in {cred.nhi_id for cred in self.get_credentials_due_for_rotation()}
+        ]
+        return {
+            "summary": summary,
+            "inventory": self.list_inventory(),
+            "due_for_rotation": due,
+            "critical_open": [
+                item for item in self.list_inventory()
+                if item["criticality"] == "critical" and not item["revoked"]
+            ],
+        }
 
     def get_nhi_summary(self) -> dict[str, Any]:
         """Get summary statistics for NHI governance."""

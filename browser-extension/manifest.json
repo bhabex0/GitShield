@@ -2,26 +2,44 @@
   "manifest_version": 3,
   "name": "GitShield - Data Leakage Monitor",
   "version": "1.0.0",
-  "description": "Scan GitHub repositories for data leakage with GitShield",
+  "description": "Scan the current GitHub file with a self-hosted GitShield dashboard",
   "permissions": [
     "activeTab",
-    "storage",
-    "scripting"
+    "storage"
   ],
   "host_permissions": [
-    "https://api.gitshield.com/*",
-    "https://github.com/*"
+    "http://*/*",
+    "https://*/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_title": "GitShield - Scan Repository",
-    "default_icon": "icons/icon-16.png",
+    "default_title": "GitShield - Scan Current File",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    },
     "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   },
   "content_scripts": [
     {
-      "matches": ["https://github.com/*/blob/*"],
-      "js": ["content-script.js"],
-      "css": ["content-style.css"]
+      "matches": [
+        "https://github.com/*/blob/*"
+      ],
+      "js": [
+        "shared.js",
+        "content-script.js"
+      ],
+      "css": [
+        "content-style.css"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "icons": {

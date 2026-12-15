@@ -6,6 +6,7 @@ Unified interface for ticketing integrations (Jira, ServiceNow).
 from typing import Any
 from .jira_integration import JiraIntegration
 from .servicenow_integration import ServiceNowIntegration
+from .ticket_base import TicketClientProtocol
 
 
 class TicketManager:
@@ -16,7 +17,7 @@ class TicketManager:
 
     def __init__(self, system: str = "jira", **kwargs):
         self.system = system.lower()
-        self.ticket_client = None
+        self.ticket_client: TicketClientProtocol | None = None
 
         if self.system == "jira":
             self.ticket_client = JiraIntegration(
@@ -42,7 +43,8 @@ class TicketManager:
 
         return self.ticket_client.create_ticket(finding)
 
-    def update_ticket(self, ticket_id: str, status: str, comment: str | None = None) -> dict[str, Any]:
+    def update_ticket(self, ticket_id: str, status: str,
+                      comment: str | None = None) -> dict[str, Any]:
         """Update a ticket status."""
         if not self.ticket_client:
             return {"status": "failed", "error": "Ticket client not initialized"}

@@ -1,22 +1,27 @@
 """Configuration management for GitShield."""
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Callable
 
 try:
-    from dotenv import load_dotenv
+    from dotenv import load_dotenv as _load_dotenv
+    def load_dotenv_fn(env_file: Optional[str] = None) -> bool:
+        if env_file is not None:
+            return _load_dotenv(Path(env_file))
+        return _load_dotenv()
 except ImportError:
-    load_dotenv = None
+    def load_dotenv_fn(env_file: Optional[str] = None) -> bool:
+        return False
 
 
 class Config:
     """Central configuration for GitShield."""
 
     def __init__(self, env_file: Optional[str] = None) -> None:
-        if env_file and load_dotenv:
-            load_dotenv(env_file)
-        elif load_dotenv:
-            load_dotenv()
+        if env_file:
+            load_dotenv_fn(env_file)
+        else:
+            load_dotenv_fn()
 
         self.app_name = os.getenv("GITSHIELD_APP_NAME", "GitShield")
         self.app_version = os.getenv("GITSHIELD_APP_VERSION", "1.0.0")
@@ -36,7 +41,8 @@ class Config:
         self.github_request_timeout = int(os.getenv("GITHUB_REQUEST_TIMEOUT", "30"))
 
         self.enable_regex_detector = os.getenv("ENABLE_REGEX_DETECTOR", "true").lower() == "true"
-        self.enable_entropy_detector = os.getenv("ENABLE_ENTROPY_DETECTOR", "true").lower() == "true"
+        self.enable_entropy_detector = os.getenv(
+            "ENABLE_ENTROPY_DETECTOR", "true").lower() == "true"
         self.enable_ml_detector = os.getenv("ENABLE_ML_DETECTOR", "false").lower() == "true"
         self.entropy_threshold = float(os.getenv("ENTROPY_THRESHOLD", "3.5"))
         self.min_secret_length = int(os.getenv("MIN_SECRET_LENGTH", "8"))
@@ -60,7 +66,8 @@ class Config:
         self.stix_file_path = os.getenv("STIX_FILE_PATH", "")
         self.csv_import_path = os.getenv("CSV_IMPORT_PATH", "")
 
-        self.compliance_reports_enabled = os.getenv("COMPLIANCE_REPORTS_ENABLED", "true").lower() == "true"
+        self.compliance_reports_enabled = os.getenv(
+            "COMPLIANCE_REPORTS_ENABLED", "true").lower() == "true"
         self.data_retention_days = int(os.getenv("DATA_RETENTION_DAYS", "90"))
         self.audit_retention_days = int(os.getenv("AUDIT_RETENTION_DAYS", "365"))
 

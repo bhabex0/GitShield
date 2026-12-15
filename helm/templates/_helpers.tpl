@@ -51,3 +51,14 @@ ServiceAccount name
 {{- include "gitshield.fullname" . }}
 {{- end }}
 {{- end }}
+
+{{/*
+Shared SQLite PVC name
+*/}}
+{{- define "gitshield.pvcName" -}}
+{{- if .Values.persistence.existingClaim }}
+{{- .Values.persistence.existingClaim }}
+{{- else }}
+{{- include "gitshield.fullname" . }}-data
+{{- end }}
+{{- end }}

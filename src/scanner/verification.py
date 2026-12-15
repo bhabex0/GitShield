@@ -23,7 +23,10 @@ class SecretVerifier(ABC):
     """Base class for secret verifiers."""
 
     @abstractmethod
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         ...
 
 
@@ -37,10 +40,12 @@ class AWSKeyVerifier(SecretVerifier):
 
     provider = "aws"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         try:
             import boto3
-            from botocore.exceptions import ClientError
 
             client = boto3.client(
                 "sts",
@@ -79,13 +84,17 @@ class GitHubTokenVerifier(SecretVerifier):
 
     provider = "github"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         import requests
 
         try:
             resp = requests.get(
                 "https://api.github.com/user",
-                headers={"Authorization": f"Bearer {secret_value}", "User-Agent": "gitshield-verifier"},
+                headers={"Authorization": f"Bearer {secret_value}",
+                         "User-Agent": "gitshield-verifier"},
                 timeout=10,
             )
             if resp.status_code == 200:
@@ -118,7 +127,10 @@ class GenericVerifier(SecretVerifier):
 
     provider = "generic"
 
-    def verify(self, secret_value: str, context: dict[str, Any] | None = None) -> VerificationResult:
+    def verify(self,
+               secret_value: str,
+               context: dict[str,
+                             Any] | None = None) -> VerificationResult:
         return VerificationResult(
             secret_type="unknown",
             secret_value_redacted=secret_value[:4] + "****",

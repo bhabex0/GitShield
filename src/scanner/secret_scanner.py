@@ -14,7 +14,6 @@ import os
 import shutil
 import subprocess
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 
@@ -125,7 +124,8 @@ def run_gitleaks(
     if not gitleaks:
         return []
 
-    cmd = [gitleaks, "detect", "--source", source, "--report-format", "json", "--no-banner", "--no-color"]
+    cmd = [gitleaks, "detect", "--source", source,
+           "--report-format", "json", "--no-banner", "--no-color"]
     if config:
         cmd.extend(["--config", config])
     if extra_args:

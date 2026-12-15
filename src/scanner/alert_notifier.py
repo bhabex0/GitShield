@@ -4,16 +4,9 @@ Sends real-time alerts via email for all data leakage events,
 GitHub webhook events, and dark web correlations.
 """
 
-import smtplib
-import json
-import os
 from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from email.mime.application import MIMEApplication
-from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any
 from dataclasses import dataclass
-from pathlib import Path
 
 
 @dataclass
@@ -42,7 +35,9 @@ class AlertNotifier:
 
     def is_enabled(self) -> bool:
         """Check if alerting is enabled."""
-        return self.config.enabled and bool(self.config.smtp_user) and bool(self.config.smtp_password)
+        return self.config.enabled and bool(
+            self.config.smtp_user) and bool(
+            self.config.smtp_password)
 
     def send_alert(
         self,
@@ -338,6 +333,13 @@ class AlertNotifier:
     ) -> MIMEText:
         """Build dark web alert email."""
         matched_count = len(matched_findings) if matched_findings else 0
+
+        severity_colors = {
+            "critical": "#dc2626",
+            "high": "#ea580c",
+            "medium": "#d97706",
+            "low": "#65a30d",
+        }
 
         html_content = f"""
         <!DOCTYPE html>
