@@ -11,6 +11,27 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from abc import ABC, abstractmethod
 
+try:
+    import boto3
+    from botocore.exceptions import NoCredentialsError, PartialCredentialsError
+except ImportError:
+    boto3 = None
+
+try:
+    from google.cloud import secretmanager
+    from google.oauth2 import service_account
+except ImportError:
+    secretmanager = None
+    service_account = None
+
+try:
+    from azure.keyvault.secrets import SecretClient
+    from azure.identity import DefaultAzureCredential, ClientSecretCredential
+except ImportError:
+    SecretClient = None
+    DefaultAzureCredential = None
+    ClientSecretCredential = None
+
 logger = logging.getLogger(__name__)
 
 
@@ -171,7 +192,7 @@ class AWSSecretsScanner(CloudProviderScanner):
                 # Use the main detector to find secrets in the secret value
                 from ..detector import detect_text
                 from ..rules import builtin_rules
-                from ..scanner.config_validation import load_config
+                from ..main import load_config
 
                 config = load_config("src/config.example.yaml")
                 rules = config.get("detection", {}).get("rules", [])
@@ -281,7 +302,7 @@ class GCPSecretsScanner(CloudProviderScanner):
 
                 from ..detector import detect_text
                 from ..rules import builtin_rules
-                from ..scanner.config_validation import load_config
+                from ..main import load_config
 
                 config = load_config("src/config.example.yaml")
                 rules = config.get("detection", {}).get("rules", [])
@@ -384,7 +405,7 @@ class AzureKeyVaultScanner(CloudProviderScanner):
 
                 from ..detector import detect_text
                 from ..rules import builtin_rules
-                from ..scanner.config_validation import load_config
+                from ..main import load_config
 
                 config = load_config("src/config.example.yaml")
                 rules = config.get("detection", {}).get("rules", [])
@@ -489,6 +510,6 @@ class CloudSecretsOrchestrator:
 
 def create_cloud_orchestrator(config_path: str = "src/config.example.yaml") -> CloudSecretsOrchestrator:
     """Factory function to create cloud orchestrator."""
-    from ..config_validation import load_config
+    from ..main import load_config
     config = load_config(config_path)
     return CloudSecretsOrchestrator(config)
