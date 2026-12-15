@@ -53,3 +53,5 @@ Thumbs.db
 
 # Git
 .git/
+# Test artifacts (large files)
+test_findings.*
