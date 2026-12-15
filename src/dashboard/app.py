@@ -74,6 +74,38 @@ async def access_log_middleware(request, call_next):
         pass
     return response
 
+
+@app.middleware("http")
+async def security_headers_middleware(request, call_next):
+    """Add security headers to all responses."""
+    response = await call_next(request)
+    # Content Security Policy
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; "
+        "font-src 'self' data:; "
+        "connect-src 'self'; "
+        "frame-ancestors 'none'; "
+        "form-action 'self'; "
+        "base-uri 'self'; "
+        "object-src 'none'"
+    )
+    # Strict Transport Security
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    # X-Frame-Options
+    response.headers["X-Frame-Options"] = "DENY"
+    # X-Content-Type-Options
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # X-XSS-Protection
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    # Referrer Policy
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # Permissions Policy
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    return response
+
 # ============================================================================
 # PATHS & CONFIG
 # ==========================================================================
@@ -228,6 +260,89 @@ async def health():
         "version": "0.2.0",
         "database_exists": Path(db_path).exists(),
         "timestamp": datetime.utcnow().isoformat()
+    }
+
+
+@app.get("/api/health/detailed")
+async def health_detailed():
+    """Detailed health check with readiness and liveness probes."""
+    db_path = get_db_path()
+    db_exists = Path(db_path).exists()
+    
+    # Check database connectivity
+    db_healthy = False
+    db_error = None
+    if db_exists:
+        try:
+            conn = sqlite3.connect(str(db_path))
+            conn.execute("SELECT 1")
+            conn.close()
+            db_healthy = True
+        except Exception as e:
+            db_error = str(e)
+    
+    # Check disk space
+    try:
+        import shutil
+        disk_usage = shutil.disk_usage("/")
+        disk_free_gb = disk_usage.free / (1024**3)
+        disk_total_gb = disk_usage.total / (1024**3)
+        disk_healthy = disk_free_gb > 1.0  # At least 1GB free
+    except Exception:
+        disk_free_gb = 0
+        disk_total_gb = 0
+        disk_healthy = False
+    
+    # Overall status
+    overall_healthy = db_exists and db_healthy and disk_healthy
+    
+    return {
+        "status": "healthy" if overall_healthy else "unhealthy",
+        "service": "GitShield",
+        "version": "0.2.0",
+        "checks": {
+            "database": {
+                "status": "healthy" if db_exists and db_healthy else "unhealthy",
+                "exists": db_exists,
+                "connected": db_healthy,
+                "error": db_error
+            },
+            "disk": {
+                "status": "healthy" if disk_healthy else "unhealthy",
+                "free_gb": round(disk_free_gb, 2),
+                "total_gb": round(disk_total_gb, 2),
+                "healthy": disk_healthy
+            }
+        },
+        "timestamp": datetime.utcnow().isoformat()
+    }
+
+
+@app.get("/api/version")
+async def version():
+    """Get version and build information."""
+    import subprocess
+    try:
+        commit_hash = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL, text=True
+        ).strip()
+    except Exception:
+        commit_hash = "unknown"
+    
+    try:
+        build_date = subprocess.check_output(
+            ["git", "log", "-1", "--format=%ci", "HEAD"],
+            stderr=subprocess.DEVNULL, text=True
+        ).strip()
+    except Exception:
+        build_date = "unknown"
+    
+    return {
+        "version": "0.2.0",
+        "commit_hash": commit_hash,
+        "build_date": build_date,
+        "service": "GitShield"
     }
 
 
