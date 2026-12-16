@@ -1,0 +1,2 @@
+C:\Users\bhabe\Documents\PROJECTS\company-dmz-appliance\artifacts\payload\linux-x64\CompanyDmz.Guest.pdb
+C:\Users\bhabe\Documents\PROJECTS\company-dmz-appliance\artifacts\payload\linux-x64\CompanyDmz.Guest
