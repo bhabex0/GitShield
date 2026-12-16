@@ -1,57 +1,52 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
+# Security Audit Service
+security-audit-service/.coverage
+security-audit-service/.pytest_cache
+security-audit-service/src/security_audit_service.egg-info
+security-audit-service/src/**/__pycache__
+security-audit-service/src/**/*.pyc
+security-audit-service/__pycache__
+security-audit-service/*.pyc
+
+# Large binaries and build artifacts
+company-dmz-appliance/artifacts/
+company-dmz-appliance/src/**/bin/
+company-dmz-appliance/src/**/obj/
+
+# Submodules (external projects)
+android-cracker
+apk-pentest-platform
+github-leak-monitor
+mobile-pentest-toolkit
+
+# Other
+__pycache__
+*.pyc
+*.pyo
+*.pyd
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-parts/
-lib/
-lib64/
-src/var/
-sdist/
-var/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual environments
-venv/
-ENV/
-env/
-.venv/
-
-# IDE
-.idea/
-.vscode/
+env
+venv
+.env
+.vscode
+.idea
 *.swp
 *.swo
 *~
-
-# Data and logs
-data/
-logs/
-reports/
-*.db
-*.db-journal
-
-# Environment
-.env
-.secrets/
-
-# OS
 .DS_Store
 Thumbs.db
+*.log
+*.sqlite
+*.db
 
-# Docker
-.dockerignore
+# Large files
+*.exe
+*.dll
+*.so
+*.dylib
+*.bin
+*.img
+*.iso
 
-# Git
-.git/
-# Test artifacts (large files)
-test_findings.*
+# VAPT report
+vapt_report/evidence/
+vapt_report/__pycache__/
