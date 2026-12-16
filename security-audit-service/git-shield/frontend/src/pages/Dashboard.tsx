@@ -11,7 +11,8 @@ import {
   Zap,
   Shield,
   Bell,
-  TrendingDown,
+  ArrowUpRight,
+  ArrowDownRight,
 } from 'lucide-react';
 import { formatDistanceToNow, format, subHours, eachHourOfInterval } from 'date-fns';
 import { api } from '@/services/api';
@@ -32,16 +33,16 @@ const actionIcons: Record<string, React.ReactNode> = {
 };
 
 const severityColors = {
-  LOW: { bg: 'bg-info-dim', text: 'text-info', icon: Bell },
-  MED: { bg: 'bg-warning-dim', text: 'text-warning', icon: Shield },
-  HIGH: { bg: 'bg-danger-dim', text: 'text-danger', icon: AlertTriangle },
-  CRIT: { bg: 'bg-danger-dim animate-pulse', text: 'text-danger', icon: AlertTriangle },
+  LOW: { bg: 'bg-info-dim', text: 'text-info', icon: Bell, glow: 'text-info' },
+  MED: { bg: 'bg-warning-dim', text: 'text-warning', icon: Shield, glow: 'text-warning' },
+  HIGH: { bg: 'bg-danger-dim', text: 'text-danger', icon: AlertTriangle, glow: 'text-danger' },
+  CRIT: { bg: 'bg-danger-dim animate-pulse', text: 'text-danger', icon: AlertTriangle, glow: 'text-danger' },
 };
 
 function EventRow({ event }: { event: WebhookEvent }) {
   return (
-    <tr key={event.id} className="cursor-pointer hover:bg-bg-tertiary">
-      <td className="font-mono text-xs text-fg-secondary">
+    <tr key={event.id} className="cursor-pointer hover:bg-bg-tertiary transition-colors">
+      <td className="font-mono text-xs text-fg-tertiary">
         {formatDistanceToNow(new Date(event.timestamp), { addSuffix: true })}
       </td>
       <td>
@@ -60,13 +61,13 @@ function EventRow({ event }: { event: WebhookEvent }) {
         </div>
       </td>
       <td className="truncate max-w-[250px]">{event.repo.full_name}</td>
-      <td className="font-mono text-xs text-fg-secondary">
+      <td className="font-mono text-xs text-fg-tertiary">
         {event.ref ? event.ref.replace('refs/heads/', '') : event.commit_sha?.slice(0, 8) || '—'}
       </td>
-      <td className="font-mono text-xs text-fg-secondary">{event.ip_address}</td>
+      <td className="font-mono text-xs text-fg-tertiary">{event.ip_address}</td>
       <td>
         {event.forced ? (
-          <span className="badge badge-crit">YES</span>
+          <span className="badge badge-crit">FORCED</span>
         ) : (
           <span className="text-fg-muted text-xs">—</span>
         )}
@@ -190,24 +191,24 @@ export function Dashboard() {
   }
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 animate-fadeInUp">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="text-fg-secondary text-sm mt-1">
+          <p className="text-fg-tertiary text-sm mt-1">
             Security overview for the last {timeRange === '24h' ? '24 hours' : timeRange === '7d' ? '7 days' : '30 days'}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 border border-border rounded-lg p-1">
+          <div className="flex items-center gap-2 border border-border rounded-lg p-1 bg-bg-tertiary/50">
             {['24h', '7d', '30d'].map((range) => (
               <button
                 key={range}
                 onClick={() => setTimeRange(range as any)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                   timeRange === range
-                    ? 'bg-accent-dim text-accent'
-                    : 'text-fg-secondary hover:bg-bg-tertiary'
+                    ? 'bg-accent-dim text-accent shadow-glow'
+                    : 'text-fg-tertiary hover:bg-bg-tertiary'
                 }`}
               >
                 {range}
@@ -216,7 +217,7 @@ export function Dashboard() {
           </div>
           <div className="flex items-center gap-2">
             <span className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium ${connected ? 'text-success bg-success-dim' : 'text-danger bg-danger-dim'}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
               {connected ? 'Live' : 'Offline'}
             </span>
             <button className="btn-secondary btn-sm" onClick={fetchData} disabled={loading}>
@@ -229,15 +230,15 @@ export function Dashboard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((stat, i) => (
-          <div key={stat.label} className="card p-5 animate-slideIn" style={{ animationDelay: `${i * 100}ms` }}>
+          <div key={stat.label} className="card p-5 animate-fadeInUp" style={{ animationDelay: `${i * 100}ms` }}>
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-fg-secondary text-sm font-medium">{stat.label}</p>
+                <p className="text-fg-tertiary text-sm font-medium">{stat.label}</p>
                 <p className="text-2xl font-bold mt-1">{stat.value.toLocaleString()}</p>
                 <p className={`${stat.trendUp ? 'text-success' : 'text-danger'} text-xs mt-1 flex items-center gap-1`}>
-                  {stat.trendUp ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                  {stat.trendUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
                   <span>{stat.trend}</span>
-                  <span className="text-fg-muted">vs last period</span>
+                  <span className="text-fg-tertiary">vs last period</span>
                 </p>
               </div>
               <div className={`p-3 rounded-lg bg-opacity-10 ${stat.color}`}>
@@ -256,16 +257,17 @@ export function Dashboard() {
                 <BarChart2 className="w-5 h-5" />
                 Events by Hour
               </h2>
-              <span className="text-xs text-fg-muted">Last {timeRange === '24h' ? '24h' : timeRange === '7d' ? '7d' : '30d'}</span>
+              <span className="text-xs text-fg-tertiary">Last {timeRange === '24h' ? '24h' : timeRange === '7d' ? '7d' : '30d'}</span>
             </div>
             <div className="h-64 flex items-end gap-2 px-2">
               {eventsByHour.map((item, _i) => (
                 <div key={item.hour} className="flex-1 flex flex-col items-center gap-2">
                   <div
-                    className="w-full bg-gradient-to-t from-accent to-accent/20 rounded-t transition-all hover:from-accent/80"
+                    className="w-full bg-gradient-to-t from-accent to-accent/20 rounded-t transition-all hover:from-accent/80 cursor-pointer"
                     style={{ height: `${Math.max(4, (item.count / Math.max(1, Math.max(...eventsByHour.map(e => e.count)))) * 100)}%` }}
+                    title={`${item.count} events at ${item.hour}`}
                   />
-                  <span className="text-xs text-fg-muted font-mono">{item.hour}</span>
+                  <span className="text-xs text-fg-tertiary font-mono">{item.hour}</span>
                 </div>
               ))}
             </div>
@@ -292,7 +294,7 @@ export function Dashboard() {
                 <tbody>
                   {recentEvents.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-fg-muted">
+                      <td colSpan={7} className="py-12 text-center text-fg-tertiary">
                         No recent events
                       </td>
                     </tr>
@@ -314,7 +316,7 @@ export function Dashboard() {
                 <PieChart className="w-5 h-5" />
                 Alerts by Severity
               </h2>
-              <span className="text-xs text-fg-muted">Unacknowledged only</span>
+              <span className="text-xs text-fg-tertiary">Unacknowledged only</span>
             </div>
             <div className="h-48 flex items-end justify-center gap-4 px-2">
               {alertsBySeverity.map((item) => {
@@ -322,12 +324,12 @@ export function Dashboard() {
                 return (
                   <div key={item.severity} className="flex-1 flex flex-col items-center gap-2">
                     <div
-                      className={`w-full bg-gradient-to-t from-${sevColor.text} to-${sevColor.text}/20 rounded-t transition-all`}
+                      className={`w-full bg-gradient-to-t from-${sevColor.text} to-${sevColor.text}/20 rounded-t transition-all duration-300`}
                       style={{ height: `${Math.max(8, (item.count / Math.max(1, ...alertsBySeverity.map(a => a.count))) * 100)}%` }}
                     />
                     <div className="flex flex-col items-center gap-1">
                       <span className={`badge ${item.severity.toLowerCase()}`}>{item.severity}</span>
-                      <span className="text-xs font-mono text-fg-muted">{item.count}</span>
+                      <span className="text-xs font-mono text-fg-tertiary">{item.count}</span>
                     </div>
                   </div>
                 );
@@ -341,22 +343,22 @@ export function Dashboard() {
               Top Actions
             </h2>
             <div className="space-y-3">
-              {topActions.map((item, i) => (
+              {topActions.map((item, _i) => (
                 <div key={item.action} className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <span className="w-6 h-6 rounded-full bg-accent-dim flex items-center justify-center text-xs font-medium text-accent">
-                      {i + 1}
+                      {topActions.indexOf(item) + 1}
                     </span>
                     <span className="capitalize text-sm">{item.action.replace('_', ' ')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="flex-1 h-2 bg-bg-tertiary rounded-full overflow-hidden" style={{ width: '120px' }}>
                       <div
-                        className="h-full bg-accent rounded-full transition-all"
+                        className="h-full bg-accent rounded-full transition-all duration-500"
                         style={{ width: `${(item.count / (topActions[0]?.count || 1)) * 100}%` }}
                       />
                     </div>
-                    <span className="text-xs text-fg-secondary font-mono w-12 text-right">{item.count}</span>
+                    <span className="text-xs text-fg-tertiary font-mono w-12 text-right">{item.count}</span>
                   </div>
                 </div>
               ))}
@@ -377,7 +379,7 @@ export function Dashboard() {
                     </span>
                     <div>
                       <p className="font-medium text-sm">@{actor.login}</p>
-                      <p className="text-xs text-fg-secondary">{actor.count} events</p>
+                      <p className="text-xs text-fg-tertiary">{actor.count} events</p>
                     </div>
                   </div>
                 </div>
@@ -389,3 +391,5 @@ export function Dashboard() {
     </div>
   );
 }
+
+export default Dashboard;
