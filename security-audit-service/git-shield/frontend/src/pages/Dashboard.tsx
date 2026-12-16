@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Activity,
   AlertTriangle,
   Users,
   Globe,
   TrendingUp,
-  Clock,
   RefreshCw,
-  ExternalLink,
+  BarChart2,
+  PieChart,
+  Zap,
+  Shield,
+  Bell,
+  TrendingDown,
 } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, format, subHours, eachHourOfInterval } from 'date-fns';
 import { api } from '@/services/api';
 import { useWebSocket } from '@/context/WebSocketContext';
 import { useAlerts } from '@/context/AlertContext';
@@ -24,7 +28,52 @@ const actionIcons: Record<string, React.ReactNode> = {
   release: <TrendingUp className="w-4 h-4" />,
   member: <Users className="w-4 h-4" />,
   public: <Globe className="w-4 h-4" />,
+  force_push: <Zap className="w-4 h-4" />,
 };
+
+const severityColors = {
+  LOW: { bg: 'bg-info-dim', text: 'text-info', icon: Bell },
+  MED: { bg: 'bg-warning-dim', text: 'text-warning', icon: Shield },
+  HIGH: { bg: 'bg-danger-dim', text: 'text-danger', icon: AlertTriangle },
+  CRIT: { bg: 'bg-danger-dim animate-pulse', text: 'text-danger', icon: AlertTriangle },
+};
+
+function EventRow({ event }: { event: WebhookEvent }) {
+  return (
+    <tr key={event.id} className="cursor-pointer hover:bg-bg-tertiary">
+      <td className="font-mono text-xs text-fg-secondary">
+        {formatDistanceToNow(new Date(event.timestamp), { addSuffix: true })}
+      </td>
+      <td>
+        <span className="flex items-center gap-1.5">
+          {actionIcons[event.action] || <Activity className="w-4 h-4" />}
+          <span className="text-sm capitalize">{event.action.replace('_', ' ')}</span>
+          {event.forced && <span className="badge badge-crit">FORCED</span>}
+        </span>
+      </td>
+      <td>
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-full bg-accent-dim flex items-center justify-center text-xs font-medium text-accent">
+            {event.actor.login.charAt(0)}
+          </div>
+          <span className="font-medium">@{event.actor.login}</span>
+        </div>
+      </td>
+      <td className="truncate max-w-[250px]">{event.repo.full_name}</td>
+      <td className="font-mono text-xs text-fg-secondary">
+        {event.ref ? event.ref.replace('refs/heads/', '') : event.commit_sha?.slice(0, 8) || '—'}
+      </td>
+      <td className="font-mono text-xs text-fg-secondary">{event.ip_address}</td>
+      <td>
+        {event.forced ? (
+          <span className="badge badge-crit">YES</span>
+        ) : (
+          <span className="text-fg-muted text-xs">—</span>
+        )}
+      </td>
+    </tr>
+  );
+}
 
 export function Dashboard() {
   const { stats, connected } = useWebSocket();
@@ -33,12 +82,14 @@ export function Dashboard() {
   const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
   const [recentEvents, setRecentEvents] = useState<WebhookEvent[]>([]);
   const [recentAlerts, setRecentAlerts] = useState<Alert[]>([]);
+  const [timeRange, setTimeRange] = useState<'24h' | '7d' | '30d'>('24h');
 
   const fetchData = async () => {
     try {
+      const hours = timeRange === '24h' ? 24 : timeRange === '7d' ? 168 : 720;
       const [statsRes, eventsRes, alertsRes] = await Promise.all([
-        api.getStats(24),
-        api.getEvents({ page_size: 10 }),
+        api.getStats(hours),
+        api.getEvents({ page_size: 15 }),
         api.getAlerts({ page_size: 10, acknowledged: false }),
       ]);
       setDashboardStats(statsRes);
@@ -55,11 +106,45 @@ export function Dashboard() {
     fetchData();
     const interval = setInterval(fetchData, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [timeRange]);
 
   useEffect(() => {
     if (stats) setDashboardStats(stats);
   }, [stats]);
+
+  const eventsByHour = useMemo(() => {
+    const hours = timeRange === '24h' ? 24 : timeRange === '7d' ? 168 : 720;
+    const interval = eachHourOfInterval({
+      start: subHours(new Date(), hours),
+      end: new Date(),
+    });
+    const counts = new Map<string, number>();
+    recentEvents.forEach(e => {
+      const hour = format(new Date(e.timestamp), 'yyyy-MM-dd HH:00');
+      counts.set(hour, (counts.get(hour) || 0) + 1);
+    });
+    return interval.map(h => ({
+      hour: format(h, 'HH:00'),
+      count: counts.get(format(h, 'yyyy-MM-dd HH:00')) || 0,
+    }));
+  }, [recentEvents, timeRange]);
+
+  const alertsBySeverity = useMemo(() => {
+    const counts = { LOW: 0, MED: 0, HIGH: 0, CRIT: 0 };
+    recentAlerts.forEach(a => { counts[a.severity as keyof typeof counts]++; });
+    return Object.entries(counts).map(([severity, count]) => ({ severity, count }));
+  }, [recentAlerts]);
+
+  const topActions = useMemo(() => {
+    const counts = new Map<string, number>();
+    recentEvents.forEach(e => {
+      counts.set(e.action, (counts.get(e.action) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([action, count]) => ({ action, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+  }, [recentEvents]);
 
   const statCards = [
     {
@@ -68,6 +153,7 @@ export function Dashboard() {
       icon: Activity,
       color: 'text-info',
       trend: '+12%',
+      trendUp: true,
     },
     {
       label: 'Alerts (24h)',
@@ -75,6 +161,7 @@ export function Dashboard() {
       icon: AlertTriangle,
       color: 'text-warning',
       trend: '+5%',
+      trendUp: true,
     },
     {
       label: 'Unique Actors',
@@ -82,6 +169,7 @@ export function Dashboard() {
       icon: Users,
       color: 'text-success',
       trend: '+2%',
+      trendUp: true,
     },
     {
       label: 'Unique IPs',
@@ -89,156 +177,199 @@ export function Dashboard() {
       icon: Globe,
       color: 'text-info',
       trend: '-1%',
+      trendUp: false,
     },
   ];
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="loading-spinner w-8 h-8 border-3" />
+        <div className="loading-spinner-lg" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Dashboard</h1>
           <p className="text-fg-secondary text-sm mt-1">
-            Security overview for the last 24 hours
+            Security overview for the last {timeRange === '24h' ? '24 hours' : timeRange === '7d' ? '7 days' : '30 days'}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <span className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium ${connected ? 'text-success bg-success-dim' : 'text-danger bg-danger-dim'}`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            {connected ? 'Live' : 'Offline'}
-          </span>
-          <button className="btn-secondary btn-sm" onClick={fetchData} disabled={loading}>
-            <RefreshCw className="w-4 h-4" />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2 border border-border rounded-lg p-1">
+            {['24h', '7d', '30d'].map((range) => (
+              <button
+                key={range}
+                onClick={() => setTimeRange(range as any)}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                  timeRange === range
+                    ? 'bg-accent-dim text-accent'
+                    : 'text-fg-secondary hover:bg-bg-tertiary'
+                }`}
+              >
+                {range}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium ${connected ? 'text-success bg-success-dim' : 'text-danger bg-danger-dim'}`}>
+              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              {connected ? 'Live' : 'Offline'}
+            </span>
+            <button className="btn-secondary btn-sm" onClick={fetchData} disabled={loading}>
+              <RefreshCw className="w-4 h-4" />
+              Refresh
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((stat) => (
-          <div key={stat.label} className="card p-5">
+        {statCards.map((stat, i) => (
+          <div key={stat.label} className="card p-5 animate-slideIn" style={{ animationDelay: `${i * 100}ms` }}>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-fg-secondary text-sm font-medium">{stat.label}</p>
-                <p className="text-2xl font-bold mt-1">{stat.value}</p>
-                <p className="text-success text-xs mt-1">{stat.trend} vs last 24h</p>
+                <p className="text-2xl font-bold mt-1">{stat.value.toLocaleString()}</p>
+                <p className={`${stat.trendUp ? 'text-success' : 'text-danger'} text-xs mt-1 flex items-center gap-1`}>
+                  {stat.trendUp ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                  <span>{stat.trend}</span>
+                  <span className="text-fg-muted">vs last period</span>
+                </p>
               </div>
-              <div className={`p-2 rounded-lg bg-opacity-10 ${stat.color}`}>
-                <stat.icon className="w-5 h-5" />
+              <div className={`p-3 rounded-lg bg-opacity-10 ${stat.color}`}>
+                <stat.icon className="w-6 h-6" />
               </div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="card">
-          <div className="p-4 border-b border-border flex items-center justify-between">
-            <h2 className="font-semibold">Recent Events</h2>
-            <a href="/events" className="text-xs text-accent hover:underline flex items-center gap-1">
-              View all <ExternalLink className="w-3 h-3" />
-            </a>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          <div className="card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-semibold flex items-center gap-2">
+                <BarChart2 className="w-5 h-5" />
+                Events by Hour
+              </h2>
+              <span className="text-xs text-fg-muted">Last {timeRange === '24h' ? '24h' : timeRange === '7d' ? '7d' : '30d'}</span>
+            </div>
+            <div className="h-64 flex items-end gap-2 px-2">
+              {eventsByHour.map((item, _i) => (
+                <div key={item.hour} className="flex-1 flex flex-col items-center gap-2">
+                  <div
+                    className="w-full bg-gradient-to-t from-accent to-accent/20 rounded-t transition-all hover:from-accent/80"
+                    style={{ height: `${Math.max(4, (item.count / Math.max(1, Math.max(...eventsByHour.map(e => e.count)))) * 100)}%` }}
+                  />
+                  <span className="text-xs text-fg-muted font-mono">{item.hour}</span>
+                </div>
+              ))}
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Action</th>
-                  <th>Actor</th>
-                  <th>Repo</th>
-                  <th>IP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentEvents.length === 0 ? (
+
+          <div className="card p-6">
+            <h2 className="font-semibold mb-4 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5" />
+              Recent Events
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-fg-muted">
-                      No recent events
-                    </td>
+                    <th style={{ width: '140px' }}>Time</th>
+                    <th style={{ width: '120px' }}>Action</th>
+                    <th style={{ width: '180px' }}>Actor</th>
+                    <th>Repository</th>
+                    <th style={{ width: '150px' }}>Ref / Commit</th>
+                    <th style={{ width: '140px' }}>IP</th>
+                    <th style={{ width: '80px' }}>Forced</th>
                   </tr>
-                ) : (
-                  recentEvents.map((event) => (
-                    <tr key={event.id}>
-                      <td className="font-mono text-xs text-fg-secondary">
-                        {formatDistanceToNow(new Date(event.timestamp), { addSuffix: true })}
+                </thead>
+                <tbody>
+                  {recentEvents.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-fg-muted">
+                        No recent events
                       </td>
-                      <td>
-                        <span className="inline-flex items-center gap-1.5">
-                          {actionIcons[event.action] || <Activity className="w-4 h-4" />}
-                          <span className="text-sm capitalize">{event.action.replace('_', ' ')}</span>
-                          {event.forced && (
-                            <span className="badge badge-crit">FORCED</span>
-                          )}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-accent-dim flex items-center justify-center text-xs font-medium text-accent">
-                            {event.actor.login.charAt(0)}
-                          </div>
-                          <span className="text-sm font-medium">@{event.actor.login}</span>
-                        </div>
-                      </td>
-                      <td className="text-sm truncate max-w-[200px]">{event.repo.full_name}</td>
-                      <td className="font-mono text-xs text-fg-secondary">{event.ip_address}</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    recentEvents.map((event) => (
+                      <EventRow key={event.id} event={event} />
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <div className="card">
-          <div className="p-4 border-b border-border flex items-center justify-between">
-            <h2 className="font-semibold">Active Alerts</h2>
-            <a href="/alerts" className="text-xs text-accent hover:underline flex items-center gap-1">
-              View all <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-          <div className="divide-y divide-border">
-            {recentAlerts.length === 0 ? (
-              <div className="empty-state py-12">
-                <AlertTriangle className="w-12 h-12" />
-                <p className="mt-2">No active alerts</p>
-              </div>
-            ) : (
-              recentAlerts.map((alert) => (
-                <div key={alert.id} className="p-4 hover:bg-bg-tertiary cursor-pointer" onClick={() => window.location.href = `/alerts/${alert.id}`}>
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`badge ${alert.severity.toLowerCase()}`}>{alert.severity}</span>
-                        <span className="text-xs text-fg-secondary">
-                          {formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}
-                        </span>
-                      </div>
-                      <p className="font-medium text-sm">{alert.rule_detail}</p>
-                      <p className="text-xs text-fg-secondary mt-1 font-mono">{alert.message.split('\n')[0]}</p>
+        <div className="space-y-6">
+          <div className="card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-semibold flex items-center gap-2">
+                <PieChart className="w-5 h-5" />
+                Alerts by Severity
+              </h2>
+              <span className="text-xs text-fg-muted">Unacknowledged only</span>
+            </div>
+            <div className="h-48 flex items-end justify-center gap-4 px-2">
+              {alertsBySeverity.map((item) => {
+                const sevColor = severityColors[item.severity as keyof typeof severityColors];
+                return (
+                  <div key={item.severity} className="flex-1 flex flex-col items-center gap-2">
+                    <div
+                      className={`w-full bg-gradient-to-t from-${sevColor.text} to-${sevColor.text}/20 rounded-t transition-all`}
+                      style={{ height: `${Math.max(8, (item.count / Math.max(1, ...alertsBySeverity.map(a => a.count))) * 100)}%` }}
+                    />
+                    <div className="flex flex-col items-center gap-1">
+                      <span className={`badge ${item.severity.toLowerCase()}`}>{item.severity}</span>
+                      <span className="text-xs font-mono text-fg-muted">{item.count}</span>
                     </div>
-                    <Clock className="w-5 h-5 text-fg-muted flex-shrink-0 mt-1" />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="card p-6">
+            <h2 className="font-semibold mb-4 flex items-center gap-2">
+              <BarChart2 className="w-5 h-5" />
+              Top Actions
+            </h2>
+            <div className="space-y-3">
+              {topActions.map((item, i) => (
+                <div key={item.action} className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="w-6 h-6 rounded-full bg-accent-dim flex items-center justify-center text-xs font-medium text-accent">
+                      {i + 1}
+                    </span>
+                    <span className="capitalize text-sm">{item.action.replace('_', ' ')}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-2 bg-bg-tertiary rounded-full overflow-hidden" style={{ width: '120px' }}>
+                      <div
+                        className="h-full bg-accent rounded-full transition-all"
+                        style={{ width: `${(item.count / (topActions[0]?.count || 1)) * 100}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-fg-secondary font-mono w-12 text-right">{item.count}</span>
                   </div>
                 </div>
-              ))
-            )}
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
 
-      {dashboardStats && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="card p-5">
-            <h3 className="font-semibold mb-4">Top Actors</h3>
+          <div className="card p-6">
+            <h2 className="font-semibold mb-4 flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              Top Actors
+            </h2>
             <div className="space-y-3">
-              {dashboardStats.top_actors.slice(0, 5).map((actor, i) => (
+              {dashboardStats?.top_actors?.slice(0, 5).map((actor, i) => (
                 <div key={actor.login} className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <span className="w-6 h-6 rounded-full bg-accent-dim flex items-center justify-center text-xs font-medium text-accent">
@@ -253,28 +384,8 @@ export function Dashboard() {
               ))}
             </div>
           </div>
-
-          <div className="card p-5">
-            <h3 className="font-semibold mb-4">Events by Action</h3>
-            <div className="space-y-3">
-              {dashboardStats.events_by_action.slice(0, 5).map((item) => (
-                <div key={item.action} className="flex items-center justify-between">
-                  <span className="capitalize text-sm">{item.action.replace('_', ' ')}</span>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 bg-bg-tertiary rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-accent rounded-full transition-all"
-                        style={{ width: `${Math.max(10, (item.count / (dashboardStats.events_by_action[0]?.count || 1)) * 100)}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-fg-secondary font-mono w-12 text-right">{item.count}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
