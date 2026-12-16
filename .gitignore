@@ -1,25 +1,5 @@
-# Security Audit Service
-security-audit-service/.coverage
-security-audit-service/.pytest_cache
-security-audit-service/src/security_audit_service.egg-info
-security-audit-service/src/**/__pycache__
-security-audit-service/src/**/*.pyc
-security-audit-service/__pycache__
-security-audit-service/*.pyc
-
-# Large binaries and build artifacts
-company-dmz-appliance/artifacts/
-company-dmz-appliance/src/**/bin/
-company-dmz-appliance/src/**/obj/
-
-# Submodules (external projects)
-android-cracker
-apk-pentest-platform
-github-leak-monitor
-mobile-pentest-toolkit
-
-# Other
-__pycache__
+# Python
+__pycache__/
 *.pyc
 *.pyo
 *.pyd
@@ -38,15 +18,23 @@ Thumbs.db
 *.sqlite
 *.db
 
-# Large files
-*.exe
-*.dll
-*.so
-*.dylib
-*.bin
-*.img
-*.iso
+# Frontend
+security-audit-service/git-shield/frontend/node_modules/
+security-audit-service/git-shield/frontend/dist/
+security-audit-service/git-shield/frontend/package-lock.json
 
-# VAPT report
-vapt_report/evidence/
-vapt_report/__pycache__/
+# Other
+CyFI/
+EthernetSwitch.apk
+EthernetSwitch.apk.idsig
+gitshield_implementation_plan.md
+jarvis-ai/
+selfheal-agent/
+techhealth-8k-1.jpg
+techhealth-8k-2.jpg
+techhealth-8k-3.jpg
+techhealth-8k-4.jpg
+techhealth-8k-5.jpg
+uncensored-llm-studio/
+vapt-studio/
+vapt_report/
