@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="GitShield - Enterprise IRM & Data Leak Security Platform">
+<title>GitShield - Enterprise IRM & Data Leak Security Platform</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/dashboard_enhanced_v2.css">
+<!-- Chart.js for professional charts (vendored locally for CSP compliance) -->
+<script src="/static/chart.umd.min.js"></script>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<!-- Toast Container -->
+<div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- Auth Screen -->
+<div id="authScreen" class="auth-container" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="auth-brand-icon" aria-hidden="true">GLM</div>
+            <div class="auth-brand-text">GitShield</div>
+        </div>
+        <h1 id="authTitle" class="auth-title">Sign In</h1>
+        <p class="auth-subtitle">IRM Security Dashboard - Enter your bearer token to access the dashboard</p>
+        
+        <div class="auth-tabs" role="tablist" aria-label="Authentication method">
+            <button class="auth-tab active" role="tab" aria-selected="true" aria-controls="loginForm" id="tokenTab" onclick="switchAuthTab('token')">Bearer Token</button>
+        </div>
+        
+        <form id="loginForm" class="auth-form" role="tabpanel" aria-labelledby="tokenTab">
+            <div class="form-group">
+                <label class="form-label" for="tokenInput">Bearer Token</label>
+                <input type="password" id="tokenInput" class="form-input" placeholder="Enter bearer token" autocomplete="off" aria-describedby="tokenHelp">
+                <div id="tokenHelp" class="form-hint">Enter your GitShield bearer token. Demo tokens available below.</div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;">Sign In</button>
+        </form>
+        
+        <div class="form-footer">
+            <div class="creds-box" style="margin-top:24px;">
+                <div class="creds-title">Demo Credentials</div>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-analyst-token')"><b>irm-analyst-token</b> - Analyst</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-viewer-token')"><b>irm-viewer-token</b> - Viewer</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('api-service-token')"><b>api-service-token</b> - API Service</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-admin-token')"><b>irm-admin-token</b> - Admin</button>
+                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-super-admin-token')"><b>irm-super-admin-token</b> - Super Admin</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard App -->
+<div id="app" class="hidden dashboard-layout">
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    
+    <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main navigation">
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-icon" aria-hidden="true">GLM</div>
+            <div>
+                <div class="sidebar-brand-text">GitShield</div>
+                <div class="sidebar-brand-sub">IRM Dashboard</div>
+            </div>
+            <button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()" aria-label="Toggle sidebar" aria-expanded="false">
+                <span class="toggle-icon">â—€</span>
+            </button>
+        </div>
+
+        <div class="workspace-switcher" aria-label="Workspace switcher">
+            <div id="workspaceLabel" class="workspace-current">IRM Workspace</div>
+            <div id="workspaceSub" class="workspace-sub">Full IRM security workspace</div>
+            <div class="workspace-links">
+                <a id="wsLinkIrm" href="/IRM-dashboard">IRM</a>
+                <a id="wsLinkAnalyst" href="/Analyst-dashboard">Analyst</a>
+                <a id="wsLinkViewer" href="/viewer-dashboard">Viewer</a>
+                <a id="wsLinkMonitor" href="/monitor">Monitor</a>
+                <a id="wsLinkAdmin" href="/super-admin-dashboard" style="display:none;">Admin</a>
+            </div>
+        </div>
+        
+        <nav class="sidebar-nav" id="sidebarNav" aria-label="Dashboard sections">
+            <div class="nav-group-title">Monitoring</div>
+            <a href="#section-dashboard" class="nav-item active" onclick="showSection('dashboard', this)" data-section="dashboard">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                </span>
+                <span>Dashboard</span>
+            </a>
+            <a href="#section-findings" class="nav-item" onclick="showSection('findings', this)" data-section="findings">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                </span>
+                <span>Findings</span>
+                <span class="nav-badge" id="navBadgeFindings">0</span>
+            </a>
+            <a href="#section-findings-overview" class="nav-item" onclick="showSection('findings-overview', this)" data-section="findings-overview">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg></span>
+                <span>Findings Overview</span>
+            </a>
+            <a href="#section-darkweb" class="nav-item" onclick="showSection('darkweb', this)" data-section="darkweb">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></span>
+                <span>Dark Web</span>
+            </a>
+              <a href="#section-advanced-darkweb" class="nav-item" onclick="showSection('advanced-darkweb', this)" data-section="advanced-darkweb">
+                <span class="nav-icon" aria-hidden="true">&#128271;</span>
+                <span class="nav-label">Threat Tracking</span>
+                <span class="nav-badge" id="navBadgeAdvDarkweb">0</span>
+              </a>
+            <a href="#section-activity" class="nav-item" onclick="showSection('activity', this)" data-section="activity">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span>
+                <span>Activity</span>
+            </a>
+            <a href="#section-audit" class="nav-item" onclick="showSection('audit', this)" data-section="audit">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></span>
+                <span>Audit Trail</span>
+            </a>
+            <a href="#section-scans" class="nav-item" onclick="showSection('scans', this)" data-section="scans">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+                <span>Scans</span>
+            </a>
+            <a href="#section-history" class="nav-item" onclick="showSection('history', this)" data-section="history">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
+                <span>Scan History</span>
+            </a>
+
+            <div class="nav-group-title">Operations</div>
+            <a href="#section-incidents" class="nav-item" onclick="showSection('incidents', this)" data-section="incidents">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></span>
+                <span>Incidents</span>
+            </a>
+            <a href="#section-sla" class="nav-item" onclick="showSection('sla', this)" data-section="sla">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
+                <span>SLA &amp; Readiness</span>
+            </a>
+            <a href="#section-remediation" class="nav-item" onclick="showSection('remediation', this)" data-section="remediation">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
+                <span>Remediation</span>
+            </a>
+            <a href="#section-airemediation" class="nav-item" onclick="showSection('airemediation', this)" data-section="airemediation">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4z"></path></svg></span>
+                <span>AI Remediation</span>
+            </a>
+            <a href="#section-integrations" class="nav-item" onclick="showSection('integrations', this)" data-section="integrations">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></span>
+                <span>Integrations</span>
+            </a>
+            <a href="#section-sprintops" class="nav-item" onclick="showSection('sprintops', this)" data-section="sprintops">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"></polyline><line x1="12" y1="12" x2="12" y2="21"></line><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg></span>
+                <span>Sprint Scans &amp; Automation</span>
+            </a>
+            <a href="#section-rotation" class="nav-item" onclick="showSection('rotation', this)" data-section="rotation">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg></span>
+                <span>Rotation Playbook</span>
+            </a>
+            <a href="#section-pushprotection" class="nav-item" onclick="showSection('pushprotection', this)" data-section="pushprotection">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+                <span>Push Protection</span>
+            </a>
+            <a href="#section-clients" class="nav-item" onclick="showSection('clients', this)" data-section="clients">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg></span>
+                <span>Mobile &amp; Extension</span>
+            </a>
+            <a href="#section-devops" class="nav-item" onclick="showSection('devops', this)" data-section="devops">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6"></path><path d="M8 6l-6 6 6 6"></path></svg></span>
+                <span>CI/CD / API / SOC</span>
+            </a>
+            <a href="#section-suppression" class="nav-item" onclick="showSection('suppression', this)" data-section="suppression">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="4" x2="20" y2="20"></line><circle cx="12" cy="12" r="9"></circle></svg></span>
+                <span>Alert Suppression</span>
+            </a>
+
+            <div class="nav-group-title">Security &amp; Intelligence</div>
+            <a href="#section-rules" class="nav-item" onclick="showSection('rules', this)" data-section="rules"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span><span>Rules Catalog</span></a>
+            <a href="#section-policies" class="nav-item" onclick="showSection('policies', this)" data-section="policies"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></span><span>Policy Authoring</span></a>
+            <a href="#section-nhi" class="nav-item" onclick="showSection('nhi', this)" data-section="nhi"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><span>NHI Governance</span></a>
+            <a href="#section-postincident" class="nav-item" onclick="showSection('postincident', this)" data-section="postincident"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span><span>Post-Incident Review</span></a>
+            <a href="#section-evidence" class="nav-item" onclick="showSection('evidence', this)" data-section="evidence"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></span><span>Evidence &amp; SBOM</span></a>
+            <a href="#section-coverage" class="nav-item" onclick="showSection('coverage', this)" data-section="coverage"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path></svg></span><span>Coverage</span></a>
+            <a href="#section-observability" class="nav-item" onclick="showSection('observability', this)" data-section="observability"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line></svg></span><span>Observability</span></a>
+            <a href="#section-graph" class="nav-item" onclick="showSection('graph', this)" data-section="graph"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle></svg></span><span>Security Graph &amp; CIEM</span></a>
+            <a href="#section-vector" class="nav-item" onclick="showSection('vector', this)" data-section="vector"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span><span>Vector Search</span></a>
+            <a href="#section-ueba" class="nav-item" onclick="showSection('ueba', this)" data-section="ueba"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span>UEBA Streaming</span></a>
+            <a href="#section-ebpf" class="nav-item" onclick="showSection('ebpf', this)" data-section="ebpf"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span>eBPF Sensors</span></a>
+            <a href="#section-dspm" class="nav-item" onclick="showSection('dspm', this)" data-section="dspm"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg></span><span>DSPM Discovery</span></a>
+            <a href="#section-graph" class="nav-item" onclick="showSection('graph', this)" data-section="graph"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle></svg></span><span>Security Graph &amp; CIEM</span></a>
+            <a href="#section-vector" class="nav-item" onclick="showSection('vector', this)" data-section="vector"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span><span>Vector Search</span></a>
+            <a href="#section-ueba" class="nav-item" onclick="showSection('ueba', this)" data-section="ueba"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span>UEBA Streaming</span></a>
+            <a href="#section-ebpf" class="nav-item" onclick="showSection('ebpf', this)" data-section="ebpf"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span>eBPF Sensors</span></a>
+            <a href="#section-dspm" class="nav-item" onclick="showSection('dspm', this)" data-section="dspm"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34 9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg></span><span>DSPM Discovery</span></a>
+            <a href="#section-graph" class="nav-item" onclick="showSection('graph', this)" data-section="graph"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle></svg></span><span>Security Graph &amp; CIEM</span></a>
+            <a href="#section-vector" class="nav-item" onclick="showSection('vector', this)" data-section="vector"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span><span>Vector Search</span></a>
+            <a href="#section-ueba" class="nav-item" onclick="showSection('ueba', this)" data-section="ueba"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span>UEBA Streaming</span></a>
+            <a href="#section-ebpf" class="nav-item" onclick="showSection('ebpf', this)" data-section="ebpf"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span>eBPF Sensors</span></a>
+            <a href="#section-dspm" class="nav-item" onclick="showSection('dspm', this)" data-section="dspm"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34 9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg></span><span>DSPM Discovery</span></a>
+            <a href="#section-policies" class="nav-item" onclick="showSection('policies', this)" data-section="policies"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line></svg></span><span>Policy Authoring &amp; Rego Evaluation</span></a>
+            <a href="#section-airemediation" class="nav-item" onclick="showSection('airemediation', this)" data-section="airemediation"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l1.9 4.3L18 8l-4.1 1.7L12 14l-1.9-4.3L6 8l4.1-1.7L12 2z"></path><path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1L16 18l2.1-.9.9-2.1z"></path></svg></span><span>AI Remediation Planning</span></a>
+            <a href="#section-platform" class="nav-item" onclick="showSection('platform', this)" data-section="platform"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3"></path><path d="M9 17H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></span><span>Platform Integrations &amp; API</span></a>
+            <a href="#section-sprintops" class="nav-item" onclick="showSection('sprintops', this)" data-section="sprintops"><span class="nav-icon" aria-hidden="true">&#9881;</span><span>Enterprise Sprint Scans &amp; Automation</span></a>
+            <a href="#section-futuretech" class="nav-item" onclick="showSection('futuretech', this)" data-section="futuretech"><span class="nav-icon" aria-hidden="true">&#9889;</span><span>Future-Tech Security</span></a>
+
+            <div class="nav-group-title">Enterprise Security</div>
+            <a href="#section-secret-scanning" class="nav-item" onclick="showSection('secret-scanning', this)" data-section="secret-scanning">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+                <span>Secret Scanning</span>
+            </a>
+            <a href="#section-secret-rules" class="nav-item" onclick="showSection('secret-rules', this)" data-section="secret-rules">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></span>
+                <span>Detection Rules</span>
+            </a>
+            <a href="#section-custom-rules" class="nav-item" onclick="showSection('custom-rules', this)" data-section="custom-rules">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l1.9 4.3L18 8l-4.1 1.7L12 14l-1.9-4.3L6 8l4.1-1.7L12 2z"></path><path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1L16 18l2.1-.9.9-2.1z"></path></svg></span>
+                <span>Custom Rules Builder</span>
+            </a>
+            <a href="#section-git-history" class="nav-item" onclick="showSection('git-history', this)" data-section="git-history">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
+                <span>Git History Analysis</span>
+            </a>
+            <a href="#section-staged" class="nav-item" onclick="showSection('staged', this)" data-section="staged">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6"></path><path d="M8 6l-6 6 6 6"></path></svg></span>
+                <span>Staged Files (Pre-commit)</span>
+            </a>
+            <a href="#section-compliance-reporting" class="nav-item" onclick="showSection('compliance-reporting', this)" data-section="compliance-reporting">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span>
+                <span>Compliance &amp; Reporting</span>
+            </a>
+            <a href="#section-download-tracking" class="nav-item" onclick="showSection('download-tracking', this)" data-section="download-tracking">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+                <span>Download Tracking</span>
+            </a>
+            <a href="#section-leak-attribution" class="nav-item" onclick="showSection('leak-attribution', this)" data-section="leak-attribution">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span>
+                <span>Leak Attribution</span>
+            </a>
+            <a href="#section-enterprise-secrets" class="nav-item" onclick="showSection('enterprise-secrets', this)" data-section="enterprise-secrets">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+                <span>Enterprise Secrets</span>
+            </a>
+
+            <div class="nav-group-title">Administration</div>
+            <a href="#section-users" class="nav-item" onclick="showSection('users', this)" data-section="users">
+                <span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg></span><span class="nav-label">Users &amp; Teams</span></a>
+            <a href="#section-offboarded" class="nav-item" onclick="showSection('offboarded', this)" data-section="offboarded"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="11" x2="23" y2="11"></line></svg></span><span>Offboarded</span></a>
+            <a href="#section-settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 .33 1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 1 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span><span>Settings</span></a>
+            <a href="#section-compliance" class="nav-item" onclick="showSection('compliance', this)" data-section="compliance"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span><span>Compliance</span></a>
+            <a href="#section-pdfcoverage" class="nav-item" onclick="showSection('pdfcoverage', this)" data-section="pdfcoverage"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></span><span>Feature Cross-Check</span></a>
+            <a href="/super-admin-dashboard" class="nav-item" id="navSuperAdmin"><span class="nav-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l7 4v5c0 5-3 8-7 9-4-1-7-4-7-9V6l7-4z"></path></svg></span><span>Super Admin</span></a>
+        </nav>
+        
+        <div class="sidebar-footer">
+            <div class="user-badge">
+                <div class="user-dot" aria-hidden="true"></div>
+                <div class="user-text" id="sidebarUser">Demo User</div>
+            </div>
+            <button class="btn-logout" onclick="logout()">Sign Out</button>
+        </div>
+    </aside>
+
+    <main class="main-content" id="main-content" role="main">
+        <header class="main-header" role="banner">
+            <div class="header-left">
+                <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle sidebar" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <h1 class="page-title" id="pageTitle" style="margin:0;">Dashboard</h1>
+                        <span id="workspaceBadge" class="badge" style="background:var(--accent-subtle);color:var(--accent);border:1px solid rgba(0,212,255,0.18);font-size:11px;">IRM Workspace</span>
+                    </div>
+                    <p class="page-subtitle" id="pageSubtitle">Real-time data leakage monitoring overview</p>
+                </div>
+            </div>
+            
+            <div class="header-center">
+                <div class="global-search">
+                    <svg class="global-search-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="search" id="globalSearchInput" class="form-input" placeholder="Search findings, users, repos, incidents... (Ctrl+K)" aria-label="Global search" autocomplete="off">
+                    <kbd class="global-search-shortcut">Ctrl+K</kbd>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <div class="system-status" aria-live="polite">
+                    <span class="status-live-dot" aria-hidden="true"></span>
+                    <span id="systemStatusText">All systems operational</span>
+                </div>
+                <button class="btn btn-secondary notification-button" onclick="toggleNotifications()" aria-label="Notifications (0)" aria-expanded="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    <span class="notification-badge" id="notificationCount">0</span>
+                </button>
+                <div class="dropdown user-menu">
+                    <button class="user-button" onclick="toggleUserMenu()" aria-expanded="false" aria-haspopup="true">
+                        <div class="user-avatar" id="userAvatar">GLM</div>
+                        <span class="user-name" id="userName">Demo User</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="dropdown-menu" id="userDropdown" role="menu">
+                        <div class="dropdown-user-info">
+                            <div class="dropdown-user-name" id="ddUserName">Demo User</div>
+                            <div class="dropdown-user-email" id="ddUserEmail">demo@company.example</div>
+                            <span class="dropdown-user-role" id="ddUserRole">Analyst</span>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <button class="dropdown-item" onclick="showSection('settings')" role="menuitem">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 1 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 1 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                            <span>Settings</span>
+                        </button>
+                        <button class="dropdown-item" onclick="toggleTheme()" role="menuitem">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="23"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                            <span>Toggle Theme</span>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button class="dropdown-item danger" onclick="logout()" role="menuitem">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                            <span>Sign Out</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        
+        <div class="content-wrapper">
+            <!-- Dashboard Section -->
+            <section id="section-dashboard" class="section-content" aria-labelledby="dashboardTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="dashboardTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg></span> Dashboard</h2>
+                        <p class="section-subtitle">Real-time data leakage monitoring overview</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadDashboardData()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-6-6 9 9 0 0 0 6 6"></path></svg>
+                            Refresh
+                        </button>
+                        <button class="btn btn-primary btn-sm" onclick="triggerScan()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                            New Scan
+                        </button>
+                    </div>
+                </header>
+                
+                <div class="alert-banner" id="alertBanner" style="display:none;" role="alert">
+                    <div class="alert-icon" aria-hidden="true">!</div>
+                    <div class="alert-content">
+                        <strong id="alertStrong">ATTENTION:</strong>
+                        <span id="alertSpan">Critical findings require immediate IRM attention.</span>
+                    </div>
+                </div>
+                
+                <div class="metrics-grid" id="metricsGrid">
+                    <article class="metric-card">
+                        <div class="metric-label"><svg class="metric-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M7 16l4-8 4 5 3-7"></path></svg>Total Findings</div>
+                        <div class="metric-value" id="metricFindings">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label"><svg class="metric-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>Critical</div>
+                        <div class="metric-value" id="metricCritical" style="color: var(--danger);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label"><svg class="metric-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>High</div>
+                        <div class="metric-value" id="metricHigh" style="color: var(--warning);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label"><svg class="metric-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Medium</div>
+                        <div class="metric-value" id="metricMedium" style="color: var(--warning);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label"><svg class="metric-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>Dark Web Correlations</div>
+                        <div class="metric-value" id="metricDW" style="color: var(--info);">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label"><svg class="metric-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>Avg Risk Score</div>
+                        <div class="metric-value" id="metricAvgRisk" style="color: var(--purple);">0</div>
+                    </article>
+                </div>
+                
+                <article class="card feature-matrix-card">
+                    <header class="card-header">
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line></svg></span> Scan Staged Content</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="inline-form" style="margin-bottom:10px">
+                            <input id="pushFilePath" class="form-input" placeholder="File path (e.g. src/config.py)" value="sample.txt" aria-label="File path">
+                            <button class="btn btn-primary" onclick="runPushProtectionScan()">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+                                Scan Before Push
+                            </button>
+                        </div>
+                        <textarea id="pushContent" class="form-textarea" rows="10" placeholder="Paste code/content to scan before commit/push..." aria-label="Content to scan"></textarea>
+                        <div id="pushResult" class="form-hint"></div>
+                        <pre id="pushFindings" class="empty-state" style="text-align:left;max-height:300px;overflow:auto;margin-top:10px"></pre>
+                    </div>
+                </article>
+            </section>
+            
+            <!-- NEW: Enhanced Findings Overview Section -->
+            <section id="section-findings-overview" class="section-content hidden" aria-labelledby="findingsOverviewTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="findingsOverviewTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span> Findings Overview</h2>
+                        <p class="section-subtitle">Comprehensive findings overview with severity breakdown and risk scoring</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadFindingsOverview()">Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="exportFindingsOverview()">Export</button>
+                    </div>
+                </header>
+                
+                <div class="metrics-grid metrics-grid-large" id="findingsOverviewMetrics">
+                    <article class="metric-card metric-card-large metric-card-total">
+                        <div class="metric-label">Total Findings</div>
+                        <div class="metric-value" id="foMetricFindings">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        <div class="metric-progress">
+                            <div class="metric-progress-bg">
+                                <div class="metric-progress-fill" id="foProgressTotal" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-critical">
+                        <div class="metric-label">Critical</div>
+                        <div class="metric-value" id="foMetricCritical" style="color: var(--danger);">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-high">
+                        <div class="metric-label">High</div>
+                        <div class="metric-value" id="foMetricHigh" style="color: var(--warning);">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-medium">
+                        <div class="metric-label">Medium</div>
+                        <div class="metric-value" id="foMetricMedium" style="color: var(--medium);">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-low">
+                        <div class="metric-label">Low</div>
+                        <div class="metric-value" id="foMetricLow" style="color: var(--low);">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-darkweb">
+                        <div class="metric-label">Dark Web</div>
+                        <div class="metric-value" id="foMetricDW" style="color: var(--info);">0</div>
+                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                    </article>
+                </div>
+                
+                <!-- Recent Critical & High Findings Table -->
+                <div class="recent-findings-card">
+                    <header class="card-header">
+                        <h3 class="card-title">
+                            <span class="card-icon" aria-hidden="true">🔥</span>
+                            Recent Critical &amp; High Findings
+                        </h3>
+                        <div class="card-actions">
+                            <button class="btn btn-secondary btn-sm" onclick="showSection('findings')">View All Findings</button>
+                        </div>
+                    </header>
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table class="data-table" id="dashboardFindingsTable">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 10%">Severity</th>
+                                        <th style="width: 8%">Risk</th>
+                                        <th style="width: 16%">Repository</th>
+                                        <th style="width: 16%">File</th>
+                                        <th style="width: 14%">Rule</th>
+                                        <th style="width: 12%">User</th>
+                                        <th style="width: 14%">First Seen</th>
+                                        <th style="width: 10%">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboardFindingsBody">
+                                    <tr>
+                                        <td colspan="8" class="empty-state">
+                                            <span class="empty-icon">🔍</span>
+                                            <p class="empty-title">No critical or high findings</p>
+                                            <p class="empty-subtitle">Run a scan to detect data leakage</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Analytics Widgets -->
+                <div class="dashboard-analytics">
+                    <div class="widget-grid">
+                        <article class="widget widget-lg">
+                            <header class="widget-header">
+                                <div class="widget-title">
+                                    <span class="widget-icon" aria-hidden="true">📈</span>
+                                    Event Volume - 24h
+                                </div>
+                                <div class="widget-actions">
+                                    <button class="btn btn-ghost btn-sm active" data-range="24h" onclick="setChartRange(this, '24h')">24h</button>
+                                    <button class="btn btn-ghost btn-sm" data-range="7d" onclick="setChartRange(this, '7d')">7d</button>
+                                    <button class="btn btn-ghost btn-sm" data-range="30d" onclick="setChartRange(this, '30d')">30d</button>
+                                </div>
+                            </header>
+                            <div class="chart-container">
+                                <canvas id="chartVolume" aria-label="Event volume over time"></canvas>
+                            </div>
+                        </article>
+                        <article class="widget">
+                            <header class="widget-header">
+                                <div class="widget-title">Findings by Severity</div>
+                            </header>
+                            <div class="donut-chart">
+                                <canvas id="chartSevRing" aria-label="Findings distribution by severity"></canvas>
+                                <div class="donut-center">
+                                    <div class="donut-value" id="chartSevValue">0</div>
+                                    <div class="donut-label">Total</div>
+                                </div>
+                            </div>
+                            <div class="donut-legend" id="chartSevLegend"></div>
+                        </article>
+                        <article class="widget">
+                            <header class="widget-header">
+                                <div class="widget-title">Findings by Category</div>
+                            </header>
+                            <div class="donut-chart">
+                                <canvas id="chartCatRing" aria-label="Findings distribution by category"></canvas>
+                                <div class="donut-center">
+                                    <div class="donut-value" id="chartCatValue">0</div>
+                                    <div class="donut-label">Total</div>
+                                </div>
+                            </div>
+                            <div class="donut-legend" id="chartCatLegend"></div>
+                        </article>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Secret Scanning Section -->
+            <section id="section-secret-scanning" class="section-content hidden" aria-labelledby="secretScanningTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="secretScanningTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span> Secret Scanning</h2>
+                        <p class="section-subtitle">Multi-layer secret detection: Regex, Entropy, ML, Semantic analysis</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadSecretScanning()">Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="triggerSecretScan()">Run Scan</button>
+                    </div>
+                </header>
+                
+                <div class="metrics-grid metrics-grid-large" id="secretScanningMetrics">
+                    <article class="metric-card metric-card-large metric-card-critical">
+                        <div class="metric-label">Secrets Detected</div>
+                        <div class="metric-value" id="ssMetricSecrets">0</div>
+                        <div class="metric-progress">
+                            <div class="metric-progress-bg">
+                                <div class="metric-progress-fill" id="ssProgressSecrets" style="width: 0%;"></div>
+                            </div>
+                        </div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-high">
+                        <div class="metric-label">By Regex</div>
+                        <div class="metric-value" id="ssMetricRegex">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-medium">
+                        <div class="metric-label">By Entropy</div>
+                        <div class="metric-value" id="ssMetricEntropy">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-medium">
+                        <div class="metric-label">By ML Model</div>
+                        <div class="metric-value" id="ssMetricML">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-low">
+                        <div class="metric-label">By Semantic</div>
+                        <div class="metric-value" id="ssMetricSemantic">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-info">
+                        <div class="metric-label">False Positives</div>
+                        <div class="metric-value" id="ssMetricFP">0</div>
+                    </article>
+                </div>
+                
+                <div class="widget-grid">
+                    <article class="widget widget-lg">
+                        <header class="widget-header">
+                            <div class="widget-title">
+                                <span class="widget-icon" aria-hidden="true">📊</span>
+                                Detection Layers Breakdown
+                            </div>
+                            <div class="widget-actions">
+                                <button class="btn btn-ghost btn-sm active" data-layer="all" onclick="setLayerFilter(this, 'all')">All</button>
+                                <button class="btn btn-ghost btn-sm" data-layer="regex" onclick="setLayerFilter(this, 'regex')">Regex</button>
+                                <button class="btn btn-ghost btn-sm" data-layer="entropy" onclick="setLayerFilter(this, 'entropy')">Entropy</button>
+                                <button class="btn btn-ghost btn-sm" data-layer="ml" onclick="setLayerFilter(this, 'ml')">ML Model</button>
+                                <button class="btn btn-ghost btn-sm" data-layer="semantic" onclick="setLayerFilter(this, 'semantic')">Semantic</button>
+                            </div>
+                        </header>
+                        <div class="chart-container">
+                            <canvas id="chartLayers" aria-label="Detection layers breakdown"></canvas>
+                        </div>
+                    </article>
+                    <article class="widget">
+                        <header class="widget-header">
+                            <div class="widget-title">Top Secret Types</div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartSecretTypes" aria-label="Secret types distribution"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartSecTypesValue">0</div>
+                                <div class="donut-label">Total</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartSecTypesLegend"></div>
+                    </article>
+                    <article class="widget">
+                        <header class="widget-header">
+                            <div class="widget-title">Top Repositories</div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartTopRepos" aria-label="Top repositories by findings"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartTopReposValue">0</div>
+                                <div class="donut-label">Repos</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartTopReposLegend"></div>
+                    </article>
+                </div>
+            </section>
+            
+            <!-- NEW: Secret Scanning Rules Section -->
+            <section id="section-secret-rules" class="section-content hidden" aria-labelledby="secretRulesTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="secretRulesTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span> Detection Rules</h2>
+                        <p class="section-subtitle">Manage 2000+ built-in patterns and custom detection rules</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadSecretRules()">Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="openRuleBuilder()">Create Rule</button>
+                    </div>
+                </header>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="filters-bar">
+                            <input type="search" id="rulesSearch" class="form-input" placeholder="Search rules..." oninput="filterRules()">
+                            <select id="rulesCategoryFilter" class="form-select" onchange="filterRules()">
+                                <option value="">All Categories</option>
+                                <option value="cloud_provider">Cloud Provider</option>
+                                <option value="version_control">Version Control</option>
+                                <option value="ci_cd">CI/CD</option>
+                                <option value="database">Database</option>
+                                <option value="messaging">Messaging</option>
+                                <option value="payment">Payment</option>
+                                <option value="ai_ml">AI/ML</option>
+                                <option value="infrastructure">Infrastructure</option>
+                                <option value="monitoring">Monitoring</option>
+                                <option value="crm">CRM</option>
+                                <option value="crypto">Crypto</option>
+                                <option value="auth">Auth/OAuth</option>
+                                <option value="internal">Internal</option>
+                                <option value="generic">Generic</option>
+                            </select>
+                            <select id="rulesSeverityFilter" class="form-select" onchange="filterRules()">
+                                <option value="">All Severities</option>
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                                <option value="info">Info</option>
+                            </select>
+                        </div>
+                        <div id="rulesTableWrapper">
+                            <table class="data-table" id="rulesTable">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40px"><input type="checkbox" id="selectAllRules" onchange="toggleSelectAllRules(this)"></th>
+                                        <th>Pattern Name</th>
+                                        <th>Category</th>
+                                        <th>Severity</th>
+                                        <th>Pattern</th>
+                                        <th>Enabled</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rulesBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="rulesEmpty" class="empty-state" style="display:none;">
+                            <span class="empty-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+                            <p class="empty-title">No rules match your filters</p>
+                            <p class="empty-subtitle">Adjust filters or create a new rule</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Custom Rules Builder -->
+            <section id="section-custom-rules" class="section-content hidden" aria-labelledby="customRulesTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="customRulesTitle"><span class="section-icon" aria-hidden="true">&#128295;</span> Custom Rules Builder</h2>
+                        <p class="section-subtitle">Create custom detection rules with patterns, conditions, and actions</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-primary btn-sm" onclick="openRuleBuilder()">Create New Rule</button>
+                        <button class="btn btn-secondary btn-sm" onclick="exportCustomRules()">Export</button>
+                        <button class="btn btn-secondary btn-sm" onclick="importCustomRules()">Import</button>
+                    </div>
+                </header>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table class="data-table" id="customRulesTable">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40px"><input type="checkbox" id="selectAllCustomRules" onchange="toggleSelectAllCustomRules(this)"></th>
+                                        <th>Rule Name</th>
+                                        <th>Type</th>
+                                        <th>Severity</th>
+                                        <th>Status</th>
+                                        <th>Created By</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customRulesBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="customRulesEmpty" class="empty-state" style="display:none;">
+                            <span class="empty-icon" aria-hidden="true">&#128295;</span>
+                            <p class="empty-title">No custom rules yet</p>
+                            <p class="empty-subtitle">Create your first custom detection rule</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Git History Analysis Section -->
+            <section id="section-git-history" class="section-content hidden" aria-labelledby="gitHistoryTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="gitHistoryTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span> Git History Analysis</h2>
+                        <p class="section-subtitle">Analyze commit history, blame, and contributor activity for leak attribution</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadGitHistory()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="filters-bar">
+                            <input type="search" id="gitHistorySearch" class="form-input" placeholder="Search commits, authors..." aria-label="Search history">
+                            <select id="gitHistoryFilter" class="form-select" onchange="filterGitHistory()">
+                                <option value="">All</option>
+                                <option value="suspicious">Suspicious Commits</option>
+                                <option value="credential_cleanup">Credential Cleanup</force_push>Force Push</option>
+                                <option value="history_rewrite">History Rewrite</option>
+                            </select>
+                            <button class="btn btn-secondary btn-sm" onclick="loadGitHistory()">Refresh</button>
+                        </div>
+                        <div id="gitHistoryContent"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Staged Files Analysis (Pre-commit) -->
+            <section id="section-staged" class="section-content hidden" aria-labelledby="stagedTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="stagedTitle"><span class="section-icon" aria-hidden="true">&#128196;</span> Staged Files (Pre-commit)</h2>
+                        <p class="section-subtitle">Scan staged changes before commit - prevent secrets from entering history</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-primary btn-sm" onclick="scanStagedFiles()">Scan Staged</button>
+                        <button class="btn btn-secondary btn-sm" onclick="loadStagedFiles()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div id="stagedContent"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Compliance & Reporting Section -->
+            <section id="section-compliance-reporting" class="section-content hidden" aria-labelledby="complianceReportingTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="complianceReportingTitle"><span class="section-icon" aria-hidden="true">&#128203;</span> Compliance &amp; Reporting</h2>
+                        <p class="section-subtitle">Generate compliance reports, evidence packages, and audit trails</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-primary btn-sm" onclick="generateComplianceReport()">Generate Report</button>
+                        <button class="btn btn-secondary btn-sm" onclick="loadComplianceReports()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="metrics-grid metrics-grid-compact" id="complianceMetrics">
+                    <article class="metric-card">
+                        <div class="metric-label">GDPR</div>
+                        <div class="metric-value" id="compGDPR">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">SOC 2</div>
+                        <div class="metric-value" id="compSOC2">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">HIPAA</div>
+                        <div class="metric-value" id="compHIPAA">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">PCI DSS</div>
+                        <div class="metric-value" id="compPCI">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">ISO 27001</div>
+                        <div class="metric-value" id="compISO">0</div>
+                    </article>
+                    <article class="metric-card">
+                        <div class="metric-label">Reports Generated</div>
+                        <div class="metric-value" id="compReports">0</div>
+                    </article>
+                </div>
+                
+                <div class="card">
+                    <header class="card-header">
+                        <h3 class="card-title">Generated Reports</h3>
+                    </header>
+                    <div class="card-body">
+                        <div class="table-container">
+                            <table class="data-table" id="complianceReportsTable">
+                                <thead>
+                                    <tr>
+                                        <th>Framework</th>
+                                        <th>Date Range</th>
+                                        <th>Format</th>
+                                        <th>Status</th>
+                                        <th>Size</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="complianceReportsBody">
+                                    <tr>
+                                        <td colspan="6" class="empty-state">
+                                            <span class="empty-icon">&#128203;</span>
+                                            <p class="empty-title">No reports generated yet</p>
+                                            <p class="empty-subtitle">Generate your first compliance report</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Anonymous Download Tracking (Honeytoken-based) -->
+            <section id="section-download-tracking" class="section-content hidden" aria-labelledby="downloadTrackingTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="downloadTrackingTitle"><span class="section-icon" aria-hidden="true">&#128269;</span> Anonymous Download Tracking</h2>
+                        <p class="section-subtitle">Track anonymous repo downloads via honeytoken detection</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-primary btn-sm" onclick="createHoneytoken()">Create Honeytoken</button>
+                        <button class="btn btn-secondary btn-sm" onclick="loadHoneytokens()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="filters-bar">
+                            <button class="btn btn-primary btn-sm" onclick="createHoneytoken()">Create Honeytoken</button>
+                            <button class="btn btn-secondary btn-sm" onclick="loadHoneytokens()">Refresh</button>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table" id="honeytokensTable">
+                                <thead>
+                                    <tr>
+                                        <th>Honeytoken ID</th>
+                                        <th>Type</th>
+                                        <th>Placed In</th>
+                                        <th>Status</th>
+                                        <th>Triggered</th>
+                                        <th>Last Seen</th>
+                                        <th>IP/Location</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="honeytokensBody">
+                                    <tr>
+                                        <td colspan="8" class="empty-state">
+                                            <span class="empty-icon">&#128269;</span>
+                                            <p class="empty-title">No honeytokens deployed</p>
+                                            <p class="empty-subtitle">Deploy honeytokens to track anonymous downloads</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Leak Attribution Section -->
+            <section id="section-leak-attribution" class="section-content hidden" aria-labelledby="leakAttributionTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="leakAttributionTitle"><span class="section-icon" aria-hidden="true">&#128269;</span> Leak Attribution &amp; Forensics</h2>
+                        <p class="section-subtitle">Determine who leaked a specific file and track the leak path</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadLeakAttribution()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="filters-bar">
+                            <input type="search" id="attributionSearch" class="form-input" placeholder="Search by file, repo, user..." aria-label="Search attribution">
+                            <select id="attributionFilter" class="form-select" onchange="filterAttribution()">
+                                <option value="">All</option>
+                                <option value="resolved">Resolved</option>
+                                <option value="investigating">Investigating</option>
+                                <option value="suspected">Suspected</option>
+                            </select>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table" id="attributionTable">
+                                <thead>
+                                    <tr>
+                                        <th>File/Repo</th>
+                                        <th>Leak Type</th>
+                                        <th>Attributed To</th>
+                                        <th>Confidence</th>
+                                        <th>Leak Path</th>
+                                        <th>First Detected</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="attributionBody">
+                                    <tr>
+                                        <td colspan="8" class="empty-state">
+                                            <span class="empty-icon">&#128269;</span>
+                                            <p class="empty-title">No leak attribution data</p>
+                                            <p class="empty-subtitle">Run correlation analysis to find leak sources</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- NEW: Enterprise Secret Detection -->
+            <section id="section-enterprise-secrets" class="section-content hidden" aria-labelledby="enterpriseSecretsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="enterpriseSecretsTitle"><span class="section-icon" aria-hidden="true">&#128274;</span> Enterprise Secret Detection</h2>
+                        <p class="section-subtitle">Enterprise-grade secret detection with compliance reporting</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadEnterpriseSecrets()">Refresh</button>
+                    </div>
+                </header>
+                
+                <div class="metrics-grid metrics-grid-large" id="enterpriseSecretsMetrics">
+                    <article class="metric-card metric-card-large metric-card-critical">
+                        <div class="metric-label">Total Secrets</div>
+                        <div class="metric-value" id="esMetricTotal">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-critical">
+                        <div class="metric-label">Critical</div>
+                        <div class="metric-value" style="color: var(--danger);" id="esMetricCritical">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-high">
+                        <div class="metric-label">High</div>
+                        <div class="metric-value" style="color: var(--high);" id="esMetricHigh">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-medium">
+                        <div class="metric-label">Medium</div>
+                        <div class="metric-value" style="color: var(--medium);" id="esMetricMedium">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-low">
+                        <div class="metric-label">Low</div>
+                        <div class="metric-value" style="color: var(--low);" id="esMetricLow">0</div>
+                    </article>
+                    <article class="metric-card metric-card-large metric-card-info">
+                        <div class="metric-label">Compliance Score</div>
+                        <div class="metric-value" style="color: var(--purple);" id="esMetricCompliance">0%</div>
+                    </article>
+                </div>
+                
+                <div class="widget-grid">
+                    <article class="widget widget-lg">
+                        <header class="widget-header">
+                            <div class="widget-title">
+                                <span class="widget-icon" aria-hidden="true">&#128203;</span>
+                                Secrets by Type
+                            </div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartSecretTypes2" aria-label="Secret types distribution"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartSecTypesValue2">0</div>
+                                <div class="donut-label">Total</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartSecTypesLegend2"></div>
+                    </article>
+                    <article class="widget">
+                        <header class="widget-header">
+                            <div class="widget-title">Top Repositories</div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartTopRepos2" aria-label="Top repositories by secrets"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartTopReposValue2">0</div>
+                                <div class="donut-label">Repos</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartTopReposLegend2"></div>
+                    </article>
+                    <article class="widget">
+                        <header class="widget-header">
+                            <div class="widget-title">Compliance Coverage</div>
+                        </header>
+                        <div class="donut-chart">
+                            <canvas id="chartCompliance" aria-label="Compliance framework coverage"></canvas>
+                            <div class="donut-center">
+                                <div class="donut-value" id="chartCompValue">0%</div>
+                                <div class="donut-label">Covered</div>
+                            </div>
+                        </div>
+                        <div class="donut-legend" id="chartCompLegend"></div>
+                    </article>
+                </div>
+            </section>
+            
+            <!-- Existing sections (Findings, Dark Web, etc.) remain unchanged -->
+            <section id="section-findings" class="section-content hidden" aria-labelledby="findingsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="findingsTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span> Findings</h2>
+                        <p class="section-subtitle">Search, filter, and triage data leakage findings</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadFindings()">Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="exportFindings()">Export</button>
+                    </div>
+                </header>
+                <div class="card">
+                    <div class="card-body">
+                        <div class="filters-bar">
+                            <input type="search" id="findingsSearch" class="form-input" placeholder="Search findings..." oninput="filterFindings()">
+                            <select id="findingsSeverityFilter" class="form-select" onchange="filterFindings()">
+                                <option value="">All Severities</option>
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                            <select id="findingsStatusFilter" class="form-select" onchange="filterFindings()">
+                                <option value="">All Statuses</option>
+                                <option value="open">Open</option>
+                                <option value="triaged">Triaged</option>
+                                <option value="resolved">Resolved</option>
+                                <option value="dismissed">Dismissed</option>
+                            </select>
+                        </div>
+                        <div id="findingsTableWrapper">
+                            <table class="data-table" id="findingsTable">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th><th>Severity</th><th>Type</th><th>File</th><th>Repo</th><th>Line</th><th>Status</th><th>Detected</th><th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="findingsBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="findingsEmpty" class="empty-state" style="display:none;">
+                            <span class="empty-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line></svg></span>
+                            <p class="empty-title">No findings match your filters</p>
+                            <p class="empty-subtitle">Run a scan or adjust filters</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Dark Web Section (enhanced) -->
+            <section id="section-darkweb" class="section-content hidden" aria-labelledby="darkwebTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="darkwebTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></span> Dark Web Intelligence</h2>
+                        <p class="section-subtitle">Threat intelligence correlation, actor profiling, and attack attribution</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadDarkWeb()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-6-6 9 9 0 0 0 6 6"></path></svg> Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="openDarkWebImport()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Import Intel</button>
+                        <button class="btn btn-secondary btn-sm" onclick="correlateDarkWeb()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> Correlate All</button>
+                    </div>
+                </header>
+                
+                <!-- Dark Web Stats Bar -->
+                <div class="darkweb-header animate-fade-in">
+                  <div class="darkweb-stats">
+                    <div class="darkweb-stat animate-scale-in stagger-1">
+                      <div class="darkweb-stat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
+                      <div><div class="darkweb-stat-value" id="dwStatTotal">0</div><div class="darkweb-stat-label">Total Alerts</div></div>
+                    </div>
+                    <div class="darkweb-stat animate-scale-in stagger-2">
+                      <div class="darkweb-stat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></div>
+                      <div><div class="darkweb-stat-value" id="dwStatCritical">0</div><div class="darkweb-stat-label">Critical</div></div>
+                    </div>
+                    <div class="darkweb-stat animate-scale-in stagger-3">
+                      <div class="darkweb-stat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line></svg></div>
+                      <div><div class="darkweb-stat-value" id="dwStatMatched">0</div><div class="darkweb-stat-label">Matched</div></div>
+                    </div>
+                    <div class="darkweb-stat animate-scale-in stagger-4">
+                      <div class="darkweb-stat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></div>
+                      <div><div class="darkweb-stat-value" id="dwStatNew">0</div><div class="darkweb-stat-label">New 24h</div></div>
+                    </div>
+                    <div class="darkweb-stat animate-scale-in stagger-5">
+                      <div class="darkweb-stat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle></svg></div>
+                      <div><div class="darkweb-stat-value" id="dwStatActors">0</div><div class="darkweb-stat-label">Actors Tracked</div></div>
+                    </div>
+                  </div>
+                  <div class="darkweb-actions">
+                    <button class="btn btn-primary btn-sm" onclick="openDarkWebImport()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Import Intel</button>
+                    <button class="btn btn-secondary btn-sm" onclick="correlateDarkWeb()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg> Correlate All</button>
+                    <button class="btn btn-secondary btn-sm" onclick="loadDarkWeb()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-6-6 9 9 0 0 0 6 6"></path></svg> Refresh</button>
+                    <button class="btn btn-secondary btn-sm" onclick="openThreatActorModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Threat Actors</button>
+                  </div>
+                </div>
+                
+                <!-- Threat Feed Live -->
+                <div class="threat-feed-card animate-slide-in-top">
+                  <div class="threat-feed-header">
+                    <div class="threat-feed-title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"></path><path d="M2 12h20"></path><path d="M12 2v20"></path></svg> Live Threat Feed</div>
+                    <span class="threat-feed-live">LIVE</span>
+                  </div>
+                  <div class="threat-feed-list" id="threatFeedList">
+                    <div class="empty-state" style="padding:24px;">
+                      <span class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"></path><path d="M2 12h20"></path><path d="M12 2v20"></path></svg></span>
+                      <p class="empty-title">No live threats</p>
+                      <p class="empty-subtitle">Import threat intelligence to activate live feed</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- Main Content Grid -->
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:16px;">
+                  <!-- Threat Actor Panel -->
+                  <div class="threat-actor-card animate-slide-in-left">
+                    <div class="threat-actor-header">
+                      <div class="threat-actor-avatar" id="taAvatar">?</div>
+                      <div class="threat-actor-info">
+                        <div class="threat-actor-name" id="taName">Select an actor</div>
+                        <div class="threat-actor-aliases" id="taAliases">Click on an actor from the table to view profile</div>
+                        <div class="threat-actor-meta" id="taMeta"></div>
+                      </div>
+                      <div class="threat-actor-confidence" id="taConfidence">Confidence: <span id="taConfidenceValue">--</span></div>
+                    </div>
+                    <div class="threat-actor-body">
+                      <div class="threat-actor-section">
+                        <div class="threat-actor-section-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg> MITRE ATT&amp;CK TTPs</div>
+                        <div class="ttp-grid" id="taTTPs"><span class="text-dim">Select an actor to view TTPs</span></div>
+                      </div>
+                      <div class="threat-actor-section">
+                        <div class="threat-actor-section-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg> Infrastructure</div>
+                        <div class="infrastructure-list" id="taInfra"><span class="text-dim">Select an actor to view infrastructure</span></div>
+                      </div>
+                      <div class="threat-actor-section">
+                        <div class="threat-actor-section-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg> Victimology</div>
+                        <div class="victimology-chart" id="taVictimology"><span class="text-dim">Select an actor to view victimology</span></div>
+                      </div>
+                      <div class="threat-actor-section">
+                        <div class="threat-actor-section-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></path><polyline points="12 6 12 12 16 14"></path></svg> Campaign Timeline</div>
+                        <div class="timeline-enterprise" id="taTimeline"><span class="text-dim">Select an actor to view campaign timeline</span></div>
+                      </div>
+                      <div class="export-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="exportThreatActorSTIX()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export STIX</button>
+                        <button class="btn btn-secondary btn-sm" onclick="exportThreatActorMISP()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export MISP</button>
+                        <button class="btn btn-secondary btn-sm" onclick="exportThreatActorCSV()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export CSV</button>
+                        <button class="btn btn-secondary btn-sm" onclick="exportThreatActorYARA()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export YARA</button>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <!-- Correlation Results & Threat Feed -->
+                  <div style="display:flex; flex-direction:column; gap:16px;">
+                    <div class="correlation-results animate-fade-in" id="correlationResults" style="display:none;">
+                      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
+                        <div style="display:flex; align-items:center; gap:8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg><strong>Correlation Results</strong></div>
+                        <button class="btn btn-secondary btn-sm" onclick="hideCorrelationResults()">Dismiss</button>
+                      </div>
+                      <div class="correlation-summary">
+                        <div class="correlation-stat matched"><div class="correlation-stat-value" id="corrMatched">0</div><div class="correlation-stat-label">Matched Findings</div></div>
+                        <div class="correlation-stat unmatched"><div class="correlation-stat-value" id="corrUnmatched">0</div><div class="correlation-stat-label">Unmatched Alerts</div></div>
+                        <div class="correlation-stat new"><div class="correlation-stat-value" id="corrNew">0</div><div class="correlation-stat-label">New Correlations</div></div>
+                      </div>
+                      <div style="max-height:300px; overflow:auto;">
+                        <table class="data-table" id="corrTable">
+                          <thead><tr><th>Alert ID</th><th>Type</th><th>Matched Finding</th><th>Confidence</th><th>Reason</th></tr></thead>
+                          <tbody id="corrTableBody"></tbody>
+                        </table>
+                      </div>
+                    </div>
+  
+                    <!-- Threat Feed Live -->
+                    <div class="threat-feed-card animate-slide-in-top" id="threatFeedCard">
+                      <div class="threat-feed-header">
+                        <div class="threat-feed-title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"></path><path d="M2 12h20"></path><path d="M12 2v20"></path></svg> Live Threat Feed</div>
+                        <span class="threat-feed-live">LIVE</span>
+                      </div>
+                      <div class="threat-feed-list" id="threatFeedListLive">
+                        <div class="empty-state" style="padding:24px;">
+                          <span class="empty-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"></path><path d="M2 12h20"></path><path d="M12 2v20"></path></svg></span>
+                          <p class="empty-title">No live threats</p>
+                          <p class="empty-subtitle">Import threat intelligence to activate live feed</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+  
+                <!-- Main Table -->
+                <div class="darkweb-table-container animate-fade-in">
+                  <table class="darkweb-table" id="dwTable">
+                    <thead>
+                      <tr>
+                        <th>Provider</th>
+                        <th>Alert ID</th>
+                        <th>Type</th>
+                        <th>Matched Finding</th>
+                        <th>Confidence</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dwTableBody">
+                      <tr>
+                        <td colspan="6">
+                          <div class="empty-state" style="padding:32px; margin:0;">
+                            <span class="empty-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></span>
+                            <p class="empty-title">No dark web alerts</p>
+                            <p class="empty-subtitle">Import threat intelligence to enable correlation</p>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+  
+                <!-- Import Wizard Modal -->
+                <div class="modal-backdrop hidden" id="darkWebImportModal" role="dialog" aria-modal="true" aria-labelledby="dwImportTitle">
+                  <div class="modal import-wizard" style="max-width:720px;">
+                    <header class="modal-header">
+                      <h3 class="modal-title" id="dwImportTitle">Import Threat Intelligence</h3>
+                      <button class="modal-close" onclick="closeDarkWebImportModal()" aria-label="Close">&times;</button>
+                    </header>
+                    <div class="modal-body">
+                      <div class="import-step active" id="dwImportStep1">
+                        <h3 style="margin:0 0 8px;font-size:16px;color:var(--text-primary);">Select Import Format</h3>
+                        <p style="margin:0 0 20px;font-size:13px;color:var(--text-muted);">Choose the format of your threat intelligence data</p>
+                        <div class="import-format-options">
+                          <div class="import-format-card csv" data-format="csv" onclick="selectImportFormat(this)">
+                            <div class="import-format-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="10" y2="9.01"></line></svg></div>
+                            <div class="import-format-name">CSV</div>
+                            <div class="import-format-desc">Comma-separated values with headers</div>
+                          </div>
+                          <div class="import-format-card misp" data-format="misp" onclick="selectImportFormat(this)">
+                            <div class="import-format-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg></div>
+                            <div class="import-format-name">MISP JSON</div>
+                            <div class="import-format-desc">MISP event or event list JSON</div>
+                          </div>
+                          <div class="import-format-card stix" data-format="stix" onclick="selectImportFormat(this)">
+                            <div class="import-format-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></div>
+                            <div class="import-format-name">STIX 2.1</div>
+                            <div class="import-format-desc">STIX 2.1 bundle or objects</div>
+                          </div>
+                        </div>
+                        <div class="form-group">
+                          <label class="form-label">Paste your threat intelligence data</label>
+                          <textarea id="dwImportContent" class="form-textarea import-textarea" placeholder="Paste your CSV, MISP JSON, or STIX 2.1 content here..."></textarea>
+                        </div>
+                        <div class="import-preview" id="importPreview" style="display:none;"></div>
+                      </div>
+                      
+                      <div class="import-step" id="dwImportStep2">
+                        <h3 style="margin:0 0 8px;font-size:16px;color:var(--text-primary);">Preview &amp; Confirm</h3>
+                        <p style="margin:0 0 20px;font-size:13px;color:var(--text-muted);">Review the parsed indicators before importing</p>
+                        <div class="import-preview" id="importPreview2"></div>
+                      </div>
+                    </div>
+                    <footer class="modal-footer">
+                      <button class="btn btn-secondary" onclick="prevImportStep()">Previous</button>
+                      <button class="btn btn-primary" onclick="nextImportStep()">Next</button>
+                      <button class="btn btn-primary" id="dwImportSubmit" style="display:none;" onclick="submitDarkWebImport()">Import Intelligence</button>
+                    </footer>
+                  </div>
+                </div>
+  
+                <!-- Threat Actor Modal -->
+                <div class="modal-backdrop hidden" id="threatActorModal" role="dialog" aria-modal="true" aria-labelledby="taModalTitle">
+                  <div class="modal" style="max-width:800px;">
+                    <header class="modal-header">
+                      <h3 class="modal-title" id="taModalTitle">Threat Actor Profile</h3>
+                      <button class="modal-close" onclick="closeThreatActorModal()" aria-label="Close">&times;</button>
+                    </header>
+                    <div class="modal-body" style="max-height:70vh;">
+                      <div id="taModalContent">
+                        <div class="empty-state" style="padding:32px;">
+                          <span class="empty-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg></span>
+                          <p class="empty-title">No actor selected</p>
+                          <p class="empty-subtitle">Click on an actor from the Dark Web table to view their profile</p>
+                        </div>
+                      </div>
+                    </div>
+                    <footer class="modal-footer">
+                      <button class="btn btn-secondary" onclick="closeThreatActorModal()">Close</button>
+                      <button class="btn btn-primary" onclick="exportSelectedActorSTIX()">Export STIX</button>
+                    </footer>
+                  </div>
+                </div>
+            </section>
+            
+            <!-- Advanced Dark Web Section -->
+            <section id="section-advanced-darkweb" class="section-content hidden" aria-labelledby="advancedDarkwebTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="advancedDarkwebTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM10 12v8l2 2 2-2v-8z"/></svg></span> Advanced Threat Tracking</h2>
+                        <p class="section-subtitle">MITRE ATT&amp;CK mapping, IOC relationships, campaign phases, threat feed management, and advanced attribution</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadAdvancedDarkWeb()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-6-6 9 9 0 0 1 6 6z"></path></svg> Refresh</button>
+                        <button class="btn btn-secondary btn-sm" onclick="loadMITRETechniques()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19H4L2 7V4l7-3 7 3v3z"/></svg> MITRE ATT&amp;CK</button>
+                        <button class="btn btn-secondary btn-sm" onclick="loadIOCRelationships()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg> IOC Relationships</button>
+                        <button class="btn btn-secondary btn-sm" onclick="loadThreatFeedSources()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/></svg> Threat Feeds</button>
+                    </div>
+                </header>
+  
+                <!-- Tabs for advanced views -->
+                <div class="settings-tabs" role="tablist" style="margin-bottom:16px;">
+                    <button class="settings-tab active" role="tab" aria-selected="true" data-settings-tab="adv-actors" onclick="showAdvDarkWebTab('adv-actors', this)">Actor Infrastructure</button>
+                    <button class="settings-tab" role="tab" aria-selected="false" data-settings-tab="adv-victims" onclick="showAdvDarkWebTab('adv-victims', this)">Victimology</button>
+                    <button class="settings-tab" role="tab" aria-selected="false" data-settings-tab="adv-campaign-targets" onclick="showAdvDarkWebTab('adv-campaign-targets', this)">Campaign Targets</button>
+                    <button class="settings-tab" role="tab" aria-selected="false" data-settings-tab="adv-attribution" onclick="showAdvDarkWebTab('adv-attribution', this)">Attribution Scores</button>
+                    <button class="settings-tab" role="tab" aria-selected="false" data-settings-tab="adv-hunting" onclick="showAdvDarkWebTab('adv-hunting', this)">Threat Hunting</button>
+                    <button class="settings-tab" role="tab" aria-selected="false" data-settings-tab="adv-playbooks" onclick="showAdvDarkWebTab('adv-playbooks', this)">Playbook Executions</button>
+                    <button class="settings-tab" role="tab" aria-selected="false" data-settings-tab="adv-landscape" onclick="showAdvDarkWebTab('adv-landscape', this)">Landscape Metrics</button>
+                </div>
+  
+                <!-- Actor Infrastructure -->
+                <div class="settings-panel" id="adv-actors" data-settings-pane="adv-actors" role="tabpanel">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Actor Infrastructure</h3></header>
+                        <div class="card-body">
+                            <div class="filters-bar">
+                                <input type="text" id="advActorInfraSearch" class="form-input" placeholder="Search infrastructure..." aria-label="Search infrastructure">
+                                <button class="btn btn-secondary btn-sm" onclick="loadActorInfrastructure()">Filter</button>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table" id="advActorInfraTable">
+                                    <thead><tr><th>Actor</th><th>Type</th><th>Value</th><th>First Seen</th><th>Last Seen</th><th>Confidence</th><th>Status</th><th>Source</th></tr></thead>
+                                    <tbody id="advActorInfraBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+  
+                <!-- Victimology -->
+                <div class="settings-panel" id="adv-victims" data-settings-pane="adv-victims" role="tabpanel" style="display:none;">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Actor Victimology</h3></header>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table class="data-table" id="advVictimTable">
+                                    <thead><tr><th>Actor</th><th>Type</th><th>Name</th><th>Sector</th><th>Country</th><th>Impact</th><th>First Compromised</th><th>Last Compromised</th></tr></thead>
+                                    <tbody id="advVictimBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+  
+                <!-- Campaign Targets -->
+                <div class="settings-panel" id="adv-campaign-targets" data-settings-pane="adv-campaign-targets" role="tabpanel" style="display:none;">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Campaign Targets</h3></header>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table class="data-table" id="advCampaignTargetTable">
+                                    <thead><tr><th>Campaign</th><th>Type</th><th>Target</th><th>Sector</th><th>Country</th><th>Priority</th><th>Status</th></tr></thead>
+                                    <tbody id="advCampaignTargetBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+  
+                <!-- Attribution Scores -->
+                <div class="settings-panel" id="adv-attribution" data-settings-pane="adv-attribution" role="tabpanel" style="display:none;">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Attribution Scores</h3></header>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table class="data-table" id="advAttributionTable">
+                                    <thead><tr><th>Actor</th><th>Score Type</th><th>Score</th><th>Confidence</th><th>Assessed By</th><th>Assessed At</th></tr></thead>
+                                    <tbody id="advAttributionBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+  
+                <!-- Threat Hunting -->
+                <div class="settings-panel" id="adv-hunting" data-settings-pane="adv-hunting" role="tabpanel" style="display:none;">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Threat Hunting Queries</h3></header>
+                        <div class="card-body">
+                            <div class="form-footer">
+                                <button class="btn btn-primary btn-sm" onclick="runHuntingQuery()">Run Selected Query</button>
+                            </div>
+                            <div class="table-container" style="margin-top:16px;">
+                                <table class="data-table" id="advHuntingTable">
+                                    <thead><tr><th>Name</th><th>Type</th><th>Query</th><th>Last Run</th><th>Result</th></tr></thead>
+                                    <tbody id="advHuntingBody"></tbody>
+                                </table>
+                            </div>
+                            <div id="advHuntingResult" style="margin-top:16px;"></div>
+                        </div>
+                    </div>
+                </div>
+  
+                <!-- Playbook Executions -->
+                <div class="settings-panel" id="adv-playbooks" data-settings-pane="adv-playbooks" role="tabpanel" style="display:none;">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Playbook Executions</h3></header>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table class="data-table" id="advPlaybookTable">
+                                    <thead><tr><th>Playbook</th><th>Version</th><th>Trigger</th><th>Status</th><th>Started</th><th>Completed</th></tr></thead>
+                                    <tbody id="advPlaybookBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+  
+                <!-- Landscape Metrics -->
+                <div class="settings-panel" id="adv-landscape" data-settings-pane="adv-landscape" role="tabpanel" style="display:none;">
+                    <div class="card">
+                        <header class="card-header"><h3 class="card-title">Threat Landscape Metrics</h3></header>
+                        <div class="card-body">
+                            <div class="metrics-grid" style="margin-bottom:16px;">
+                                <article class="metric-card"><div class="metric-label">Actors (Critical)</h4><div class="metric-value" id="advMetricActorsCritical">0</div></article>
+                                <article class="metric-card"><div class="metric-label">Actors (High)</h4><div class="metric-value" id="advMetricActorsHigh">0</div></article>
+                                <article class="metric-card"><div class="metric-label">IOCs Total</h4><div class="metric-value" id="advMetricIOCsTotal">0</div></article>
+                                <article class="metric-card"><div class="metric-label">Campaigns Active</h4><div class="metric-value" id="advMetricCampaignsActive">0</div></article>
+                                <article class="metric-card"><div class="metric-label">Correlations (7d)</h4><div class="metric-value" id="advMetricCorr7d">0</div></article>
+                                <article class="metric-card"><div class="metric-label">Tracked Actors</h4><div class="metric-value" id="advMetricTrackedActors">0</div></article>
+                            </div>
+                            <div class="table-container" style="margin-top:24px;">
+                                <table class="data-table" id="advLandscapeTable">
+                                    <thead><tr><th>Date</th><th>Type</th><th>Value</th><th>Category</th></tr></thead>
+                                    <tbody id="advLandscapeBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Monitor Section -->
+            <section id="section-monitor" class="section-content hidden" aria-labelledby="monitorTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="monitorTitle"><span class="nav-icon" aria-hidden="true">&#128203;</span> Monitor</h2>
+                        <p class="section-subtitle">GitHub Leak Monitor - specialized workspace</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadMonitor()">Refresh</button>
+                    </div>
+                </header>
+                <div id="monitorContent"></div>
+            </section>
+            
+            <!-- Other sections (abbreviated for brevity - existing sections remain) -->
+            <section id="section-activity" class="section-content hidden" aria-labelledby="activityTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="activityTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span> User Activity</h2>
+                        <p class="section-subtitle">Monitor approved users public GitHub activity and OSINT pivots</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadActivity()">Refresh</button>
+                    </div>
+                </header>
+                <div class="card">
+                    <div class="card-body">
+                        <div id="activityContent"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="section-history" class="section-content hidden" aria-labelledby="historyTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="historyTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span> Git History</h2>
+                        <p class="section-subtitle">Scan approved public repository history for removed secrets</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadHistory()">Refresh</button>
+                    </div>
+                </header>
+                <div class="card">
+                    <div class="card-body">
+                        <div id="historyContent"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="section-audit" class="section-content hidden" aria-labelledby="auditTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="auditTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line></svg></span> Audit Trail</h2>
+                        <p class="section-subtitle">System audit trail and analyst actions</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadAudit()">Refresh</button>
+                        <button class="btn btn-primary btn-sm" onclick="exportAudit()">Export</button>
+                    </div>
+                </header>
+                <div class="card">
+                    <div class="card-body">
+                        <div class="filters-bar">
+                            <input type="search" id="auditSearch" class="form-input" placeholder="Search audit log..." oninput="filterAudit()">
+                            <select id="auditTypeFilter" class="form-select" onchange="filterAudit()">
+                                <option value="">All Types</option>
+                                <option value="login">Login</option>
+                                <option value="scan">Scan</option>
+                                <option value="finding">Finding</option>
+                                <option value="user">User Management</option>
+                                <option value="setting">Settings</option>
+                            </select>
+                        </div>
+                        <div id="auditTableWrapper">
+                            <table class="data-table" id="auditTable">
+                                <thead>
+                                    <tr><th>Time</th><th>Actor</th><th>Action</th><th>Resource</th><th>Details</th></tr>
+                                </thead>
+                                <tbody id="auditBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="auditEmpty" class="empty-state" style="display:none;">
+                            <span class="empty-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line></svg></span>
+                            <p class="empty-title">No audit entries found</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="section-scans" class="section-content hidden" aria-labelledby="scansTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="scansTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span> Scan History</h2>
+                        <p class="section-subtitle">Historical scan runs and results</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadScans()">Refresh</button>
+                    </div>
+                </header>
+                <div class="card">
+                    <div class="card-body">
+                        <div id="scansContent"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="section-incidents" class="section-content hidden" aria-labelledby="incidentsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="incidentsTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg></span> Incident Campaigns</h2>
+                        <p class="section-subtitle">Track coordinated response campaigns</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadIncidents()">Refresh</button>
+                    </div>
+                </header>
+                <div id="incidentsContent"></div>
+            </section>
+            
+            <section id="section-sla" class="section-content hidden" aria-labelledby="slaTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="slaTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg></span> SLA &amp; On-call</h2>
+                        <p class="section-subtitle">MTTD/MTTR tracking and on-call escalation</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadSLA()">Refresh</button>
+                    </div>
+                </header>
+                <div id="slaContent"></div>
+            </section>
+            
+            <section id="section-remediation" class="section-content hidden" aria-labelledby="remediationTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="remediationTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg></span> Remediation</h2>
+                        <p class="section-subtitle">Automated remediation workflows</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadRemediation()">Refresh</button>
+                    </div>
+                </header>
+                <div id="remediationContent"></div>
+            </section>
+            
+            <section id="section-integrations" class="section-content hidden" aria-labelledby="integrationsTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="integrationsTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></span> Integrations</h2>
+                        <p class="section-subtitle">Slack, Teams, Email, Jira, ServiceNow, SIEM</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary" onclick="loadIntegrations()">Refresh</button>
+                    </div>
+                </header>
+                <div id="integrationsContent"></div>
+            </section
+            
+            <!-- Remaining sections (abbreviated) -->
+            <section id="section-rules" class="section-content hidden" aria-labelledby="rulesTitle">
+                <header class="section-header"><div><h2 class="section-title" id="rulesTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v6"></path><path d="M12 22v-6"></path><path d="M4.93 4.93l4.24 4.24"></path><path d="M14.83 14.83l4.24 4.24"></path><path d="M2 12h6"></path><path d="M22 12h-6"></path><path d="M4.93 19.07l4.24-4.24"></path><path d="M14.83 9.17l4.24-4.24"></path></svg></span> Detection Rules</h2><p class="section-subtitle">Manage custom regex detection rules</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadRules()">Refresh</button></div></header><div id="rulesContent"></div></section>
+            
+            <section id="section-policies" class="section-content hidden" aria-labelledby="policiesTitle">
+                <header class="section-header"><div><h2 class="section-title" id="policiesTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line></svg></span> Policy Authoring &amp; Rego Evaluation</h2><p class="section-subtitle">Natural-language policy authoring with OPA or documented local Rego-subset fallback</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadPolicies()">Refresh</button></div></header><div id="policiesContent"></div></section>
+            
+            <section id="section-nhi" class="section-content hidden" aria-labelledby="nhiTitle">
+                <header class="section-header"><div><h2 class="section-title" id="nhiTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"></rect><circle cx="12" cy="5" r="2"></circle><line x1="12" y1="7" x2="12" y2="11"></line><line x1="8" y1="16" x2="8" y2="16"></line><line x1="16" y1="16" x2="16" y2="16"></line></svg></span> NHI Governance</h2><p class="section-subtitle">Non-Human Identity governance for machine credentials</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadNHI()">Refresh</button></div></header><div id="nhiContent"></div></section>
+            
+            <section id="section-postincident" class="section-content hidden" aria-labelledby="postincidentTitle">
+                <header class="section-header"><div><h2 class="section-title" id="postincidentTitle"><span class="section-icon" aria-hidden="true">PIR</span> Post-Incident Reviews</h2><p class="section-subtitle">Capture root cause, lessons learned, and preventive actions</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadPostIncident()">Refresh</button></div></header><div id="postincidentContent"></div></section>
+            
+            <section id="section-evidence" class="section-content hidden" aria-labelledby="evidenceTitle">
+                <header class="section-header"><div><h2 class="section-title" id="evidenceTitle"><span class="section-icon" aria-hidden="true">EVD</span> Evidence, SBOM &amp; Chain of Custody</h2><p class="section-subtitle">CycloneDX SBOM, per-finding provenance manifests, tamper-evident hash-chained audit ledger</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadEvidence()">Refresh</button><button class="btn btn-primary btn-sm" onclick="downloadJson('/api/sbom/platform','gitshield-sbom.json')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export SBOM</button></div></header><div id="evidenceContent"></div></section>
+            
+            <section id="section-coverage" class="section-content hidden" aria-labelledby="coverageTitle">
+                <header class="section-header"><div><h2 class="section-title" id="coverageTitle"><span class="section-icon" aria-hidden="true">COV</span> Coverage &amp; Blind Spots</h2><p class="section-subtitle">Exactly what GitShield can and cannot observe</p></div></header><div id="coverageContent"></div></section>
+            
+            <section id="section-observability" class="section-content hidden" aria-labelledby="observabilityTitle">
+                <header class="section-header"><div><h2 class="section-title" id="observabilityTitle"><span class="section-icon" aria-hidden="true">OBS</span> Observability &amp; AI Agents</h2><p class="section-subtitle">Metrics, traces, logs, and AI-powered analysis</p></div></header><div id="observabilityContent"></div></section>
+            
+            <section id="section-clients" class="section-content hidden" aria-labelledby="clientsTitle">
+                <header class="section-header"><div><h2 class="section-title" id="clientsTitle"><span class="section-icon" aria-hidden="true">APP</span> Mobile App &amp; Browser Extension</h2><p class="section-subtitle">Companion clients for IRM on-the-go</p></div></header><div id="clientsContent"></div></section>
+            
+            <section id="section-devops" class="section-content hidden" aria-labelledby="devopsTitle">
+                <header class="section-header"><div><h2 class="section-title" id="devopsTitle"><span class="section-icon" aria-hidden="true">OPS</span> CI/CD / API / SOC</h2><p class="section-subtitle">Deployment and integration control plane</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadDevops()">Refresh</button></div></header><div id="devopsContent"></div></section>
+            
+            <section id="section-suppression" class="section-content hidden" aria-labelledby="suppressionTitle">
+                <header class="section-header"><div><h2 class="section-title" id="suppressionTitle"><span class="section-icon" aria-hidden="true">NSL</span> Alert Suppression</h2><p class="section-subtitle">Fingerprint dedup, severity gating, per-channel rate limits, circuit breakers and quiet hours</p></div></header><div id="suppressionContent"></div></section>
+            
+            <section id="section-rotation" class="section-content hidden" aria-labelledby="rotationTitle">
+                <header class="section-header"><div><h2 class="section-title" id="rotationTitle"><span class="section-icon" aria-hidden="true">ROT</span> Credential Rotation</h2><p class="section-subtitle">Rotation cases with severity-derived SLA due dates</p></div></header><div id="rotationContent"></div></section>
+            
+            <section id="section-offboarded" class="section-content hidden" aria-labelledby="offboardedTitle">
+                <header class="section-header"><div><h2 class="section-title" id="offboardedTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="11" x2="23" y2="11"></line></svg></span> Offboarded Users</h2><p class="section-subtitle">Previously monitored users who have been offboarded</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadOffboarded()">Refresh</button></div></header><div id="offboardedContent"></div></section>
+            
+            <section id="section-enterprise" class="section-content hidden" aria-labelledby="enterpriseTitle">
+                <header class="section-header"><div><h2 class="section-title" id="enterpriseTitle"><span class="section-icon" aria-hidden="true">ENT</span> Enterprise Suite</h2><p class="section-subtitle">ASPM, compliance controls, supply chain, LLM security, attack paths, DAST and HA/DR status</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadEnterprise()">Refresh</button></div></header><div id="enterpriseContent"></div></section>
+            
+            <section id="section-dspm" class="section-content hidden" aria-labelledby="dspmTitle">
+                <header class="section-header"><div><h2 class="section-title" id="dspmTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg></span> Data Security Posture (DSPM)</h2><p class="section-subtitle">Discover and classify sensitive data assets with compliance tags</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadDSPM()">Refresh</button></div></header><div id="dspmContent"></div></section>
+            
+            <section id="section-graph" class="section-content hidden" aria-labelledby="graphTitle">
+                <header class="section-header"><div><h2 class="section-title" id="graphTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg></span> Security Graph, Lineage &amp; CIEM/KSPM</h2><p class="section-subtitle">Data lineage, impact radius, attack paths, cloud entitlement and Kubernetes posture analysis</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadGraph()">Refresh</button></div></header><div id="graphContent"></div></section>
+            
+            <section id="section-vector" class="section-content hidden" aria-labelledby="vectorTitle">
+                <header class="section-header"><div><h2 class="section-title" id="vectorTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.65" y2="16.65"></line></svg></span> Vector Search</h2><p class="section-subtitle">Index findings and documents for lexical/semantic search with honest backend status</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadVector()">Refresh</button></div></header><div id="vectorContent"></div></section>
+            
+            <section id="section-ueba" class="section-content hidden" aria-labelledby="uebaTitle">
+                <header class="section-header"><div><h2 class="section-title" id="uebaTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> UEBA Streaming</h2><p class="section-subtitle">User behavior baselines, anomaly detection rules and streaming alerts</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadUEBA()">Refresh</button></div></header><div id="uebaContent"></div></section>
+            
+            <section id="section-ebpf" class="section-content hidden" aria-labelledby="ebpfTitle">
+                <header class="section-header"><div><h2 class="section-title" id="ebpfTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span> eBPF Runtime Sensors</h2><p class="section-subtitle">Honest sensor availability with explicitly labelled simulation events</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadEBPF()">Refresh</button></div></header><div id="ebpfContent"></div></section>
+            
+            <section id="section-airemediation" class="section-content hidden" aria-labelledby="airemediationTitle">
+                <header class="section-header"><div><h2 class="section-title" id="airemediationTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l1.9 4.3L18 8l-4.1 1.7L12 14l-1.9-4.3L6 8l4.1-1.7L12 2z"></path><path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9 2.1-.9-2.1L16 18l2.1-.9.9-2.1z"></path></svg></span> AI Remediation Planning</h2><p class="section-subtitle">Advisory remediation plans for human review (no repository mutation or fake PRs)</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadAIRemediation()">Refresh</button></div></header><div id="airemediationContent"></div></section>
+            
+            <section id="section-platform" class="section-content hidden" aria-labelledby="platformTitle">
+                <header class="section-header"><div><h2 class="section-title" id="platformTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3"></path><path d="M9 17H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line></svg></span> Platform Integrations &amp; API</h2><p class="section-subtitle">GitHub App, PagerDuty, GraphQL status and enterprise scan tracking</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadPlatform()">Refresh</button></div></header><div id="platformContent"></div></section>
+            
+            <section id="section-sprintops" class="section-content hidden" aria-labelledby="sprintOpsTitle">
+                <header class="section-header"><div><h2 class="section-title" id="sprintOpsTitle"><span class="section-icon" aria-hidden="true">&#9881;</span> Enterprise Sprint Scans &amp; Automation</h2><p class="section-subtitle">Sprint 1-3 runners, OPA/ArgoCD, report scheduling, FIPS, tenants, enrichment and HA/DR</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadSprintOps()">Refresh</button></div></header><div id="sprintOpsContent"></div></section>
+            
+            <section id="section-futuretech" class="section-content hidden" aria-labelledby="futureTechTitle">
+                <header class="section-header"><div><h2 class="section-title" id="futureTechTitle"><span class="section-icon" aria-hidden="true">&#9889;</span> Future-Tech Security</h2><p class="section-subtitle">Shadow data, model theft, insider risk, egress DLP, zero-trust ABAC, quantum readiness, confidential computing, data mesh, code review, secrets lifecycle, multi-cloud flows</p></div><div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="loadFutureTech()">Refresh</button></div></header><div id="futureTechContent"></div></section>
+        </div>
+     
+        <!-- ShellAI Assistant Widget -->
+        <div id="shellai-widget" class="shellai-widget" role="dialog" aria-label="ShellAI Assistant">
+            <button class="shellai-toggle" onclick="toggleShellAI()" aria-label="Toggle ShellAI" aria-expanded="false">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 12.5l5.18-6.38L12 2z"></path></svg>
+            </button>
+            <div class="shellai-panel hidden" id="shellaiPanel" role="document">
+                <div class="shellai-header">
+                    <h3>ShellAI Assistant</h3>
+                    <button class="shellai-close" onclick="toggleShellAI()" aria-label="Close">×</button>
+                </div>
+                <div class="shellai-messages" id="shellaiMessages" role="log" aria-live="polite">
+                    <div class="shellai-message shellai-bot">
+                        <div class="shellai-avatar">🤖</div>
+                        <div class="shellai-text">Hi! I'm ShellAI. Ask me anything about findings, scans, remediation, or security posture.</div>
+                    </div>
+                </div>
+                <div class="shellai-input-area">
+                    <input type="text" id="shellaiInput" placeholder="Ask ShellAI..." aria-label="Ask ShellAI" autocomplete="off">
+                    <button class="btn btn-primary" onclick="sendShellAI()">Send</button>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('gitshield-theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+      } catch (e) {}
+    })();
+</script>
+<script src="/static/dashboard_enhanced_v2.js"></script>
+</body>
+</html>

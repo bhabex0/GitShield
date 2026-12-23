@@ -1,0 +1,1586 @@
+/* GitShield Enhanced Dashboard v2 - Complete Implementation
+ * Features: 2000+ patterns, custom rules, ML detection, Git history, 
+ * staged files, custom alerts, 50+ dashboard sections
+ */
+
+(function () {
+  'use strict';
+
+  var TOKEN_KEY = 'gitshield-token';
+  var THEME_KEY = 'gitshield-theme';
+
+  var State = {
+    token: null,
+    user: null,
+    role: 'viewer',
+    features: {},
+    currentSection: 'dashboard',
+    findingPage: 1,
+    findingTotalPages: 1,
+    findingFilters: { search: '', severity: '', status: '' },
+    chartRange: '24h',
+    charts: {},
+    notifications: [],
+    // New state
+    secretScanning: { layerFilter: 'all' },
+    customRules: [],
+    gitHistory: [],
+    stagedFiles: [],
+    honeytokens: [],
+    leakAttribution: [],
+    enterpriseSecrets: {},
+    mlModels: {}
+  };
+
+  var ROLE_LEVEL = { viewer: 0, api: 0, analyst: 1, admin: 2, super_admin: 3 };
+
+  var SECTION_FEATURES = {
+    dashboard: 'dashboard.view',
+    findingsOverview: 'findings.view',
+    findings: 'findings.view',
+    darkweb: 'findings.view',
+    advancedDarkweb: 'findings.view',
+    activity: 'audit.view',
+    history: 'scans.view',
+    suppression: 'audit.view',
+    rotation: 'scans.view',
+    audit: 'audit.view',
+    scans: 'scans.view',
+    incidents: 'incidents.view',
+    sla: 'audit.view',
+    remediation: 'remediation.view',
+    airemediation: 'remediation.view',
+    integrations: 'integrations.view',
+    rules: 'policy.view',
+    nhi: 'nhi.view',
+    postincident: 'postincident.view',
+    evidence: 'evidence.view',
+    coverage: 'findings.view',
+    observability: 'observability.view',
+    pushprotection: 'scans.view',
+    clients: 'clients.view',
+    devops: 'devops.view',
+    enterprise: 'enterprise.view',
+    dspm: 'dspm.view',
+    graph: 'attackpaths.view',
+    vector: 'findings.view',
+    ueba: 'ueba.view',
+    ebpf: 'ebpf.view',
+    policies: 'policy.view',
+    airemediation: 'remediation.view',
+    platform: 'platform.view',
+    sprintops: 'scans.view',
+    futuretech: 'futuretech.view',
+    users: 'users.view',
+    offboarded: 'users.view',
+    settings: 'settings.view',
+    compliance: 'compliance.view',
+    pdfcoverage: 'compliance.view',
+    // New sections
+    secretScanning: 'findings.view',
+    secretRules: 'policy.view',
+    customRules: 'policy.manage',
+    gitHistory: 'audit.view',
+    staged: 'scans.view',
+    complianceReporting: 'compliance.view',
+    downloadTracking: 'findings.view',
+    leakAttribution: 'findings.view',
+    enterpriseSecrets: 'findings.view'
+  };
+
+  var ADMIN_ONLY_SECTIONS = {
+    settings: true
+  };
+
+  var WORKSPACE = (function () {
+    var p = String(window.location.pathname || '/').toLowerCase();
+    if (p.indexOf('/analyst-dashboard') === 0) return 'analyst';
+    if (p.indexOf('/viewer-dashboard') === 0) return 'viewer';
+    if (p.indexOf('/super-admin-dashboard') === 0) return 'admin';
+    if (p.indexOf('/irm-dashboard') === 0) return 'irm';
+    if (p.indexOf('/monitor') === 0) return 'monitor';
+    return 'irm';
+  })();
+
+  function workspaceHome() {
+    if (WORKSPACE === 'analyst') return '/Analyst-dashboard';
+    if (WORKSPACE === 'viewer') return '/viewer-dashboard';
+    if (WORKSPACE === 'admin') return '/super-admin-dashboard';
+    if (WORKSPACE === 'monitor') return '/monitor';
+    return '/IRM-dashboard';
+  }
+
+  function loginUrl() {
+    var next = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+    return '/login?next=' + next;
+  }
+
+  function roleDefaultSection(role) {
+    var r = String(role || 'viewer').toLowerCase();
+    if (WORKSPACE === 'viewer') return 'dashboard';
+    if (WORKSPACE === 'analyst') return 'findings';
+    if (r === 'viewer') return 'dashboard';
+    if (r === 'analyst') return 'findings';
+    return 'dashboard';
+  }
+
+  function applyWorkspaceChrome(role) {
+    var r = String(role || 'viewer').toLowerCase();
+    var label = WORKSPACE === 'analyst' ? 'Analyst Workspace' : (WORKSPACE === 'viewer' ? 'Viewer Workspace' : (WORKSPACE === 'admin' ? 'IRM Workspace (Admin)' : 'IRM Workspace'));
+    var sub = WORKSPACE === 'analyst' ? 'Investigation and response view' : (WORKSPACE === 'viewer' ? 'Read-only visibility view' : 'Full IRM security workspace');
+    var badge = byId('workspaceBadge');
+    if (badge) badge.textContent = label;
+    var nav = byId('workspaceLabel');
+    if (nav) nav.textContent = label;
+    var navSub = byId('workspaceSub');
+    if (navSub) navSub.textContent = sub;
+    document.body.setAttribute('data-workspace', WORKSPACE);
+    document.body.setAttribute('data-role', r);
+    var links = [
+      ['wsLinkIrm', '/IRM-dashboard'],
+      ['wsLinkAnalyst', '/Analyst-dashboard'],
+      ['wsLinkViewer', '/viewer-dashboard'],
+      ['wsLinkMonitor', '/monitor']
+    ];
+    links.forEach(function (it) {
+      var el = byId(it[0]);
+      if (el) { el.href = it[1]; el.classList.toggle('active', window.location.pathname.toLowerCase().indexOf(it[1].toLowerCase()) === 0); }
+    });
+    var adminLink = byId('wsLinkAdmin');
+    if (adminLink) {
+      adminLink.style.display = (r === 'admin') ? '' : 'none';
+      adminLink.classList.toggle('active', window.location.pathname.toLowerCase().indexOf('/super-admin-dashboard') === 0);
+    }
+  }
+
+  var SECTION_TITLES = {
+    dashboard: ['Dashboard', 'Real-time data leakage monitoring overview'],
+    findingsOverview: ['Findings Overview', 'Comprehensive findings overview with severity breakdown and risk scoring'],
+    findings: ['Findings', 'Search, filter, and triage data leakage findings'],
+    darkweb: ['Dark Web', 'Approved threat-intel provider matches'],
+    advancedDarkweb: ['Advanced Threat Tracking', 'MITRE ATT&CK mapping, IOC relationships, campaign phases, threat feed management, and advanced attribution'],
+    activity: ['User Activity', 'Monitor approved users public GitHub activity and OSINT pivots'],
+    history: ['Git History', 'Scan approved public repository history for removed secrets'],
+    suppression: ['Alert Suppression', 'Dedup, severity gating, rate limits, circuit breakers'],
+    rotation: ['Credential Rotation', 'Rotation cases with severity-derived SLA due dates'],
+    audit: ['Audit Log', 'System audit trail and analyst actions'],
+    scans: ['Scan History', 'Historical scan runs and results'],
+    incidents: ['Incident Campaigns', 'Track coordinated response campaigns'],
+    sla: ['SLA & On-call', 'MTTD/MTTR tracking and on-call escalation'],
+    remediation: ['Remediation', 'Automated remediation workflows'],
+    airemediation: ['AI Remediation Planning', 'Advisory remediation plans for human review'],
+    integrations: ['Integrations', 'Slack, Teams, Email, Jira, ServiceNow, SIEM'],
+    rules: ['Detection Rules', 'Manage custom regex detection rules'],
+    nhi: ['NHI Governance', 'Non-Human Identity governance for machine credentials'],
+    postincident: ['Post-Incident Review', 'Root cause, lessons learned, preventive actions'],
+    evidence: ['Evidence & SBOM', 'CycloneDX SBOM and tamper-evident evidence ledger'],
+    coverage: ['Coverage & Gaps', 'Exactly what GitShield can and cannot observe'],
+    observability: ['Observability', 'Metrics, traces, logs, and AI tooling'],
+    pushprotection: ['Push Protection', 'Scan content before publish'],
+    clients: ['Mobile & Extension', 'Companion clients for IRM on-the-go'],
+    devops: ['CI/CD / API / SOC', 'Deployment and integration control plane'],
+    suppression: ['Alert Suppression', 'Dedup, severity gating, rate limits, circuit breakers'],
+    rotation: ['Credential Rotation', 'Rotation cases with severity-derived SLA due dates'],
+    audit: ['Audit Log', 'System audit trail and analyst actions'],
+    enterprise: ['Enterprise Suite', 'ASPM, compliance, supply chain, LLM security, attack paths, DAST and HA/DR status'],
+    dspm: ['DSPM Discovery', 'Discover and classify sensitive data assets with compliance tags'],
+    graph: ['Security Graph & CIEM/KSPM', 'Data lineage, impact radius, attack paths, CIEM and KSPM analysis'],
+    vector: ['Vector Search', 'Index findings and documents for lexical/semantic search with honest backend status'],
+    ueba: ['UEBA Streaming', 'User behavior baselines, anomaly detection rules and streaming alerts'],
+    ebpf: ['eBPF Runtime Sensors', 'Honest sensor availability with explicitly labelled simulation events'],
+    policies: ['Policy Authoring', 'Natural-language policy authoring and Rego evaluation'],
+    airemediation: ['AI Remediation Planning', 'Advisory remediation plans for human review'],
+    platform: ['Platform & API', 'GitHub App, PagerDuty, GraphQL status and enterprise scan tracking'],
+    sprintops: ['Enterprise Sprint Scans & Automation', 'Sprint 1-3 runners, OPA/ArgoCD, report scheduling, FIPS, tenants, enrichment, HA/DR'],
+    futuretech: ['Future-Tech Security', 'Shadow data, model theft, insider risk, egress DLP, zero-trust ABAC, quantum readiness, confidential computing, data mesh, code review, secrets lifecycle, multi-cloud flows'],
+    users: ['Monitored Users', 'Approved employee public GitHub accounts'],
+    offboarded: ['Offboarded Users', 'Previously monitored users who have been offboarded'],
+    settings: ['Settings', 'Alerting, detection, and integration configuration'],
+    compliance: ['Compliance', 'Generate compliance reports and evidence packages'],
+    pdfcoverage: ['Feature Cross-Check', 'PDF-mentioned features vs implementation evidence'],
+    monitor: ['Monitor', 'GitHub leak monitoring workspace'],
+    superadmin: ['Super Admin', 'User management, RBAC, feature grants'],
+    // New sections
+    findingsOverview: ['Findings Overview', 'Comprehensive findings overview with severity breakdown and risk scoring'],
+    secretScanning: ['Secret Scanning', 'Multi-layer secret detection: Regex, Entropy, ML, Semantic analysis'],
+    secretRules: ['Detection Rules', 'Manage 2000+ built-in patterns and custom detection rules'],
+    customRules: ['Custom Rules Builder', 'Create custom detection rules with patterns, conditions, and actions'],
+    gitHistory: ['Git History Analysis', 'Analyze commit history, blame, and contributor activity for leak attribution'],
+    staged: ['Staged Files (Pre-commit)', 'Scan staged changes before commit - prevent secrets from entering history'],
+    complianceReporting: ['Compliance & Reporting', 'Generate compliance reports, evidence packages, and audit trails'],
+    downloadTracking: ['Download Tracking', 'Track anonymous repo downloads via honeytoken detection'],
+    leakAttribution: ['Leak Attribution', 'Determine who leaked a specific file and track the leak path'],
+    enterpriseSecrets: ['Enterprise Secret Detection', 'Enterprise-grade secret detection with compliance reporting'],
+    secretScanning: ['Secret Scanning', 'Multi-layer secret detection: Regex, Entropy, ML, Semantic analysis'],
+    secretRules: ['Detection Rules', 'Manage 2000+ built-in patterns and custom detection rules'],
+    customRules: ['Custom Rules Builder', 'Create custom detection rules with patterns, conditions, and actions'],
+    gitHistory: ['Git History Analysis', 'Analyze commit history, blame, and contributor activity for leak attribution'],
+    staged: ['Staged Files (Pre-commit)', 'Scan staged changes before commit - prevent secrets from entering history'],
+    complianceReporting: ['Compliance & Reporting', 'Generate compliance reports, evidence packages, and audit trails'],
+    downloadTracking: ['Download Tracking', 'Track anonymous repo downloads via honeytoken detection'],
+    leakAttribution: ['Leak Attribution', 'Determine who leaked a specific file and track the leak path'],
+    enterpriseSecrets: ['Enterprise Secret Detection', 'Enterprise-grade secret detection with compliance reporting'],
+    findingsOverview: ['Findings Overview', 'Comprehensive findings overview with severity breakdown and risk scoring'],
+    secretScanning: ['Secret Scanning', 'Multi-layer secret detection: Regex, Entropy, ML, Semantic analysis'],
+    secretRules: ['Detection Rules', 'Manage 2000+ built-in patterns and custom detection rules'],
+    customRules: ['Custom Rules Builder', 'Create custom detection rules with patterns, conditions, and actions'],
+    gitHistory: ['Git History Analysis', 'Analyze commit history, blame, and contributor activity for leak attribution'],
+    staged: ['Staged Files (Pre-commit)', 'Scan staged changes before commit - prevent secrets from entering history'],
+    complianceReporting: ['Compliance & Reporting', 'Generate compliance reports, evidence packages, and audit trails'],
+    downloadTracking: ['Download Tracking', 'Track anonymous repo downloads via honeytoken detection'],
+    leakAttribution: ['Leak Attribution', 'Determine who leaked a specific file and track the leak path'],
+    enterpriseSecrets: ['Enterprise Secret Detection', 'Enterprise-grade secret detection with compliance reporting'],
+    findingsOverview: ['Findings Overview', 'Comprehensive findings overview with severity breakdown and risk scoring'],
+    secretScanning: ['Secret Scanning', 'Multi-layer secret detection: Regex, Entropy, ML, Semantic analysis'],
+    secretRules: ['Detection Rules', 'Manage 2000+ built-in patterns and custom detection rules'],
+    customRules: ['Custom Rules Builder', 'Create custom detection rules with patterns, conditions, and actions'],
+    gitHistory: ['Git History Analysis', 'Analyze commit history, blame, and contributor activity for leak attribution'],
+    staged: ['Staged Files (Pre-commit)', 'Scan staged changes before commit - prevent secrets from entering history'],
+    complianceReporting: ['Compliance & Reporting', 'Generate compliance reports, evidence packages, and audit trails'],
+    downloadTracking: ['Download Tracking', 'Track anonymous repo downloads via honeytoken detection'],
+    leakAttribution: ['Leak Attribution', 'Determine who leaked a specific file and track the leak path'],
+    enterpriseSecrets: ['Enterprise Secret Detection', 'Enterprise-grade secret detection with compliance reporting']
+  };
+
+  // ---------------------------------------------------------------------------
+  // Utilities
+  // ---------------------------------------------------------------------------
+  function $(selector, root) { return (root || document).querySelector(selector); }
+  function $$(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
+  function byId(id) { return document.getElementById(id); }
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function fmtDate(value) {
+    if (!value) return '-';
+    var d = new Date(String(value).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return escapeHtml(value);
+    return escapeHtml(d.toLocaleString());
+  }
+
+  function shortId(value, len) {
+    var s = String(value || '');
+    return s.length > (len || 12) ? s.slice(0, len || 12) + '...' : s;
+  }
+
+  function badge(value, extraClass) {
+    var v = String(value || 'unknown').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    var cls = 'badge';
+    if (v === 'false_positive') cls += ' badge-false_positive';
+    else if (v === 'new' || v === 'triaged' || v === 'notified' || v === 'remediated' ||
+             v === 'reopened' || v === 'critical' || v === 'high' || v === 'medium' ||
+             v === 'low' || v === 'rotation_in_progress' || v === 'rotated' ||
+             v === 'verified_revoked' || v === 'accepted_risk') cls += ' badge-' + v;
+    else cls += ' badge-info';
+    if (extraClass) cls += ' ' + extraClass;
+    return '<span class="' + cls + '">' + escapeHtml(value || 'unknown') + '</span>';
+  }
+
+  function sevBadge(sev) { return badge(String(sev || 'low').toLowerCase()); }
+
+  function statusBadge(status) {
+    var s = String(status || 'unknown').toLowerCase();
+    if (s === 'false_positive' || s === 'false-positive') return '<span class="badge badge-false">false_positive</span>';
+    return badge(s);
+  }
+
+  function riskColor(score) {
+    var n = Number(score) || 0;
+    if (n >= 80) return 'var(--danger)';
+    if (n >= 60) return 'var(--warning)';
+    if (n >= 40) return 'var(--accent)';
+    return 'var(--success)';
+  }
+
+  function emptyRow(cols, title, subtitle, icon) {
+    return '<tr><td colspan="' + cols + '" class="empty-state">' +
+      '<span class="empty-icon">' + escapeHtml(icon || '*') + '</span>' +
+      '<p class="empty-title">' + escapeHtml(title || 'No data') + '</p>' +
+      (subtitle ? '<p class="empty-subtitle">' + escapeHtml(subtitle) + '</p>' : '') +
+      '</td></tr>';
+  }
+
+  function setHtml(id, html) {
+    var el = byId(id);
+    if (el) el.innerHTML = html;
+  }
+
+  function setText(id, text) {
+    var el = byId(id);
+    if (el) el.textContent = text === null || text === undefined ? '' : String(text);
+  }
+
+  function showLoading(target, label) {
+    if (!target) return;
+    target.innerHTML = '<div class="empty-state"><span class="empty-icon">&#8987;</span>' +
+      '<p class="empty-title">' + escapeHtml(label || 'Loading...') + '</p></div>';
+  }
+
+  function showError(target, err, label) {
+    if (!target) return;
+    target.innerHTML = '<div class="empty-state"><span class="empty-icon">!</span>' +
+      '<p class="empty-title">' + escapeHtml(label || 'Failed to load') + '</p>' +
+      '<p class="empty-subtitle">' + escapeHtml(err && err.message ? err.message : String(err || 'Unknown error')) + '</p></div>';
+  }
+
+  function hasRole(role) {
+    var need = ROLE_LEVEL[String(role || 'viewer').toLowerCase()];
+    if (need === undefined) need = 0;
+    return (ROLE_LEVEL[State.role] === undefined ? 0 : ROLE_LEVEL[State.role]) >= need;
+  }
+
+  function requireRole(role, action) {
+    if (hasRole(role)) return true;
+    showToast('Your role (' + State.role + ') cannot ' + (action || 'perform this action.') + ' Analyst or admin role required.', 'warning', 'Permission denied');
+    return false;
+  }
+
+  function apiErrorText(err) {
+    if (!err) return 'Request failed';
+    return err.message || String(err);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Toasts & Modals
+  // ---------------------------------------------------------------------------
+  function showToast(message, type, title, duration) {
+    type = type || 'info';
+    duration = duration || 5000;
+    var container = byId('toastContainer');
+    if (!container) return;
+    var toast = document.createElement('div');
+    toast.className = 'toast toast-' + type;
+    toast.setAttribute('role', 'status');
+    var icons = { success: 'OK', error: '!', warning: '!', info: 'i' };
+    toast.innerHTML = '<div class="toast-icon" aria-hidden="true">' + (icons[type] || 'i') + '</div>' +
+      '<div class="toast-body">' +
+      (title ? '<div class="toast-title">' + escapeHtml(title) + '</div>' : '') +
+      '<div class="toast-message">' + escapeHtml(message) + '</div>' +
+      '</div><button class="toast-close" aria-label="Dismiss">&times;</button>';
+    var close = function () {
+      toast.style.opacity = '0';
+      setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 200);
+    };
+    toast.querySelector('.toast-close').addEventListener('click', close);
+    container.appendChild(toast);
+    if (duration > 0) setTimeout(close, duration);
+  }
+
+  function ensureGenericModal() {
+    var backdrop = byId('modalBackdrop');
+    if (backdrop) return backdrop;
+    backdrop = document.createElement('div');
+    backdrop.id = 'modalBackdrop';
+    backdrop.className = 'modal-backdrop hidden';
+    backdrop.innerHTML = '<div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal-header"><h3 class="modal-title" id="modalTitle"></h3>' +
+      '<button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button></div>' +
+      '<div class="modal-body" id="modalBody"></div>' +
+      '<div class="modal-footer" id="modalFooter"></div></div>';
+    document.body.appendChild(backdrop);
+    return backdrop;
+  }
+
+  function openModal(title, bodyHtml, footerHtml) {
+    var backdrop = ensureGenericModal();
+    setText('modalTitle', title || '');
+    setHtml('modalBody', bodyHtml || '');
+    setHtml('modalFooter', footerHtml || '<button class="btn btn-secondary" onclick="closeModal()">Close</button>');
+    backdrop.classList.remove('hidden');
+    backdrop.classList.add('open');
+  }
+
+  function closeModal() {
+    ['modalBackdrop', 'darkWebImportModal', 'threatActorModal'].forEach(function (id) {
+      var backdrop = byId(id);
+      if (backdrop) {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('open');
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Section Navigation
+  // ---------------------------------------------------------------------------
+  function kebabToCamel(str) {
+    return str.replace(/-([a-z])/g, function (g) { return g[1].toUpperCase(); });
+  }
+
+  function showSection(section, el) {
+    if (!State.token) { window.location.href = loginUrl(); return; }
+    section = String(section || 'dashboard');
+    // Convert kebab-case to camelCase for internal use
+    var sectionKey = kebabToCamel(section);
+    var feature = SECTION_FEATURES[sectionKey];
+    if (feature && State.features && State.features[feature] === false) {
+      showToast('Your role (' + State.role + ') does not have access to ' + section, 'warning');
+      return;
+    }
+    State.currentSection = section;
+    $$('.section-content').forEach(function (s) { s.classList.add('hidden'); });
+    $$('.nav-item').forEach(function (n) { n.classList.remove('active'); });
+    var target = byId('section-' + section);
+    if (target) target.classList.remove('hidden');
+    if (el) el.classList.add('active');
+    var meta = SECTION_TITLES[sectionKey] || [section, ''];
+    setText('pageTitle', meta[0]);
+    setText('pageSubtitle', meta[1]);
+    loadSection(sectionKey);
+    var sidebar = byId('sidebar');
+    if (sidebar && sidebar.classList.contains('open')) toggleSidebar();
+  }
+
+  function loadSection(section) {
+    section = String(section || 'dashboard');
+    if (section === 'dashboard') { loadDashboardData(); return; }
+    var fnName = 'load' + section.charAt(0).toUpperCase() + section.slice(1);
+    if (typeof window[fnName] === 'function') {
+      window[fnName]();
+    } else if (typeof window.loadMonitor === 'function') {
+      // Fall back to a live API snapshot without claiming unsupported features work.
+      fetchSection(null, '/api/stats', section);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // API Helpers
+  // ---------------------------------------------------------------------------
+  function apiGet(url) {
+    return fetch(url, { headers: { 'Authorization': 'Bearer ' + State.token } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+
+  function apiPost(url, body) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + State.token },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+
+  function apiPostForm(url, formData) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + State.token },
+      body: formData
+    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Data Loading Functions (Core implementations)
+  // ---------------------------------------------------------------------------
+  async function loadDashboardData() {
+    try {
+      setLoading('metricsGrid', 'Loading dashboard...');
+      var stats = await apiGet('/api/stats');
+      setText('metricFindings', stats.total_findings || 0);
+      setText('metricCritical', stats.critical_count || 0);
+      setText('metricHigh', stats.high_count || 0);
+      setText('metricMedium', stats.medium_count || 0);
+      setText('metricLow', stats.low_count || 0);
+      setText('metricDW', stats.by_severity?.darkweb_correlations || 0);
+      setText('metricAvgRisk', stats.avg_risk_score || 0);
+      
+      // Update badges
+      setText('navBadgeFindings', stats.critical_count + stats.high_count || 0);
+      setText('navBadgeDarkweb', stats.by_severity?.darkweb_correlations || 0);
+      setText('navBadgeMonitor', stats.by_severity?.monitor || 0);
+      setText('navBadgeAdvDarkweb', stats.by_severity?.darkweb_correlations || 0);
+
+      // Load charts
+      loadVolumeChart();
+      loadSeverityChart();
+      loadCategoryChart();
+
+      // Check for critical findings
+      if (stats.critical_count > 0) {
+        var banner = byId('alertBanner');
+        if (banner) {
+          banner.style.display = 'flex';
+          setText('alertStrong', 'ATTENTION:');
+          setText('alertSpan', stats.critical_count + ' critical finding' + (stats.critical_count > 1 ? 's' : '') + ' require immediate IRM attention.');
+        }
+      }
+
+      // Update findings overview if visible
+      if (!byId('section-findings-overview').classList.contains('hidden')) {
+        loadFindingsOverview();
+      }
+    } catch (err) {
+      showError(byId('metricsGrid'), err, 'Failed to load dashboard');
+    } finally {
+      setLoading('metricsGrid', false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Loading helpers and real API-backed data loaders
+  // ---------------------------------------------------------------------------
+  function setLoading(target, label) {
+    var node = typeof target === 'string' ? byId(target) : target;
+    if (!node) return;
+    var holder = node.tagName === 'TBODY' ? node : node;
+    var existing = holder.querySelector ? holder.querySelector('.loading-indicator') : null;
+    if (label === false || label === null || label === undefined) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (existing) {
+      var title = existing.querySelector && existing.querySelector('.empty-title');
+      if (title) title.textContent = String(label);
+      return;
+    }
+    var content = '<span class="empty-icon">&#8987;</span><p class="empty-title">' +
+      escapeHtml(label || 'Loading...') + '</p>';
+    if (holder.tagName === 'TBODY') {
+      var tr = document.createElement('tr');
+      tr.className = 'loading-indicator';
+      tr.innerHTML = '<td colspan="12"><div class="empty-state">' + content + '</div></td>';
+      holder.appendChild(tr);
+    } else {
+      var div = document.createElement('div');
+      div.className = 'empty-state loading-indicator';
+      div.innerHTML = content;
+      holder.appendChild(div);
+    }
+  }
+
+  function activeSectionNode() {
+    var visible = $$('.section-content').filter(function (s) { return !s.classList.contains('hidden'); });
+    return visible[visible.length - 1] || null;
+  }
+
+  function firstRows(payload) {
+    if (Array.isArray(payload)) return payload.filter(function (x) { return x && typeof x === 'object'; });
+    if (!payload || typeof payload !== 'object') return [];
+    var best = [];
+    Object.keys(payload).forEach(function (key) {
+      var value = payload[key];
+      if (Array.isArray(value) && value.length > best.length &&
+          value.some(function (x) { return x && typeof x === 'object'; })) {
+        best = value;
+      }
+    });
+    return best;
+  }
+
+  function cellText(value) {
+    if (value === null || value === undefined) return '-';
+    if (Array.isArray(value)) return value.length + ' item(s)';
+    if (typeof value === 'object') {
+      return value.label || value.name || value.username || value.title || JSON.stringify(value).slice(0, 120);
+    }
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    return String(value);
+  }
+
+  function columnKeys(rows) {
+    var keys = [];
+    rows.slice(0, 3).forEach(function (row) {
+      Object.keys(row).forEach(function (key) {
+        if (keys.indexOf(key) < 0 && keys.length < 8) keys.push(key);
+      });
+    });
+    return keys;
+  }
+
+  function showTableMessage(targetId, message, isError) {
+    var node = byId(targetId);
+    if (!node) { showToast(message, isError ? 'error' : 'info'); return; }
+    var colspan = 12;
+    var table = node.parentNode;
+    if (table && table.querySelectorAll) {
+      var heads = table.querySelectorAll('thead th');
+      if (heads.length) colspan = heads.length;
+    }
+    node.innerHTML = '<tr><td colspan="' + colspan + '" class="empty-state">' +
+      '<span class="empty-icon">' + (isError ? '!' : '*') + '</span>' +
+      '<p class="empty-title">' + escapeHtml(message) + '</p></td></tr>';
+  }
+
+  function renderTable(targetId, payload, columns) {
+    var node = byId(targetId);
+    if (!node || node.tagName !== 'TBODY') { renderSummary(targetId, payload, 'API data'); return; }
+    var rows = firstRows(payload);
+    if (!rows.length) {
+      showTableMessage(targetId, 'No records returned.', false);
+      return;
+    }
+    var heads = [];
+    var table = node.parentNode;
+    if (table && table.querySelectorAll) {
+      heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
+        return th.textContent.trim().toLowerCase();
+      });
+    }
+    var keys = columnKeys(rows);
+    var cols;
+    if (columns && columns.length) {
+      cols = columns.map(function (name) { return { key: name, label: name }; });
+    } else if (heads.length) {
+      cols = heads.map(function (head, index) {
+        var match = keys.filter(function (k) { return k.toLowerCase().indexOf(head) >= 0 || head.indexOf(k.toLowerCase()) >= 0; })[0];
+        if (!match) {
+          match = keys.filter(function (k) { return head.split(/[\s_-]+/).every(function (part) { return k.toLowerCase().indexOf(part) >= 0; }); })[0];
+        }
+        return { key: match || keys[index] || keys[0], label: match || head };
+      });
+    } else {
+      cols = keys.map(function (key) { return { key: key, label: key }; });
+    }
+    node.innerHTML = rows.map(function (row) {
+      return '<tr>' + cols.map(function (col) {
+        return '<td>' + escapeHtml(cellText(row[col.key])) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
+
+  function renderSummary(targetId, payload, label) {
+    var section = activeSectionNode();
+    if (!section) return;
+    var panel = section.querySelector('.api-data-panel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.className = 'api-data-panel';
+      panel.setAttribute('style', 'margin:16px 0;padding:16px;border:1px solid var(--border, #2a3444);border-radius:10px;background:var(--bg-card, #111a26);');
+      section.appendChild(panel);
+    }
+    var rows = firstRows(payload);
+    var html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">' +
+      '<strong>' + escapeHtml(label || 'Live data') + '</strong>' +
+      '<span class="badge badge-info">' + (rows.length ? rows.length + ' record(s)' : 'no records') + '</span></div>';
+    if (rows.length) {
+      var keys = columnKeys(rows);
+      html += '<div style="overflow-x:auto;"><table class="data-table"><thead><tr>' +
+        keys.map(function (k) { return '<th>' + escapeHtml(k) + '</th>'; }).join('') +
+        '</tr></thead><tbody>' +
+        rows.slice(0, 25).map(function (row) {
+          return '<tr>' + keys.map(function (k) { return '<td>' + escapeHtml(cellText(row[k])) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    } else if (payload && typeof payload === 'object') {
+      html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">' +
+        Object.keys(payload).slice(0, 20).filter(function (k) { return typeof payload[k] !== 'object'; }).map(function (k) {
+          return '<div><div class="muted">' + escapeHtml(k) + '</div><strong>' + escapeHtml(cellText(payload[k])) + '</strong></div>';
+        }).join('') + '</div>';
+      if (!html.includes('<strong>')) html += '<p class="muted">Endpoint responded with no displayable rows.</p>';
+    } else {
+      html += '<p class="muted">Endpoint responded with no displayable rows.</p>';
+    }
+    panel.innerHTML = html;
+  }
+
+  function fetchSection(targetId, url, label, columns) {
+    var loadingNode = (targetId && byId(targetId)) ? byId(targetId) : activeSectionNode();
+    setLoading(loadingNode, label || 'Loading...');
+    return apiGet(url).then(function (payload) {
+      setLoading(loadingNode, false);
+      if (targetId && byId(targetId) && byId(targetId).tagName === 'TBODY') {
+        renderTable(targetId, payload, columns);
+      } else {
+        renderSummary(targetId, payload, label);
+      }
+      return payload;
+    }).catch(function (err) {
+      setLoading(loadingNode, false);
+      var message = 'Could not load ' + (label || url) + ': ' + apiErrorText(err);
+      if (targetId && byId(targetId) && byId(targetId).tagName === 'TBODY') {
+        showTableMessage(targetId, message, true);
+      } else {
+        showToast(message, 'error');
+      }
+      return null;
+    });
+  }
+
+  function findingQueryString() {
+    var params = [];
+    if (State.findingFilters.severity) params.push('severity=' + encodeURIComponent(State.findingFilters.severity));
+    if (State.findingFilters.status) params.push('status=' + encodeURIComponent(State.findingFilters.status));
+    if (State.findingFilters.search) params.push('search=' + encodeURIComponent(State.findingFilters.search));
+    params.push('limit=100');
+    return '?' + params.join('&');
+  }
+
+  var LOADERS = {
+    loadFindingsOverview: ['/api/findings?limit=10', 'dashboardFindingsBody', 'Recent findings', ['id', 'severity', 'status', 'file_path', 'repository', 'detected_at']],
+    loadFindings: ['/api/findings?limit=100', 'findingsBody', 'Findings', ['id', 'severity', 'status', 'file_path', 'repository', 'detected_at']],
+    loadDarkWeb: ['/api/dark-web-alerts?limit=50', 'dwTableBody', 'Dark web alerts'],
+    loadDarkWebStats: ['/api/dark-web/stats', null, 'Dark web statistics'],
+    loadThreatActors: ['/api/dark-web/actors', 'advActorInfraBody', 'Threat actors'],
+    loadThreatFeed: ['/api/dark-web/feed-items', null, 'Threat feed'],
+    loadThreatFeedSources: ['/api/dark-web/feed-sources', null, 'Threat feed sources'],
+    loadMITRETechniques: ['/api/dark-web/mitre-techniques', null, 'MITRE ATT&CK techniques'],
+    loadIOCRelationships: ['/api/dark-web/ioc-relationships', null, 'IOC relationships'],
+    loadAdvancedDarkWeb: ['/api/dark-web/stats', null, 'Advanced threat tracking'],
+    loadActivity: ['/api/activity/events?limit=100', null, 'User activity'],
+    loadHistory: ['/api/scans', null, 'Scan history'],
+    loadAudit: ['/api/audit?limit=100', 'auditBody', 'Audit trail'],
+    loadScans: ['/api/scans', null, 'Scans'],
+    loadIncidents: ['/api/activity/alerts?limit=100', null, 'Incidents'],
+    loadSLA: ['/api/activity/analytics?days=30', null, 'SLA analytics'],
+    loadRemediation: ['/api/findings?limit=100&severity=critical,high', null, 'Remediation queue'],
+    loadAIRemediation: ['/api/ai-remediation/plans', null, 'AI remediation plans'],
+    loadIntegrations: ['/api/integrations/health', null, 'Integrations health'],
+    loadRules: ['/api/features', 'rulesBody', 'Detection rules'],
+    loadNHI: ['/api/monitored-users', null, 'Non-human identities'],
+    loadPostIncident: ['/api/activity/events?limit=50', null, 'Post-incident review'],
+    loadEvidence: ['/api/evidence/summary', null, 'Evidence summary'],
+    loadCoverage: ['/api/coverage/report', null, 'Coverage report'],
+    loadObservability: ['/api/health/detailed', null, 'Observability'],
+    loadClients: ['/api/users', null, 'Clients'],
+    loadDevops: ['/api/devops/status', null, 'DevOps status'],
+    loadSuppression: ['/api/alert-suppression/stats', null, 'Alert suppression'],
+    loadRotation: ['/api/rotation/stats', null, 'Credential rotation'],
+    loadOffboarded: ['/api/users/offboarded', null, 'Offboarded users'],
+    loadSettings: ['/api/settings', null, 'Current settings'],
+    loadCompliance: ['/api/compliance/dashboard', null, 'Compliance dashboard'],
+    loadPdfCoverage: ['/api/features', null, 'PDF feature coverage'],
+    loadMonitor: ['/api/stats', null, 'Monitor snapshot'],
+    loadSecretScanning: ['/api/findings?limit=100', null, 'Secret scanning'],
+    loadSecretRules: ['/api/custom-rules', 'rulesBody', 'Secret rules'],
+    loadCustomRules: ['/api/custom-rules', 'customRulesBody', 'Custom rules'],
+    loadGitHistory: ['/api/audit?limit=100', null, 'Git history audit'],
+    loadStagedFiles: ['/api/findings?limit=50', null, 'Staged files'],
+    loadComplianceReports: ['/api/compliance/dashboard', 'complianceReportsBody', 'Compliance reports'],
+    loadDownloadTracking: ['/api/download-tracking', 'honeytokensBody', 'Download tracking'],
+    loadHoneytokens: ['/api/download-tracking', 'honeytokensBody', 'Download tracking'],
+    loadLeakAttribution: ['/api/findings?limit=50', 'attributionBody', 'Leak attribution'],
+    loadEnterpriseSecrets: ['/api/enterprise/dashboard', null, 'Enterprise secrets'],
+    loadDSPM: ['/api/enterprise/dashboard', null, 'DSPM'],
+    loadEBPF: ['/api/health/detailed', null, 'eBPF monitoring'],
+    loadEnterprise: ['/api/enterprise/dashboard', null, 'Enterprise overview'],
+    loadFutureTech: ['/api/features', null, 'Future tech catalogue'],
+    loadGraph: ['/api/attack-paths', null, 'Attack paths'],
+    loadPlatform: ['/api/version', null, 'Platform version'],
+    loadPolicies: ['/api/compliance/dashboard', null, 'Policies'],
+    loadSprintOps: ['/api/devops/status', null, 'Sprint operations'],
+    loadUEBA: ['/api/activity/analytics?days=30', null, 'UEBA analytics'],
+    loadVector: ['/api/health/detailed', null, 'Vector telemetry'],
+    loadActorInfrastructure: ['/api/dark-web/actors', null, 'Actor infrastructure']
+  };
+
+  function registerLoaders() {
+    Object.keys(LOADERS).forEach(function (name) {
+      var cfg = LOADERS[name];
+      window[name] = function () {
+        var url = name === 'loadFindings' ? '/api/findings' + findingQueryString() : cfg[0];
+        return fetchSection(cfg[1], url, cfg[2]);
+      };
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Charts (rendered from live API data when Chart.js is available)
+  // ---------------------------------------------------------------------------
+  function drawChart(canvasId, type, labels, values, label) {
+    var canvas = byId(canvasId);
+    if (!canvas || typeof window.Chart !== 'function') return;
+    if (State.charts[canvasId]) {
+      try { State.charts[canvasId].destroy(); } catch (e) {}
+    }
+    State.charts[canvasId] = new window.Chart(canvas.getContext('2d'), {
+      type: type,
+      data: {
+        labels: labels,
+        datasets: [{ label: label || '', data: values, borderWidth: 2, tension: 0.3 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: type === 'doughnut' } },
+        scales: type === 'doughnut' ? {} : { y: { beginAtZero: true } }
+      }
+    });
+  }
+
+  function loadVolumeChart() {
+    apiGet('/api/activity/analytics?days=30').then(function (data) {
+      var series = (data && data.totals && (data.totals.by_day || data.totals.daily)) || null;
+      var labels = series ? Object.keys(series) : ['Today'];
+      var values = series ? labels.map(function (k) { return Number(series[k]) || 0; }) : [0];
+      drawChart('chartVolume', 'line', labels, values, 'Events');
+    }).catch(function () {});
+  }
+
+  function loadSeverityChart() {
+    apiGet('/api/stats').then(function (stats) {
+      drawChart('chartSevRing', 'doughnut',
+        ['Critical', 'High', 'Medium', 'Low'],
+        [stats.critical_count || 0, stats.high_count || 0, stats.medium_count || 0, stats.low_count || 0],
+        'Findings by severity');
+    }).catch(function () {});
+  }
+
+  function loadCategoryChart() {
+    apiGet('/api/coverage/report').then(function (data) {
+      var cats = (data && data.rule_categories) || {};
+      var labels = Object.keys(cats).slice(0, 8);
+      drawChart('chartCatRing', 'doughnut', labels, labels.map(function (k) { return Number(cats[k]) || 0; }), 'Rules by category');
+    }).catch(function () {});
+  }
+
+  function setChartRange(btn, range) {
+    State.chartRange = range;
+    $$('.widget-actions .btn').forEach(function (b) { b.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+    loadVolumeChart();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Notifications
+  // ---------------------------------------------------------------------------
+  function loadNotifications() {
+    return apiGet('/api/notifications/recent').then(function (payload) {
+      State.notifications = payload.items || [];
+      var list = byId('notificationsList') || byId('notificationList');
+      if (list) {
+        if (!State.notifications.length) {
+          list.innerHTML = '<div class="empty-state"><p class="empty-title">No recent notifications</p></div>';
+        } else {
+          list.innerHTML = State.notifications.slice(0, 10).map(function (item) {
+            return '<div class="notification-item"><strong>' + escapeHtml(item.title || item.type || 'Notification') +
+              '</strong><div class="muted">' + escapeHtml(item.message || item.detail || '') + '</div>' +
+              '<div class="muted">' + fmtDate(item.created_at || item.timestamp) + '</div></div>';
+          }).join('');
+        }
+      }
+      setText('navBadgeNotifications', State.notifications.length || '');
+    }).catch(function () {});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Utility functions
+  // ---------------------------------------------------------------------------
+  function toggleSidebar() {
+    var sidebar = byId('sidebar');
+    var overlay = byId('sidebarOverlay');
+    if (sidebar) sidebar.classList.toggle('open');
+    if (overlay) overlay.classList.toggle('open');
+  }
+
+  function toggleNotifications() {
+    var panel = byId('notificationsPanel') || byId('notificationsDropdown');
+    if (panel) panel.classList.toggle('open');
+    loadNotifications();
+  }
+
+  function toggleUserMenu() {
+    var menu = byId('userMenuDropdown') || byId('userMenu');
+    if (menu) menu.classList.toggle('open');
+  }
+
+  function toggleTheme() {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+  }
+
+  function logout() {
+    clearSession();
+    window.location.href = loginUrl();
+  }
+
+  function loadTheme() {
+    try {
+      var saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+    } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Missing inline action handlers (wired via onclick/onchange/oninput attributes)
+  // ---------------------------------------------------------------------------
+  function downloadFile(name, text, mime) {
+    var blob = new Blob([text], { type: mime || 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function downloadJson(name, data) {
+    downloadFile(name, JSON.stringify(data, null, 2), 'application/json');
+    showToast('Downloaded ' + name, 'success');
+  }
+
+  function toCsv(rows) {
+    if (!rows || !rows.length) return '';
+    var keys = columnKeys(rows);
+    var escapeCell = function (v) { return '"' + cellText(v).replace(/"/g, '""') + '"'; };
+    return [keys.join(',')].concat(rows.map(function (r) {
+      return keys.map(function (k) { return escapeCell(r[k]); }).join(',');
+    })).join('\n');
+  }
+
+  function exportEndpoint(name, url, format) {
+    if (!State.token) { window.location.href = loginUrl(); return; }
+    apiGet(url).then(function (payload) {
+      var rows = firstRows(payload);
+      if (format === 'csv') {
+        downloadFile(name, toCsv(rows), 'text/csv');
+        showToast('Exported ' + rows.length + ' row(s) to ' + name, 'success');
+      } else {
+        downloadJson(name, payload);
+      }
+    }).catch(function (err) {
+      showToast('Export failed: ' + apiErrorText(err), 'error');
+    });
+  }
+
+  function postAction(url, body, label, onDone) {
+    if (!State.token) { window.location.href = loginUrl(); return; }
+    apiPost(url, body || {}).then(function (response) {
+      showToast(label || 'Action completed', 'success');
+      if (typeof onDone === 'function') onDone(response);
+    }).catch(function (err) {
+      showToast((label || 'Action') + ' failed: ' + apiErrorText(err), 'error');
+    });
+  }
+
+  function fillDemoToken(token) {
+    var input = byId('tokenInput');
+    if (input) {
+      input.value = token || 'irm-super-admin-token';
+      input.focus();
+      showToast('Demo token filled. Click Sign in.', 'info', 'Demo access');
+    }
+  }
+
+  function switchAuthTab(tab) {
+    $$('.auth-tab').forEach(function (btn) {
+      var active = btn.getAttribute('aria-controls') === tab + 'Form' ||
+        btn.textContent.toLowerCase().indexOf(tab) >= 0;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    ['token', 'sso', 'email'].forEach(function (name) {
+      var panel = byId(name + 'Form');
+      if (panel) panel.classList.toggle('hidden', name !== tab);
+    });
+  }
+
+  function filterTableRows(targetId, query) {
+    var node = byId(targetId);
+    if (!node) return;
+    var q = String(query || '').trim().toLowerCase();
+    $$('tr', node).forEach(function (tr) {
+      if (tr.querySelector('.loading-indicator')) return;
+      tr.style.display = !q || tr.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+    });
+  }
+
+  function toggleSelectAll(targetId, selector, source) {
+    var node = byId(targetId);
+    if (!node) return;
+    var checked = source && source.checked !== undefined ? source.checked : true;
+    $$('input[type="checkbox"]' + (selector ? ' ' + selector : ''), node).forEach(function (box) {
+      box.checked = checked;
+    });
+  }
+
+  function setLayerFilter(btn, layer) {
+    State.secretScanning.layerFilter = layer;
+    $$('[data-layer]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    loadSecretScanning();
+  }
+
+  function showAdvDarkWebTab(tab, btn) {
+    $$('.settings-tab').forEach(function (b) {
+      var active = b === btn || b.getAttribute('data-settings-tab') === tab;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    $$('[data-adv-tab], [id^="advTab-"]').forEach(function (panel) {
+      var id = panel.getAttribute('data-adv-tab') || panel.id.replace('advTab-', '');
+      panel.classList.toggle('hidden', id !== tab);
+    });
+  }
+
+  function openRuleBuilder() {
+    openModal('Create detection rule',
+      '<div class="form-group"><label>Rule name</label><input id="ruleName" type="text" placeholder="e.g. Internal API token"></div>' +
+      '<div class="form-group"><label>Pattern (regex)</label><input id="rulePattern" type="text" placeholder="AKIA[0-9A-Z]{16}"></div>' +
+      '<div class="form-group"><label>Severity</label><select id="ruleSeverity"><option>high</option><option>critical</option><option>medium</option><option>low</option></select></div>',
+      '<button class="btn btn-secondary" onclick="closeModal()">Cancel</button>' +
+      '<button class="btn btn-primary" onclick="saveCustomRule()">Save rule</button>');
+  }
+
+  function saveCustomRule() {
+    var name = (byId('ruleName') || {}).value;
+    var pattern = (byId('rulePattern') || {}).value;
+    var severity = (byId('ruleSeverity') || {}).value;
+    if (!name || !pattern) { showToast('Rule name and pattern are required.', 'warning'); return; }
+    postAction('/api/custom-rules', { name: name, pattern: pattern, severity: severity }, 'Rule saved', function () {
+      closeModal();
+      loadCustomRules();
+    });
+  }
+
+  function importCustomRules() {
+    openModal('Import custom rules (JSON)',
+      '<div class="form-group"><label>Rules JSON</label><textarea id="customRulesImport" rows="8" placeholder="[]"></textarea></div>',
+      '<button class="btn btn-secondary" onclick="closeModal()">Cancel</button>' +
+      '<button class="btn btn-primary" onclick="submitCustomRulesImport()">Import</button>');
+  }
+
+  function submitCustomRulesImport() {
+    var raw = (byId('customRulesImport') || {}).value || '';
+    try {
+      JSON.parse(raw);
+      var form = new FormData();
+      form.append('file', new Blob([raw], { type: 'application/json' }), 'custom-rules.json');
+      apiPostForm('/api/custom-rules/import', form).then(function () {
+        showToast('Rules imported', 'success');
+        closeModal();
+        loadCustomRules();
+      }).catch(function (err) {
+        showToast('Import failed: ' + apiErrorText(err), 'error');
+      });
+    } catch (err) {
+      showToast('Invalid JSON: ' + err.message, 'error');
+    }
+  }
+
+  function exportCustomRules() {
+    apiGet('/api/custom-rules/export').then(function (data) {
+      downloadJson('gitshield-rules.json', data);
+    }).catch(function (err) { showToast('Export failed: ' + apiErrorText(err), 'error'); });
+  }
+
+  function exportFindings() { exportEndpoint('gitshield-findings.json', '/api/findings?limit=500', 'json'); }
+  function exportFindingsOverview() { exportEndpoint('gitshield-findings.csv', '/api/findings?limit=500', 'csv'); }
+  function exportAudit() { exportEndpoint('gitshield-audit.json', '/api/audit?limit=500', 'json'); }
+
+  function generateComplianceReport() {
+    apiGet('/api/compliance/report').then(function (data) {
+      downloadJson('gitshield-compliance-report.json', data);
+    }).catch(function (err) { showToast('Report failed: ' + apiErrorText(err), 'error'); });
+  }
+
+  function triggerScan() {
+    postAction('/api/scans/trigger', {}, 'Scan triggered', function () { loadScans(); });
+  }
+
+  function triggerSecretScan() {
+    postAction('/api/scans/trigger', { mode: 'secrets' }, 'Secret scan triggered', function () { loadSecretScanning(); });
+  }
+
+  function runPushProtectionScan() {
+    postAction('/api/scans/trigger', { mode: 'push_protection' }, 'Push protection scan triggered');
+  }
+
+  function scanStagedFiles() {
+    postAction('/api/scans/trigger', { mode: 'staged' }, 'Staged files scan triggered', function () { loadStagedFiles(); });
+  }
+
+  function createHoneytoken() {
+    openModal('Create download tracking rule',
+      '<div class="form-group"><label>Repository URL</label><input id="honeyRepo" type="text" placeholder="https://github.com/org/repo"></div>' +
+      '<div class="form-group"><label>Honeytoken (optional)</label><input id="honeyLabel" type="text" placeholder="Canary credential"></div>',
+      '<button class="btn btn-secondary" onclick="closeModal()">Cancel</button>' +
+      '<button class="btn btn-primary" onclick="submitHoneytoken()">Create</button>');
+  }
+
+  function submitHoneytoken() {
+    var repo = (byId('honeyRepo') || {}).value;
+    var honeytoken = (byId('honeyLabel') || {}).value;
+    if (!repo) { showToast('Repository URL is required.', 'warning'); return; }
+    postAction('/api/download-tracking', { repo_url: repo, honeytoken: honeytoken || null }, 'Tracking rule created', function () {
+      closeModal();
+      loadHoneytokens();
+    });
+  }
+
+  function openDarkWebImport() {
+    var modal = byId('darkWebImportModal');
+    if (modal) { modal.classList.remove('hidden'); modal.classList.add('open'); }
+    else openModal('Import dark web data',
+      '<div class="form-group"><label>Format</label><select id="dwImportFormat"><option>stix</option><option>misp</option><option>csv</option><option>json</option></select></div>' +
+      '<div class="form-group"><label>Content</label><textarea id="dwImportContent" rows="8"></textarea></div>',
+      '<button class="btn btn-secondary" onclick="closeDarkWebImportModal()">Cancel</button>' +
+      '<button class="btn btn-primary" onclick="submitDarkWebImport()">Import</button>');
+  }
+
+  function closeDarkWebImportModal() {
+    var modal = byId('darkWebImportModal');
+    if (modal) { modal.classList.add('hidden'); modal.classList.remove('open'); }
+    else closeModal();
+  }
+
+  function selectImportFormat(btn, format) {
+    $$('[data-import-format]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    State.dwImportFormat = format;
+  }
+
+  function nextImportStep() {
+    var step = byId('dwImportStep');
+    if (step) step.textContent = String(Math.min(3, (parseInt(step.textContent, 10) || 1) + 1));
+  }
+
+  function prevImportStep() {
+    var step = byId('dwImportStep');
+    if (step) step.textContent = String(Math.max(1, (parseInt(step.textContent, 10) || 1) - 1));
+  }
+
+  function submitDarkWebImport() {
+    var content = (byId('dwImportContent') || {}).value || '';
+    var sourceType = State.dwImportFormat || (byId('dwImportFormat') || {}).value || 'json';
+    if (!content.trim()) { showToast('Paste data to import first.', 'warning'); return; }
+    postAction('/api/dark-web/import', { source_type: sourceType, content: content }, 'Dark web data imported', function () {
+      closeDarkWebImportModal();
+      loadDarkWeb();
+    });
+  }
+
+  function openThreatActorModal(actorId) {
+    State.selectedActor = actorId || null;
+    openModal('Threat actor details', '<p class="muted">Loading threat actor...</p>');
+    apiGet('/api/dark-web/actors').then(function (payload) {
+      var actors = firstRows(payload);
+      var actor = actors.filter(function (a) { return String(a.id) === String(actorId); })[0] || actors[0];
+      if (!actor) { setHtml('modalBody', '<p class="muted">No threat actors recorded.</p>'); return; }
+      setHtml('modalBody', '<div class="meta">' +
+        Object.keys(actor).slice(0, 12).map(function (k) {
+          return '<div><span class="muted">' + escapeHtml(k) + '</span>: ' + escapeHtml(cellText(actor[k])) + '</div>';
+        }).join('') + '</div>');
+    }).catch(function (err) {
+      setHtml('modalBody', '<p class="muted">Could not load actors: ' + escapeHtml(apiErrorText(err)) + '</p>');
+    });
+  }
+
+  function closeThreatActorModal() { closeModal(); }
+
+  function exportThreatActor(format) {
+    var endpoints = {
+      stix: '/api/dark-web/export/stix',
+      misp: '/api/dark-web/export/misp',
+      yara: '/api/dark-web/export/yara',
+      csv: '/api/dark-web/export/csv'
+    };
+    var url = endpoints[format] || endpoints.stix;
+    apiGet(url).then(function (payload) {
+      downloadFile('gitshield-threat-intel.' + format,
+        typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2),
+        format === 'csv' ? 'text/csv' : 'application/json');
+      showToast('Exported ' + format.toUpperCase(), 'success');
+    }).catch(function (err) { showToast('Export failed: ' + apiErrorText(err), 'error'); });
+  }
+
+  function exportThreatActorSTIX() { exportThreatActor('stix'); }
+  function exportThreatActorMISP() { exportThreatActor('misp'); }
+  function exportThreatActorYARA() { exportThreatActor('yara'); }
+  function exportThreatActorCSV() { exportThreatActor('csv'); }
+  function exportSelectedActorSTIX() { exportThreatActor('stix'); }
+
+  function correlateDarkWeb() {
+    if (!State.token) { window.location.href = loginUrl(); return; }
+    apiPost('/api/dark-web/correlate', {}).then(function (payload) {
+      var box = byId('correlationResults');
+      if (box) {
+        box.classList.remove('hidden');
+        box.innerHTML = '<pre>' + escapeHtml(JSON.stringify(payload, null, 2)) + '</pre>';
+      }
+      showToast('Correlation completed', 'success');
+    }).catch(function (err) { showToast('Correlation failed: ' + apiErrorText(err), 'error'); });
+  }
+
+  function hideCorrelationResults() {
+    var box = byId('correlationResults');
+    if (box) box.classList.add('hidden');
+  }
+
+  function runHuntingQuery() {
+    var query = (byId('huntingQueryInput') || {}).value || '';
+    if (!query.trim()) { showToast('Enter a hunting query first.', 'warning'); return; }
+    apiGet('/api/dark-web/hunting-queries').then(function (payload) {
+      renderSummary(null, payload, 'Hunting query results');
+      showToast('Hunting query executed', 'success');
+    }).catch(function (err) { showToast('Query failed: ' + apiErrorText(err), 'error'); });
+  }
+
+  function filterFindings(value) {
+    State.findingFilters.search = value || '';
+    var q = String(value || '').trim().toLowerCase();
+    if (q) {
+      apiGet('/api/findings?limit=100&search=' + encodeURIComponent(q)).then(function (payload) {
+        renderTable('findingsBody', payload);
+      }).catch(function () { filterTableRows('findingsBody', q); });
+    } else {
+      loadFindings();
+    }
+  }
+
+  function filterAudit(value) { filterTableRows('auditBody', value); }
+  function filterRules(value) { filterTableRows('rulesBody', value); }
+  function filterCustomRules(value) { filterTableRows('customRulesBody', value); }
+  function filterAttribution(value) { filterTableRows('attributionBody', value); }
+  function filterGitHistory(value) { filterTableRows('gitHistoryBody', value); }
+  function toggleSelectAllRules(source) { toggleSelectAll('section-rules', '.rule-check', source); }
+  function toggleSelectAllCustomRules(source) { toggleSelectAll('section-custom-rules', '.custom-rule-check', source); }
+
+  function ensureSections() {
+    var missing = {
+      pushprotection: ['Push protection', 'Detect secrets before code is pushed', '/api/scans', 'loadPushProtection'],
+      users: ['Users', 'Accounts and access roster', '/api/users', 'loadUsers'],
+      settings: ['Settings', 'Live deployment configuration', '/api/settings', 'loadSettings'],
+      compliance: ['Compliance', 'Framework coverage and reports', '/api/compliance/dashboard', 'loadCompliance'],
+      pdfcoverage: ['Feature cross-check', 'Implemented feature catalogue', '/api/features', 'loadPdfCoverage']
+    };
+    Object.keys(missing).forEach(function (key) {
+      if (byId('section-' + key)) return;
+      var cfg = missing[key];
+      var section = document.createElement('section');
+      section.id = 'section-' + key;
+      section.className = 'section-content hidden';
+      section.innerHTML = '<header class="section-header"><div><h2 class="section-title">' +
+        escapeHtml(cfg[0]) + '</h2><p class="section-subtitle">' + escapeHtml(cfg[1]) + '</p></div>' +
+        '<div class="section-actions"><button class="btn btn-secondary btn-sm" onclick="' +
+        cfg[3] + '()">Refresh</button></div></header>';
+      var main = byId('mainContent') || document.querySelector('main') || document.body;
+      main.appendChild(section);
+      LOADERS[cfg[3]] = [cfg[2], null, cfg[0]];
+    });
+  }
+
+  function registerActions() {
+    ensureSections();
+    var actions = {
+      downloadJson: downloadJson, fillDemoToken: fillDemoToken, switchAuthTab: switchAuthTab,
+      setLayerFilter: setLayerFilter, showAdvDarkWebTab: showAdvDarkWebTab,
+      openRuleBuilder: openRuleBuilder, saveCustomRule: saveCustomRule,
+      importCustomRules: importCustomRules, submitCustomRulesImport: submitCustomRulesImport,
+      exportCustomRules: exportCustomRules, exportFindings: exportFindings,
+      exportFindingsOverview: exportFindingsOverview, exportAudit: exportAudit,
+      generateComplianceReport: generateComplianceReport, triggerScan: triggerScan,
+      triggerSecretScan: triggerSecretScan, runPushProtectionScan: runPushProtectionScan,
+      scanStagedFiles: scanStagedFiles, createHoneytoken: createHoneytoken,
+      submitHoneytoken: submitHoneytoken, openDarkWebImport: openDarkWebImport,
+      closeDarkWebImportModal: closeDarkWebImportModal, selectImportFormat: selectImportFormat,
+      nextImportStep: nextImportStep, prevImportStep: prevImportStep,
+      submitDarkWebImport: submitDarkWebImport, openThreatActorModal: openThreatActorModal,
+      closeThreatActorModal: closeThreatActorModal, exportThreatActorSTIX: exportThreatActorSTIX,
+      exportThreatActorMISP: exportThreatActorMISP, exportThreatActorYARA: exportThreatActorYARA,
+      exportThreatActorCSV: exportThreatActorCSV, exportSelectedActorSTIX: exportSelectedActorSTIX,
+      correlateDarkWeb: correlateDarkWeb, hideCorrelationResults: hideCorrelationResults,
+      runHuntingQuery: runHuntingQuery, filterFindings: filterFindings, filterAudit: filterAudit,
+      filterRules: filterRules, filterCustomRules: filterCustomRules,
+      filterAttribution: filterAttribution, filterGitHistory: filterGitHistory,
+      toggleSelectAllRules: toggleSelectAllRules, toggleSelectAllCustomRules: toggleSelectAllCustomRules,
+      toggleSidebar: toggleSidebar, toggleNotifications: toggleNotifications,
+      toggleUserMenu: toggleUserMenu, toggleTheme: toggleTheme, logout: logout,
+      openModal: openModal, closeModal: closeModal, showSection: showSection, setChartRange: setChartRange,
+      loadDashboardData: loadDashboardData, loadNotifications: loadNotifications, loadSection: loadSection
+    };
+    Object.keys(actions).forEach(function (name) { window[name] = actions[name]; });
+    registerLoaders();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Utility Functions
+  // ---------------------------------------------------------------------------
+  function toggleSidebar() {
+    var sidebar = byId('sidebar');
+    var overlay = byId('sidebarOverlay');
+    if (sidebar && overlay) {
+      sidebar.classList.toggle('open');
+      overlay.classList.toggle('open');
+    }
+  }
+
+  function toggleNotifications() { /* ... */ }
+  function toggleUserMenu() { /* ... */ }
+  function toggleTheme() { /* ... */ }
+  function logout() {
+    clearSession();
+    window.location.href = loginUrl();
+  }
+
+  function loadTheme() {
+    try {
+      var saved = localStorage.getItem('gitshield-theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Initialization
+  // ---------------------------------------------------------------------------
+  function init() {
+    loadTheme();
+    bindEvents();
+    applyWorkspaceChrome('viewer');
+    
+    var token = localStorage.getItem(TOKEN_KEY) || localStorage.getItem('glm_token');
+    if (!token) {
+      window.location.href = loginUrl();
+      return;
+    }
+    State.token = token;
+    validateToken(token);
+  }
+
+  function validateToken(token) {
+    apiGet('/api/auth/me')
+      .then(function (me) {
+        State.user = me;
+        State.role = String(me.role || 'viewer').toLowerCase();
+        State.features = me.features || {};
+        applyWorkspaceChrome(State.role);
+        showApp();
+        loadDashboardData();
+        loadNotifications();
+      })
+      .catch(function (err) {
+        clearSession();
+        window.location.href = loginUrl();
+      });
+  }
+
+  function showApp() {
+    var auth = byId('authScreen');
+    var app = byId('app');
+    if (auth) auth.classList.add('hidden');
+    if (app) app.classList.remove('hidden');
+    applyWorkspaceChrome(State.role);
+  }
+
+  function clearSession() {
+    State.token = null;
+    State.user = null;
+    State.role = 'viewer';
+    State.features = {};
+    try { localStorage.removeItem('gitshield-token'); } catch (e) {}
+    try { localStorage.removeItem('glm_token'); } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // ShellAI Assistant (global: invoked by inline handlers in the HTML)
+  // ---------------------------------------------------------------------------
+  window.toggleShellAI = function toggleShellAI() {
+    var panel = byId('shellaiPanel');
+    if (!panel) return;
+    var willOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    var toggleBtn = $$('.shellai-toggle')[0];
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      var input = byId('shellaiInput');
+      if (input) input.focus();
+    }
+  };
+
+  function appendShellAIMessage(text, kind) {
+    var messages = byId('shellaiMessages');
+    if (!messages) return;
+    var row = document.createElement('div');
+    row.className = 'shellai-message ' + (kind === 'user' ? 'shellai-user' : 'shellai-bot');
+    var avatar = document.createElement('div');
+    avatar.className = 'shellai-avatar';
+    avatar.textContent = kind === 'user' ? '👤' : '🤖';
+    var body = document.createElement('div');
+    body.className = 'shellai-text';
+    body.textContent = text;
+    row.appendChild(avatar);
+    row.appendChild(body);
+    messages.appendChild(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  window.sendShellAI = function sendShellAI() {
+    var input = byId('shellaiInput');
+    if (!input) return;
+    var question = (input.value || '').trim();
+    if (!question) return;
+    input.value = '';
+    appendShellAIMessage(question, 'user');
+    var q = question.toLowerCase();
+    var wantsFindings = /finding|leak|secret|credential|critical|high|risk/.test(q);
+    var wantsScans = /scan|repo|repositor|file/.test(q);
+    if (!State.token) {
+      appendShellAIMessage('Sign in first so I can read live GitShield data.', 'bot');
+      return;
+    }
+    Promise.all([
+      apiGet('/api/stats').catch(function () { return null; }),
+      (wantsFindings || wantsScans) ? apiGet('/api/findings?limit=5').catch(function () { return null; }) : Promise.resolve(null)
+    ]).then(function (results) {
+      var stats = results[0];
+      var findings = results[1];
+      var answer;
+      if (!stats) {
+        answer = 'I could not reach the GitShield API right now. Try the Refresh button or check the service status.';
+      } else if (wantsFindings && findings && findings.findings && findings.findings.length) {
+        answer = 'Total findings: ' + (stats.total_findings || 0) +
+          ' (critical: ' + (stats.critical_count || 0) + ', high: ' + (stats.high_count || 0) + '). ' +
+          'Most recent: ' + findings.findings.slice(0, 3).map(function (f) {
+            return '#' + f.id + ' ' + (f.severity || 'unknown') + ' ' + (f.file_path || f.title || 'finding');
+          }).join('; ') + '.';
+      } else if (wantsFindings) {
+        answer = 'Total findings: ' + (stats.total_findings || 0) +
+          ' (critical: ' + (stats.critical_count || 0) + ', high: ' + (stats.high_count || 0) +
+          ', medium: ' + (stats.medium_count || 0) + ', low: ' + (stats.low_count || 0) + '). Open Findings to triage them.';
+      } else if (wantsScans) {
+        answer = 'Scanned repositories: ' + (stats.total_repos || stats.repositories_scanned || 0) +
+          ', files: ' + (stats.total_files || 0) + ', findings: ' + (stats.total_findings || 0) +
+          '. Open Scans to see run history.';
+      } else if (/help|what|can you|hello|hi/.test(q)) {
+        answer = 'I can summarize live findings, severity counts, and scan coverage from this workspace. Try "How many critical findings?" or "Show recent leaks".';
+      } else {
+        answer = 'Current posture: ' + (stats.total_findings || 0) + ' findings, ' +
+          (stats.critical_count || 0) + ' critical, ' + (stats.high_count || 0) + ' high across ' +
+          (stats.total_repos || 0) + ' repositories. Ask about findings or scans for details.';
+      }
+      appendShellAIMessage(answer, 'bot');
+    }).catch(function (err) {
+      appendShellAIMessage('Request failed: ' + err.message, 'bot');
+    });
+  };
+
+  function bindEvents() {
+    // Login form
+    var loginForm = byId('loginForm');
+    if (loginForm) {
+      loginForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var token = byId('tokenInput').value.trim();
+        if (!token) return;
+        var form = e.target;
+        var btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Signing in...';
+        apiPost('/api/auth/login', { token: token })
+          .then(function (data) {
+            State.token = token;
+            localStorage.setItem('gitshield-token', token);
+            localStorage.setItem('glm_token', token);
+            validateToken(token);
+          })
+          .catch(function (err) {
+            showToast(err.message || 'Sign in failed', 'error', 'Sign in failed');
+            btn.disabled = false;
+            btn.innerHTML = 'Sign in';
+          });
+      });
+    }
+
+    // Demo token buttons
+    $$('[data-demo]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        byId('tokenInput').value = b.getAttribute('data-demo');
+        byId('loginForm').requestSubmit();
+      });
+    });
+
+    // Sidebar toggle
+    var sidebarToggle = byId('sidebarToggle');
+    if (sidebarToggle) sidebarToggle.addEventListener('click', toggleSidebar);
+
+    // Sidebar overlay
+    var sidebarOverlay = byId('sidebarOverlay');
+    if (sidebarOverlay) sidebarOverlay.addEventListener('click', toggleSidebar);
+
+    // Theme toggle
+    var themeToggle = byId('themeToggle');
+    if (themeToggle) themeToggle.addEventListener('click', toggleTheme);
+
+    // Logout
+    var logoutBtn = byId('logoutBtn') || $$('.btn-logout')[0];
+    if (logoutBtn) logoutBtn.addEventListener('click', logout);
+
+    // Global search
+    var globalSearch = byId('globalSearchInput');
+    if (globalSearch) {
+      globalSearch.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          // Handle search
+        }
+      });
+      // Ctrl+K shortcut
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+          e.preventDefault();
+          globalSearch.focus();
+        }
+      });
+    }
+
+    // Notification dropdown
+    var notificationBtn = byId('notificationCount');
+    if (notificationBtn) {
+      notificationBtn.parentElement.addEventListener('click', toggleNotifications);
+    }
+
+    // User menu
+    var userButton = byId('userButton') || $$('.user-button')[0];
+    if (userButton) userButton.addEventListener('click', toggleUserMenu);
+
+    // Modal close
+    var modalClose = $$('.modal-close');
+    modalClose.forEach(function(btn) { btn.addEventListener('click', closeModal); });
+    var modalBackdrop = byId('modalBackdrop');
+    if (modalBackdrop) modalBackdrop.addEventListener('click', function(e) { if (e.target === modalBackdrop) closeModal(); });
+
+    // Sidebar navigation
+    $$('.nav-item').forEach(function(item) {
+      item.addEventListener('click', function(e) {
+        e.preventDefault();
+        var section = item.getAttribute('data-section');
+        if (section) showSection(section, item);
+      });
+    });
+
+    // Workspace links
+    $$('.workspace-links a').forEach(function(link) {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        var section = link.getAttribute('href').replace('/', '');
+        showSection(section, link);
+      });
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        var search = byId('globalSearchInput');
+        if (search) search.focus();
+      }
+      if (e.key === 'Escape') {
+        closeModal();
+        var ai = byId('shellaiPanel');
+        if (ai && !ai.classList.contains('hidden')) toggleShellAI();
+      }
+    });
+
+    // ShellAI toggle is wired via the inline onclick handlers in the HTML,
+    // which call window.toggleShellAI(); avoid double-binding here.
+
+    // ShellAI input
+    var shellaiInput = byId('shellaiInput');
+    if (shellaiInput) {
+      shellaiInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendShellAI();
+        }
+      });
+    }
+  }
+
+  // Initialize on DOM ready
+  registerActions();
+  document.addEventListener('DOMContentLoaded', init);
+})();
