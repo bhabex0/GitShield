@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="GitShield Super Admin - unified enterprise control plane for every locally running security dashboard">
+<title>GitShield Super Admin · Control Plane</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/super_admin.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- Mobile drawer backdrop -->
+  <div class="rail-backdrop" id="railBackdrop" hidden></div>
+
+  <aside class="rail" id="rail">
+    <div class="rail-brand">
+      <div class="rail-logo">GS</div>
+      <div class="rail-brand-text">
+        <div class="rail-title">GitShield</div>
+        <div class="rail-sub">Super Admin</div>
+      </div>
+      <button class="rail-close" id="railCloseBtn" type="button" aria-label="Close navigation">✕</button>
+    </div>
+
+    <nav class="rail-nav" id="railNav" aria-label="Control plane navigation">
+      <div class="rail-group-label">Control plane</div>
+      <a class="rail-link active" href="#services" data-view="services"><span class="ri">▦</span><span class="rail-label">Services</span><span class="rail-index">01</span></a>
+
+      <div class="rail-group monitor-group" id="monitorNavGroup">
+        <a class="rail-link" href="#monitor" data-view="monitor" data-monitor-parent="true"><span class="ri">◉</span><span class="rail-label">Monitor</span><span class="rail-caret" aria-hidden="true">▾</span></a>
+        <div class="rail-sub" id="monitorSubNav" aria-label="Monitor modules">
+          <div class="rail-sub-heading"><span>01</span>MONITORING</div>
+          <a class="rail-sub-link" href="#monitor/dashboard" data-monitor-section="dashboard"><span class="seq">01</span><span class="ri">▦</span><span>Dashboard</span></a>
+          <a class="rail-sub-link" href="#monitor/findings" data-monitor-section="findings"><span class="seq">02</span><span class="ri">⚠</span><span>Findings</span></a>
+          <a class="rail-sub-link" href="#monitor/darkweb" data-monitor-section="darkweb"><span class="seq">03</span><span class="ri">◈</span><span>Dark Web</span></a>
+          <a class="rail-sub-link" href="#monitor/activity" data-monitor-section="activity"><span class="seq">04</span><span class="ri">⚡</span><span>User Activity</span></a>
+          <a class="rail-sub-link" href="#monitor/suppression" data-monitor-section="suppression"><span class="seq">05</span><span class="ri">⊘</span><span>Alert Suppression</span></a>
+          <a class="rail-sub-link" href="#monitor/rotation" data-monitor-section="rotation"><span class="seq">06</span><span class="ri">⟳</span><span>Credential Rotation</span></a>
+          <a class="rail-sub-link" href="#monitor/audit" data-monitor-section="audit"><span class="seq">07</span><span class="ri">≡</span><span>Audit Log</span></a>
+          <a class="rail-sub-link" href="#monitor/scans" data-monitor-section="scans"><span class="seq">08</span><span class="ri">⌕</span><span>Scan History</span></a>
+
+          <div class="rail-sub-heading"><span>02</span>OPERATIONS</div>
+          <a class="rail-sub-link" href="#monitor/incidents" data-monitor-section="incidents"><span class="seq">09</span><span class="ri">✦</span><span>Incident Campaigns</span></a>
+          <a class="rail-sub-link" href="#monitor/sla" data-monitor-section="sla"><span class="seq">10</span><span class="ri">◷</span><span>SLA &amp; On-call</span></a>
+          <a class="rail-sub-link" href="#monitor/remediation" data-monitor-section="remediation"><span class="seq">11</span><span class="ri">✚</span><span>Remediation</span></a>
+          <a class="rail-sub-link" href="#monitor/integrations" data-monitor-section="integrations"><span class="seq">12</span><span class="ri">⇄</span><span>Integrations</span></a>
+          <a class="rail-sub-link" href="#monitor/rules" data-monitor-section="rules"><span class="seq">13</span><span class="ri">§</span><span>Detection Rules</span></a>
+          <a class="rail-sub-link" href="#monitor/nhi" data-monitor-section="nhi"><span class="seq">14</span><span class="ri">⚿</span><span>NHI Governance</span></a>
+          <a class="rail-sub-link" href="#monitor/postincident" data-monitor-section="postincident"><span class="seq">15</span><span class="ri">▤</span><span>Post-Incident Review</span></a>
+          <a class="rail-sub-link" href="#monitor/evidence" data-monitor-section="evidence"><span class="seq">16</span><span class="ri">▣</span><span>Evidence &amp; SBOM</span></a>
+          <a class="rail-sub-link" href="#monitor/coverage" data-monitor-section="coverage"><span class="seq">17</span><span class="ri">◫</span><span>Coverage &amp; Gaps</span></a>
+          <a class="rail-sub-link" href="#monitor/observability" data-monitor-section="observability"><span class="seq">18</span><span class="ri">◎</span><span>Observability</span></a>
+          <a class="rail-sub-link" href="#monitor/pushprotection" data-monitor-section="pushprotection"><span class="seq">19</span><span class="ri">⛨</span><span>Push Protection</span></a>
+          <a class="rail-sub-link" href="#monitor/clients" data-monitor-section="clients"><span class="seq">20</span><span class="ri">▧</span><span>Mobile &amp; Extension</span></a>
+          <a class="rail-sub-link" href="#monitor/devops" data-monitor-section="devops"><span class="seq">21</span><span class="ri">⚙</span><span>CI/CD · API · SOC</span></a>
+
+          <div class="rail-sub-heading"><span>03</span>ADMINISTRATION</div>
+          <a class="rail-sub-link" href="#monitor/users" data-monitor-section="users"><span class="seq">22</span><span class="ri">☺</span><span>Users</span></a>
+          <a class="rail-sub-link" href="#monitor/offboarded" data-monitor-section="offboarded"><span class="seq">23</span><span class="ri">⇥</span><span>Offboarded</span></a>
+          <a class="rail-sub-link" href="#monitor/settings" data-monitor-section="settings"><span class="seq">24</span><span class="ri">✧</span><span>Settings</span></a>
+          <a class="rail-sub-link" href="#monitor/compliance" data-monitor-section="compliance"><span class="seq">25</span><span class="ri">✔</span><span>Compliance</span></a>
+          <a class="rail-sub-link" href="#monitor/pdfcoverage" data-monitor-section="pdfcoverage"><span class="seq">26</span><span class="ri">▥</span><span>Feature Cross-Check</span></a>
+        </div>
+      </div>
+
+      <a class="rail-link" href="#features" data-view="features"><span class="ri">◆</span><span class="rail-label">Features</span><span class="rail-index">03</span></a>
+      <a class="rail-link" href="#users" data-view="users"><span class="ri">☺</span><span class="rail-label">Users &amp; Roles</span><span class="rail-index">04</span></a>
+      <a class="rail-link" href="#registry" data-view="registry"><span class="ri">⚙</span><span class="rail-label">Registry</span><span class="rail-index">05</span></a>
+      <a class="rail-link" href="#settings" data-view="settings"><span class="ri">✦</span><span class="rail-label">Settings</span><span class="rail-index">06</span></a>
+      <a class="rail-link" href="#workspaces" data-view="workspaces"><span class="ri">⌘</span><span class="rail-label">Workspaces</span><span class="rail-index">07</span></a>
+      <a class="rail-link" href="#gateway-urls" data-view="gateway-urls"><span class="ri">⇄</span><span class="rail-label">Gateway URLs</span><span class="rail-index">08</span></a>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="rail-status" id="railStatus"><span class="dot"></span><span id="railStatusText">checking…</span></div>
+      <a class="rail-link rail-foot-link" id="backToDashboard" href="/IRM-dashboard"><span class="ri">◀</span><span class="rail-label">IRM Dashboard</span></a>
+      <a class="rail-link rail-foot-link" href="/"><span class="ri">⌂</span><span class="rail-label">Public Home</span></a>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" id="railOpenBtn" type="button" aria-label="Open navigation">☰</button>
+        <div class="topbar-heading">
+          <div class="breadcrumb" id="breadcrumb"><span>GitShield</span><span class="sep">/</span><span id="breadcrumbCurrent">Services</span></div>
+          <h1 id="pageTitle">Super Admin Control Plane</h1>
+          <p class="sub" id="pageSubtitle">Unified single-domain control plane - role-based workspaces on one origin.</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="chip" id="gatewayPortChip">port -</span>
+        <a class="btn" href="/">Home</a>
+        <button class="btn" id="refreshBtn">Refresh</button>
+        <button class="btn" id="signOutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <div id="accessDenied" class="hidden access-denied">
+      <h2>Super Admin access required</h2>
+      <p>
+        Settings, features and user accounts are managed by the Super Admin only.
+        Sign in with an account that holds the <strong>admin</strong> role to open this control plane.
+      </p>
+      <p class="muted" id="accessDeniedRole"></p>
+      <a class="btn" href="/login">Sign in with another token</a>
+    </div>
+
+    <section class="stats" id="stats">
+      <div class="stat accent-cyan"><span class="stat-label">Services</span><span class="stat-value" id="statTotal">-</span></div>
+      <div class="stat accent-green"><span class="stat-label">Online</span><span class="stat-value ok" id="statOnline">-</span></div>
+      <div class="stat accent-red"><span class="stat-label">Offline</span><span class="stat-value bad" id="statOffline">-</span></div>
+      <div class="stat"><span class="stat-label">HTTP proxy</span><span class="stat-value" id="statProxy">-</span></div>
+      <div class="stat"><span class="stat-label">WebSocket proxy</span><span class="stat-value" id="statWs">-</span></div>
+    </section>
+
+    <!-- 01 · SERVICES -->
+    <section id="services" class="section active" data-view-title="Services" data-view-sub="Live status of every connected dashboard and local service.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">01 / CONTROL PLANE</span>
+          <h2>Connected dashboards</h2>
+        </div>
+        <span class="hint">Status is probed live - nothing is reported as available unless it answers.</span>
+      </div>
+      <div class="cards" id="serviceCards">
+        <div class="empty">Loading services…</div>
+      </div>
+    </section>
+
+    <!-- 02 · MONITOR (merged) -->
+    <section id="monitor" class="section" data-view-title="Monitor" data-view-sub="All 26 GitShield Monitor modules merged into the Super Admin control plane.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">02 / MERGED WORKSPACE</span>
+          <h2>Monitor Command Center</h2>
+        </div>
+        <div class="row-actions">
+          <span class="pill online">26 modules</span>
+          <a class="btn small" href="/monitor" target="_blank" rel="noopener">Open standalone Monitor</a>
+        </div>
+      </div>
+
+      <div class="panel monitor-kpi-panel" style="margin-bottom:12px;">
+        <div class="panel-head">
+          <h3>Live Monitor Snapshot</h3>
+          <div class="row-actions">
+            <span class="muted" id="monitorSnapshotMeta">Loading monitor data…</span>
+            <button class="btn small" id="refreshMonitorBtn" type="button">Refresh snapshot</button>
+          </div>
+        </div>
+        <div class="cards monitor-stat-grid" id="monitorStatCards">
+          <div class="empty">Loading monitor stats…</div>
+        </div>
+      </div>
+
+      <div class="panel monitor-workspace-panel" style="margin-bottom:12px;">
+        <div class="workspace-bar">
+          <div class="workspace-meta">
+            <span class="workspace-step" id="monitorModuleIndex">Module 01 / 26 · Monitoring</span>
+            <h3 id="monitorWorkspaceTitle">Dashboard</h3>
+            <div class="muted" id="monitorWorkspaceDesc">Overview and live security telemetry from GitShield Monitor.</div>
+          </div>
+          <div class="row-actions">
+            <button class="btn small" id="monitorPrevBtn" type="button" title="Previous module">◀ Prev</button>
+            <button class="btn small" id="monitorNextBtn" type="button" title="Next module">Next ▶</button>
+            <button class="btn small" id="reloadMonitorFrameBtn" type="button">Reload</button>
+          </div>
+        </div>
+        <div class="monitor-frame-wrap">
+          <iframe id="monitorFrame" class="monitor-frame" src="/monitor#section-dashboard" title="GitShield Monitor Workspace"></iframe>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="panel-head">
+          <h3>Monitor Module Catalog</h3>
+          <span class="muted">Sequenced by workflow - select any module to open it in the workspace above.</span>
+        </div>
+
+        <div class="module-group" data-group="monitoring">
+          <div class="module-group-head"><span class="module-group-num">01</span><h4>Monitoring</h4><span class="module-group-count">8 modules · detect &amp; observe</span></div>
+          <div class="module-grid">
+            <a class="module-link" href="#monitor/dashboard" data-monitor-section="dashboard" data-desc="Overview and live security telemetry from GitShield Monitor."><span class="module-num">01</span><span class="module-icon">▦</span><span class="module-text"><strong>Dashboard</strong><small>Overview &amp; stats</small></span></a>
+            <a class="module-link" href="#monitor/findings" data-monitor-section="findings" data-desc="Triage, investigate and resolve leaked secret findings."><span class="module-num">02</span><span class="module-icon">⚠</span><span class="module-text"><strong>Findings</strong><small>Triage and review leaks</small></span></a>
+            <a class="module-link" href="#monitor/darkweb" data-monitor-section="darkweb" data-desc="Dark web exposure alerts and correlation with repository findings."><span class="module-num">03</span><span class="module-icon">◈</span><span class="module-text"><strong>Dark Web</strong><small>Exposure alerts &amp; correlation</small></span></a>
+            <a class="module-link" href="#monitor/activity" data-monitor-section="activity" data-desc="Live user activity stream across monitored repositories."><span class="module-num">04</span><span class="module-icon">⚡</span><span class="module-text"><strong>User Activity</strong><small>Live event feed</small></span></a>
+            <a class="module-link" href="#monitor/suppression" data-monitor-section="suppression" data-desc="Suppress false positives with expiring, auditable rules."><span class="module-num">05</span><span class="module-icon">⊘</span><span class="module-text"><strong>Alert Suppression</strong><small>False-positive controls</small></span></a>
+            <a class="module-link" href="#monitor/rotation" data-monitor-section="rotation" data-desc="Track credential rotation and closure of exposed secrets."><span class="module-num">06</span><span class="module-icon">⟳</span><span class="module-text"><strong>Credential Rotation</strong><small>Rotation tracking</small></span></a>
+            <a class="module-link" href="#monitor/audit" data-monitor-section="audit" data-desc="Immutable audit trail of analyst and automation actions."><span class="module-num">07</span><span class="module-icon">≡</span><span class="module-text"><strong>Audit Log</strong><small>Audit trail</small></span></a>
+            <a class="module-link" href="#monitor/scans" data-monitor-section="scans" data-desc="Scan history, execution status and repository coverage."><span class="module-num">08</span><span class="module-icon">⌕</span><span class="module-text"><strong>Scan History</strong><small>Scan runs &amp; status</small></span></a>
+          </div>
+        </div>
+
+        <div class="module-group" data-group="operations">
+          <div class="module-group-head"><span class="module-group-num">02</span><h4>Operations</h4><span class="module-group-count">13 modules · respond &amp; enforce</span></div>
+          <div class="module-grid">
+            <a class="module-link" href="#monitor/incidents" data-monitor-section="incidents" data-desc="Group related leaks into incident campaigns and assign owners."><span class="module-num">09</span><span class="module-icon">✦</span><span class="module-text"><strong>Incident Campaigns</strong><small>Incident workflows</small></span></a>
+            <a class="module-link" href="#monitor/sla" data-monitor-section="sla" data-desc="MTTD / MTTR targets, on-call rotations and breach tracking."><span class="module-num">10</span><span class="module-icon">◷</span><span class="module-text"><strong>SLA &amp; On-call</strong><small>MTTD / MTTR tracking</small></span></a>
+            <a class="module-link" href="#monitor/remediation" data-monitor-section="remediation" data-desc="Guided remediation actions and verification for exposed secrets."><span class="module-num">11</span><span class="module-icon">✚</span><span class="module-text"><strong>Remediation</strong><small>Action playbooks</small></span></a>
+            <a class="module-link" href="#monitor/integrations" data-monitor-section="integrations" data-desc="SIEM, ticketing and webhook delivery integrations."><span class="module-num">12</span><span class="module-icon">⇄</span><span class="module-text"><strong>Integrations</strong><small>SIEM / ticketing / webhooks</small></span></a>
+            <a class="module-link" href="#monitor/rules" data-monitor-section="rules" data-desc="Detection rules, custom patterns and sensitivity tuning."><span class="module-num">13</span><span class="module-icon">§</span><span class="module-text"><strong>Detection Rules</strong><small>Rule tuning</small></span></a>
+            <a class="module-link" href="#monitor/nhi" data-monitor-section="nhi" data-desc="Non-human identity governance for tokens, keys and service accounts."><span class="module-num">14</span><span class="module-icon">⚿</span><span class="module-text"><strong>NHI Governance</strong><small>Machine identity controls</small></span></a>
+            <a class="module-link" href="#monitor/postincident" data-monitor-section="postincident" data-desc="Post-incident reviews, root cause and follow-up actions."><span class="module-num">15</span><span class="module-icon">▤</span><span class="module-text"><strong>Post-Incident Review</strong><small>PIR workflows</small></span></a>
+            <a class="module-link" href="#monitor/evidence" data-monitor-section="evidence" data-desc="Compliance evidence packages and SBOM correlation."><span class="module-num">16</span><span class="module-icon">▣</span><span class="module-text"><strong>Evidence &amp; SBOM</strong><small>Compliance evidence</small></span></a>
+            <a class="module-link" href="#monitor/coverage" data-monitor-section="coverage" data-desc="Monitored repository coverage and detection blind spots."><span class="module-num">17</span><span class="module-icon">◫</span><span class="module-text"><strong>Coverage &amp; Gaps</strong><small>Monitoring coverage</small></span></a>
+            <a class="module-link" href="#monitor/observability" data-monitor-section="observability" data-desc="Service health, throughput and pipeline observability metrics."><span class="module-num">18</span><span class="module-icon">◎</span><span class="module-text"><strong>Observability</strong><small>Metrics &amp; health</small></span></a>
+            <a class="module-link" href="#monitor/pushprotection" data-monitor-section="pushprotection" data-desc="Pre-commit and push protection controls for developers."><span class="module-num">19</span><span class="module-icon">⛨</span><span class="module-text"><strong>Push Protection</strong><small>Pre-push controls</small></span></a>
+            <a class="module-link" href="#monitor/clients" data-monitor-section="clients" data-desc="Mobile app and browser extension client registrations."><span class="module-num">20</span><span class="module-icon">▧</span><span class="module-text"><strong>Mobile &amp; Extension</strong><small>Client apps</small></span></a>
+            <a class="module-link" href="#monitor/devops" data-monitor-section="devops" data-desc="CI/CD pipeline, API and SOC operational tooling."><span class="module-num">21</span><span class="module-icon">⚙</span><span class="module-text"><strong>CI/CD · API · SOC</strong><small>Pipeline &amp; ops tooling</small></span></a>
+          </div>
+        </div>
+
+        <div class="module-group" data-group="administration">
+          <div class="module-group-head"><span class="module-group-num">03</span><h4>Administration</h4><span class="module-group-count">5 modules · govern &amp; report</span></div>
+          <div class="module-grid">
+            <a class="module-link" href="#monitor/users" data-monitor-section="users" data-desc="Monitored developer users and GitHub handle verification."><span class="module-num">22</span><span class="module-icon">☺</span><span class="module-text"><strong>Users</strong><small>Monitored users</small></span></a>
+            <a class="module-link" href="#monitor/offboarded" data-monitor-section="offboarded" data-desc="Offboarded identities and residual access tracking."><span class="module-num">23</span><span class="module-icon">⇥</span><span class="module-text"><strong>Offboarded</strong><small>Offboarding tracking</small></span></a>
+            <a class="module-link" href="#monitor/settings" data-monitor-section="settings" data-desc="Monitor alerting, scanning and integration settings."><span class="module-num">24</span><span class="module-icon">✧</span><span class="module-text"><strong>Settings</strong><small>Monitor configuration</small></span></a>
+            <a class="module-link" href="#monitor/compliance" data-monitor-section="compliance" data-desc="Compliance report generation and control mapping."><span class="module-num">25</span><span class="module-icon">✔</span><span class="module-text"><strong>Compliance</strong><small>Reports &amp; controls</small></span></a>
+            <a class="module-link" href="#monitor/pdfcoverage" data-monitor-section="pdfcoverage" data-desc="Feature cross-check and PDF coverage reporting."><span class="module-num">26</span><span class="module-icon">▥</span><span class="module-text"><strong>Feature Cross-Check</strong><small>PDF coverage</small></span></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Recent Monitor Findings (Live)</h3>
+          <span class="muted">Latest findings from monitor APIs</span>
+        </div>
+        <div class="table-wrap">
+          <table class="monitor-table">
+            <thead>
+              <tr><th>Severity</th><th>Rule</th><th>Repository</th><th>File</th><th>Status</th></tr>
+            </thead>
+            <tbody id="monitorFindingsBody">
+              <tr><td colspan="5" class="empty">Loading findings…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 · FEATURES -->
+    <section id="features" class="section" data-view-title="Features" data-view-sub="Feature entitlements, product catalogue and role defaults.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">03 / CONTROL PLANE</span>
+          <h2>Features &amp; grants</h2>
+        </div>
+        <span class="hint">The Super Admin decides who may use which feature. The master switch turns a feature off for every non-admin account.</span>
+      </div>
+      <div class="tabs" id="featureTabs">
+        <button class="tab active" data-feature-tab="access">Access features</button>
+        <button class="tab" data-feature-tab="product">Product catalogue</button>
+        <button class="tab" data-feature-tab="roles">Roles</button>
+      </div>
+      <div id="featureAccessPanel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Category</th><th>Description</th><th>Role defaults</th><th>Master switch</th></tr>
+            </thead>
+            <tbody id="featureBody">
+              <tr><td colspan="5" class="empty">Loading features…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="featureProductPanel" hidden>
+        <div class="stat" style="margin-bottom:8px">
+          <span class="stat-label">Implementation coverage</span>
+          <span class="stat-value" id="coverageValue">-</span>
+          <span class="muted" id="coverageNote"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Status</th><th>Dashboard</th><th>Evidence</th></tr>
+            </thead>
+            <tbody id="productBody">
+              <tr><td colspan="4" class="empty">Loading product features…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="featureRolesPanel" hidden>
+        <div class="cards" id="roleCards">
+          <div class="empty">Loading roles…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 · USERS & ROLES -->
+    <section id="users" class="section" data-view-title="Users &amp; Roles" data-view-sub="RBAC accounts, roles and per-feature grants.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">04 / CONTROL PLANE</span>
+          <h2>RBAC users</h2>
+        </div>
+        <span class="hint">Create accounts, assign a role (viewer / analyst / editor / admin / api) and grant or deny individual features. Tokens are shown once.</span>
+      </div>
+      <p class="hint" style="margin:-4px 0 8px">
+        Grants are enforced by the API (reads and writes). A direct port link bypasses only the dashboard-level gate - the API rules still apply.
+      </p>
+      <div class="panel" id="userFormPanel">
+        <div class="panel-head">
+          <h3 id="userFormTitle">Create user</h3>
+          <span class="muted" id="userFormHint">A token is generated when the user is created.</span>
+        </div>
+        <div class="form-grid">
+          <label>Username<input type="text" id="uUsername" autocomplete="off" placeholder="jdoe"></label>
+          <label>Name<input type="text" id="uName" autocomplete="off" placeholder="Jane Doe"></label>
+          <label>Email<input type="email" id="uEmail" autocomplete="off" placeholder="jane@example.local"></label>
+          <label>Role<select id="uRole"></select></label>
+        </div>
+        <div class="grant-head">
+          <span>Feature grants</span>
+          <span class="hint">inherit = role default &middot; allow = extra access &middot; deny = removed for this user</span>
+        </div>
+        <div id="uFeatures" class="grant-grid"><div class="empty">Loading features…</div></div>
+        <div class="form-actions">
+          <button class="btn primary" id="uSave">Create user</button>
+          <button class="btn" id="uCancel" hidden>Cancel edit</button>
+        </div>
+      </div>
+      <div class="token-box" id="tokenBox" hidden>
+        <div>
+          <div class="stat-label">New token (shown once)</div>
+          <code class="token-value" id="tokenValue"></code>
+        </div>
+        <div class="form-actions">
+          <button class="btn tiny" id="tokenCopy">Copy</button>
+          <button class="btn tiny" id="tokenClose">Hide</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>User</th><th>Role</th><th>Status</th><th>Features</th><th>Last login</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="usersBody">
+            <tr><td colspan="6" class="empty">Loading users…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 05 · REGISTRY -->
+    <section id="registry" class="section" data-view-title="Registry" data-view-sub="Port and subdomain service registry.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">05 / CONTROL PLANE</span>
+          <h2>Port &amp; service registry</h2>
+        </div>
+        <span class="hint">Edits persist to <code>data/gateway_services.json</code> and require the admin role.</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Service</th><th>Subdomain</th><th>Host</th><th>Port</th><th>Status</th><th>Enabled</th><th>Action</th></tr>
+          </thead>
+          <tbody id="registryBody">
+            <tr><td colspan="7" class="empty">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 06 · SETTINGS -->
+    <section id="settings" class="section" data-view-title="Settings" data-view-sub="Gateway, alerting, detection and compliance settings.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">06 / CONTROL PLANE</span>
+          <h2>Platform settings</h2>
+        </div>
+        <span class="hint">Gateway, alerting, detection and compliance settings in one place. Saved to <code>data/dashboard_settings.json</code>.</span>
+      </div>
+      <div class="cards" id="settingsCards">
+        <div class="empty">Loading settings…</div>
+      </div>
+    </section>
+
+    <!-- 07 · ENTERPRISE WORKSPACES (all subdomain workspaces merged inline) -->
+    <section id="workspaces" class="section" data-view-title="Enterprise Workspaces" data-view-sub="GitShield IRM, Audit, Audit UI, React app and Monitor workspaces — all on one dashboard, no subdomain switching.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">07 / CONTROL PLANE</span>
+          <h2>Enterprise Workspaces</h2>
+        </div>
+        <span class="hint">Every GitShield workspace loads inline on this origin. Super Admin controls route access from Gateway URLs.</span>
+      </div>
+      <div class="cards" id="workspaceCards">
+        <div class="workspace-card" data-ws="gitshield">
+          <div class="ws-head"><span class="ws-icon">▦</span><span class="ws-title">GitShield IRM</span><span class="ws-pill" id="wsStatus-gitshield">loading</span></div>
+          <div class="ws-desc">Insider Risk Management &amp; data-leak dashboard (findings, scans, remediation).</div>
+          <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-gitshield" src="/gitshield" title="GitShield IRM Workspace" loading="lazy"></iframe></div>
+          <div class="ws-actions"><button class="btn small btn-primary" onclick="reloadWorkspace('gitshield')">Reload</button><a class="link" href="/gitshield" target="_blank" rel="noopener">Open in new tab</a></div>
+        </div>
+        <div class="workspace-card" data-ws="audit">
+          <div class="ws-head"><span class="ws-icon">≡</span><span class="ws-title">Security Audit</span><span class="ws-pill" id="wsStatus-audit">loading</span></div>
+          <div class="ws-desc">Security audit service — audit trail, evidence, compliance and controls.</div>
+          <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-audit" src="/audit" title="Security Audit Workspace" loading="lazy"></iframe></div>
+          <div class="ws-actions"><button class="btn small btn-primary" onclick="reloadWorkspace('audit')">Reload</button><a class="link" href="/audit" target="_blank" rel="noopener">Open in new tab</a></div>
+        </div>
+        <div class="workspace-card" data-ws="audit-ui">
+          <div class="ws-head"><span class="ws-icon">📋</span><span class="ws-title">Audit UI</span><span class="ws-pill" id="wsStatus-audit-ui">loading</span></div>
+          <div class="ws-desc">Audit management interface — reviews, approvals and case workflows.</div>
+          <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-audit-ui" src="/audit-ui" title="Audit UI Workspace" loading="lazy"></iframe></div>
+          <div class="ws-actions"><button class="btn small btn-primary" onclick="reloadWorkspace('audit-ui')">Reload</button><a class="link" href="/audit-ui" target="_blank" rel="noopener">Open in new tab</a></div>
+        </div>
+        <div class="workspace-card" data-ws="app">
+          <div class="ws-head"><span class="ws-icon">◆</span><span class="ws-title">React Dashboard</span><span class="ws-pill" id="wsStatus-app">loading</span></div>
+          <div class="ws-desc">GitShield React (Vite) frontend dashboard.</div>
+          <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-app" src="/app" title="React Dashboard Workspace" loading="lazy"></iframe></div>
+          <div class="ws-actions"><button class="btn small btn-primary" onclick="reloadWorkspace('app')">Reload</button><a class="link" href="/app" target="_blank" rel="noopener">Open in new tab</a></div>
+        </div>
+        <div class="workspace-card" data-ws="monitor">
+          <div class="ws-head"><span class="ws-icon">◉</span><span class="ws-title">GitHub Leak Monitor</span><span class="ws-pill" id="wsStatus-monitor">loading</span></div>
+          <div class="ws-desc">GitHub leak monitoring — dark web, secrets, findings and telemetry.</div>
+          <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-monitor" src="/monitor" title="Monitor Workspace" loading="lazy"></iframe></div>
+          <div class="ws-actions"><button class="btn small btn-primary" onclick="reloadWorkspace('monitor')">Reload</button><a class="link" href="/monitor" target="_blank" rel="noopener">Open in new tab</a></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 08 · GATEWAY URLS -->
+    <section id="gateway-urls" class="section" data-view-title="Gateway URLs" data-view-sub="Single-domain access routes and route toggles.">
+      <div class="section-head">
+        <div>
+          <span class="section-index">08 / CONTROL PLANE</span>
+          <h2>Gateway URLs</h2>
+        </div>
+        <span class="hint">Single-domain access routes. Super Admin can enable/disable each route.</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>URL</th><th>Route</th><th>Purpose</th><th>Status</th><th>Enabled</th><th>Action</th></tr>
+          </thead>
+          <tbody id="gatewayUrlBody">
+            <tr>
+              <td><code>http://gitshield.localhost:8102/</code></td>
+              <td>/</td>
+              <td>GitShield IRM dashboard (this process)</td>
+              <td><span class="pill online">active</span></td>
+              <td><button class="btn tiny primary" data-gw-toggle="gitshield" data-gw-enabled="1">On</button></td>
+              <td><a class="link" href="/" target="_blank" rel="noopener">Open</a></td>
+            </tr>
+            <tr>
+              <td><code>http://audit.localhost:8102/</code></td>
+              <td>/audit</td>
+              <td>Security Audit Service</td>
+              <td><span class="pill online">active</span></td>
+              <td><button class="btn tiny primary" data-gw-toggle="audit" data-gw-enabled="1">On</button></td>
+              <td><a class="link" href="/audit" target="_blank" rel="noopener">Open</a></td>
+            </tr>
+            <tr>
+              <td><code>http://app.localhost:8102/</code></td>
+              <td>/app</td>
+              <td>GitShield React dashboard</td>
+              <td><span class="pill online">active</span></td>
+              <td><button class="btn tiny primary" data-gw-toggle="app" data-gw-enabled="1">On</button></td>
+              <td><a class="link" href="/app" target="_blank" rel="noopener">Open</a></td>
+            </tr>
+            <tr>
+              <td><code>http://audit-ui.localhost:8102/</code></td>
+              <td>/audit-ui</td>
+              <td>Audit management UI</td>
+              <td><span class="pill online">active</span></td>
+              <td><button class="btn tiny primary" data-gw-toggle="audit-ui" data-gw-enabled="1">On</button></td>
+              <td><a class="link" href="/audit-ui" target="_blank" rel="noopener">Open</a></td>
+            </tr>
+            <tr>
+              <td><code>http://monitor.localhost:8102/</code></td>
+              <td>/monitor</td>
+              <td>GitHub Leak Monitor</td>
+              <td><span class="pill online">active</span></td>
+              <td><button class="btn tiny primary" data-gw-toggle="monitor" data-gw-enabled="1">On</button></td>
+              <td><a class="link" href="/monitor" target="_blank" rel="noopener">Open</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/static/super_admin.js"></script>
+</body>
+</html>

@@ -88,7 +88,10 @@ _CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/logout", "/api/dark-web/impo
 ROUTE_ENABLED: dict[str, bool] = {
     "/": True,
     "/audit": True,
+    "/audit-ui": True,
     "/react": True,
+    "/app": True,
+    "/gitshield": True,
     "/monitor": True,
 }
 
@@ -371,6 +374,41 @@ async def super_admin_dashboard_ui():
     if page.exists():
         return FileResponse(page)
     raise HTTPException(status_code=404, detail="super admin page missing")
+
+
+# ---------------------------------------------------------------------------
+# Enterprise workspaces — served inline from the Super Admin control plane
+# (no subdomain hopping; every workspace renders on the same origin).
+# ---------------------------------------------------------------------------
+@app.get("/audit", response_class=HTMLResponse)
+async def audit_workspace_ui():
+    """Security Audit Service workspace (served inline from Super Admin)."""
+    page = STATIC_DIR / "dashboard_enhanced_v2.html"
+    if page.exists():
+        return FileResponse(page)
+    return _serve_irm_dashboard()
+
+
+@app.get("/audit-ui", response_class=HTMLResponse)
+async def audit_ui_workspace_ui():
+    """Audit UI workspace (served inline from Super Admin)."""
+    return await audit_workspace_ui()
+
+
+@app.get("/app", response_class=HTMLResponse)
+async def app_workspace_ui():
+    """GitShield React dashboard workspace (served inline from Super Admin)."""
+    page = REACT_DIST_DIR / "index.html" if REACT_DIST_DIR else None
+    if page and page.exists():
+        return FileResponse(page)
+    # Fall back to the shared v2 dashboard so the workspace always renders.
+    return await audit_workspace_ui()
+
+
+@app.get("/gitshield", response_class=HTMLResponse)
+async def gitshield_workspace_ui():
+    """GitShield IRM workspace alias (served inline from Super Admin)."""
+    return _serve_irm_dashboard()
 
 
 def _monitor_unified_shell(html: str) -> str:
