@@ -856,7 +856,7 @@ function showSection(sectionId, clickedLink = null) {
       </article>
       <article class="card" style="margin-bottom:16px">
         <header class="card-header">
-          <h3 class="card-title"><span class="card-icon" aria-hidden="true">🧪</span> Realtime Event Test</h3>
+          <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-zap"/></svg></span> Realtime Event Test</h3>
         </header>
         <div class="card-body">
           <div class="inline-form">
@@ -882,7 +882,7 @@ function showSection(sectionId, clickedLink = null) {
       </article>
       <article class="card" style="margin-bottom:16px">
         <header class="card-header">
-          <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔍</span> Public OSINT Pivots</h3>
+          <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-search"/></svg></span> Public OSINT Pivots</h3>
         </header>
         <div class="card-body">
           <div class="inline-form">
@@ -1355,7 +1355,7 @@ function showSection(sectionId, clickedLink = null) {
       tbody.innerHTML = `
         <tr>
           <td colspan="6" class="empty-state">
-            <span class="empty-icon">🌐</span>
+            <span class="empty-icon"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-eye-off"/></svg></span>
             <p class="empty-title">No dark web correlations</p>
             <p class="empty-subtitle">Import threat intelligence to enable correlation</p>
           </td>
@@ -1478,7 +1478,7 @@ function showSection(sectionId, clickedLink = null) {
           label: 'Events',
           data,
           borderColor: 'var(--accent)',
-          backgroundColor: 'rgba(0, 212, 255, 0.1)',
+          backgroundColor: 'rgba(34, 211, 238, 0.1)',
           borderWidth: 2,
           fill: true,
           tension: 0.4,
@@ -1598,7 +1598,7 @@ function showSection(sectionId, clickedLink = null) {
         backgroundColor: [
           'rgba(255, 68, 68, 0.8)',
           'rgba(255, 170, 0, 0.8)',
-          'rgba(168, 85, 247, 0.8)',
+          'rgba(99, 102, 241, 0.8)',
           'rgba(0, 153, 255, 0.8)',
           'rgba(255, 170, 0, 0.6)'
         ],
