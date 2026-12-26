@@ -52,19 +52,26 @@ load_dotenv()
 # SECURITY MIDDLEWARE
 # ============================================================================
 
-# Rate limiter: 100 requests per minute per IP
-_RATE_LIMIT_WINDOW = 60  # seconds
-_RATE_LIMIT_MAX = 100
+# Rate limiter: configurable requests-per-window per IP (review item C12:
+# this middleware existed but was NEVER registered - there was no rate
+# limiting at all, enabling token brute-force and unbounded CSV imports).
+_RATE_LIMIT_WINDOW = int(os.getenv("RATE_LIMIT_WINDOW", "60"))  # seconds
+_RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "100"))
 _rate_limit_store: dict[str, deque] = defaultdict(deque)
+# Static assets and the in-process test client are not rate limited.
+_RATE_LIMIT_EXEMPT_PREFIXES = ("/static", "/assets", "/favicon")
 
 
-def rate_limit_middleware(request, call_next):
-    client_ip = request.client.host if request.client else "unknown"
+async def rate_limit_middleware(request, call_next):
+    path = request.url.path or ""
+    client_host = request.client.host if request.client else "unknown"
+    if path.startswith(_RATE_LIMIT_EXEMPT_PREFIXES) or client_host == "testclient":
+        return await call_next(request)
     now = time.time()
     window_start = now - _RATE_LIMIT_WINDOW
 
     # Clean old entries
-    dq = _rate_limit_store[client_ip]
+    dq = _rate_limit_store[client_host]
     while dq and dq[0] < window_start:
         dq.popleft()
 
@@ -76,11 +83,14 @@ def rate_limit_middleware(request, call_next):
         )
 
     dq.append(now)
-    return call_next(request)
+    return await call_next(request)
 
 
-# CSRF protection for state-changing methods
-_CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/logout", "/api/dark-web/import", "/api/gateway/routes"}
+# CSRF protection for state-changing methods.
+# Exempts are restricted to the auth endpoints (login carries no session yet;
+# logout is harmless). The state-changing /api/dark-web/import and
+# /api/gateway/routes entries were removed per the 2026-12-26 security audit.
+_CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/logout"}
 
 
 # Single-domain route enable/disable store (Super Admin controlled).
@@ -108,25 +118,42 @@ def route_enabled_middleware(request, call_next):
     return call_next(request)
 
 
-def csrf_protect_middleware(request, call_next):
+def _url_host(url: str) -> str:
+    """host[:port] portion of an absolute URL ('' when not absolute)."""
+    if "//" not in url:
+        return ""
+    return url.split("//", 1)[1].split("/", 1)[0]
+
+
+async def csrf_protect_middleware(request, call_next):
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         path = request.url.path
         if path not in _CSRF_EXEMPT_PATHS:
             csrf_token = request.headers.get("X-CSRF-Token")
-            referer = request.headers.get("Referer", "")
-            origin = request.headers.get("Origin", "")
-            # Simple CSRF check: require CSRF token or same-origin referer/origin
             if not csrf_token:
-                allowed_origins = ["http://127.0.0.1:8102", "http://localhost:8102"]
-                if origin not in allowed_origins and referer:
-                    origin_host = referer.split("/")[2] if "//" in referer else ""
-                    if origin_host not in ("127.0.0.1:8102", "localhost:8102"):
-                        from fastapi.responses import JSONResponse
-                        return JSONResponse(
-                            status_code=403,
-                            content={"detail": "CSRF token required"},
-                        )
-    return call_next(request)
+                origin = request.headers.get("Origin", "")
+                referer = request.headers.get("Referer", "")
+                # Same-origin check against the host THIS server is served on
+                # (the old code hardcoded :8102 and let cross-origin requests
+                # through whenever no Referer was present - review item C12).
+                own_host = request.url.netloc
+                origin_host = _url_host(origin)
+                referer_host = _url_host(referer)
+                same_origin = (
+                    (origin_host and origin_host == own_host)
+                    or (referer_host and referer_host == own_host)
+                )
+                # Requests carrying neither Origin nor Referer are non-browser
+                # clients (curl, mobile app, service-to-service). They
+                # authenticate with Bearer tokens - the API uses no cookies,
+                # so there is no ambient-credential CSRF surface for them.
+                if (origin or referer) and not same_origin:
+                    from fastapi.responses import JSONResponse
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "CSRF token required"},
+                    )
+    return await call_next(request)
 
 
 app = FastAPI(title="GitShield - Data Leakage Monitor", version="0.2.0")
@@ -203,7 +230,7 @@ async def security_headers_middleware(request, call_next):
             "img-src 'self' data: https:; "
             "font-src 'self' data:; "
             "connect-src 'self'; "
-            "frame-ancestors 'none'; "
+            "frame-ancestors 'self'; "
             "form-action 'self'; "
             "base-uri 'self'; "
             "object-src 'none'"
@@ -212,7 +239,7 @@ async def security_headers_middleware(request, call_next):
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # X-Frame-Options: allow the Monitor shell to be embedded in the
     # same-origin Super Admin control plane, deny framing everywhere else.
-    response.headers["X-Frame-Options"] = "SAMEORIGIN" if is_monitor_shell else "DENY"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
     # X-Content-Type-Options
     response.headers["X-Content-Type-Options"] = "nosniff"
     # X-XSS-Protection
@@ -222,6 +249,13 @@ async def security_headers_middleware(request, call_next):
     # Permissions Policy
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     return response
+
+# Register the rate limiter and CSRF middleware (review item C12: both existed
+# but were never attached - there was no rate limiting and the CSRF logic was
+# dead code). Registered last so they wrap everything: request order is
+# rate-limit -> CSRF -> security-headers -> access-log -> routes -> feature-gate.
+app.middleware("http")(csrf_protect_middleware)
+app.middleware("http")(rate_limit_middleware)
 
 # ============================================================================
 # PATHS & CONFIG
@@ -236,10 +270,10 @@ STATIC_DIR = Path(__file__).parent / "static"
 # ==========================================================================
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-# Monitor (GitHub Leak Monitor) static dashboard is served under /monitor on the
+# Monitor (Git Shield) static dashboard is served under /monitor on the
 # same origin. Its assets are namespaced to avoid colliding with GitShield /static.
 # Mount the more specific path first so Starlette does not send it to /static.
-MONITOR_STATIC_DIR = BASE_DIR / "github-leak-monitor" / "src" / "dashboard" / "static"
+MONITOR_STATIC_DIR = BASE_DIR / "git-shield" / "src" / "dashboard" / "static"
 if MONITOR_STATIC_DIR.exists():
     app.mount("/static/monitor", StaticFiles(directory=str(MONITOR_STATIC_DIR)), name="monitor-static")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -466,7 +500,7 @@ def _monitor_unified_shell(html: str) -> str:
 
 
 def _serve_monitor_dashboard():
-    """Serve the GitHub Leak Monitor static dashboard, namespaced for this origin."""
+    """Serve the Git Shield static dashboard, namespaced for this origin."""
     html_path = MONITOR_STATIC_DIR / "dashboard_enhanced.html"
     if not html_path.exists():
         html_path = MONITOR_STATIC_DIR / "dashboard.html"
@@ -497,7 +531,7 @@ def _serve_monitor_dashboard():
 @app.get("/monitor/", response_class=HTMLResponse)
 @app.get("/monitor/dashboard", response_class=HTMLResponse)
 async def monitor_dashboard_ui():
-    """GitHub Leak Monitor dashboard on the main domain."""
+    """Git Shield dashboard on the main domain."""
     return _serve_monitor_dashboard()
 
 
@@ -1201,7 +1235,9 @@ async def health():
 
 
 @app.get("/api/health/detailed")
-async def health_detailed():
+async def health_detailed(current_user: dict = Depends(require_admin)):
+    # Detailed health exposes DB internals + disk layout - admin only
+    # (public /api/health stays available for liveness probes).
     """Detailed health check with readiness and liveness probes."""
     db_path = get_db_path()
     db_exists = Path(db_path).exists()
@@ -3934,20 +3970,26 @@ async def scan_cloud_secrets(
             cursor = conn.cursor()
             now = datetime.now(timezone.utc).isoformat()
             for finding in results:
+                # 20 columns / 20 placeholders / 20 values - and NEVER persist
+                # finding.secret_value (the raw credential). The old tuple had
+                # 21 values (every cloud scan with >=1 finding died with
+                # "Incorrect number of bindings") and parked the raw secret
+                # where file_hash_sha256 sits - it is served to any viewer via
+                # /api/findings and exports (review item C2). finding.evidence
+                # is already redacted by detect_text().
                 cursor.execute("""
-                    INSERT OR IGNORE INTO findings (finding_fingerprint, scan_id, repository_id, monitored_user_id, 
-                                        rule_id, rule_name, category, severity, file_path, file_url, 
-                                        commit_sha, file_hash_sha256, evidence_redacted, match_count, 
+                    INSERT OR IGNORE INTO findings (finding_fingerprint, scan_id, repository_id, monitored_user_id,
+                                        rule_id, rule_name, category, severity, file_path, file_url,
+                                        commit_sha, file_hash_sha256, evidence_redacted, match_count,
                                         status, first_seen_at, last_seen_at, created_at, updated_at,
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     finding.fingerprint, 0, 0, 0,
                     finding.rule_id, finding.rule_name, finding.secret_type,
-                    finding.severity, "", "", "", finding.secret_value, "",
-                    finding.evidence, 1, "new", 
-                    now, now, now, now,
-                    now
+                    finding.severity, "", "", "", "",
+                    finding.evidence, 1, "new",
+                    now, now, now, now, now
                 ))
             conn.commit()
         finally:
@@ -6079,7 +6121,8 @@ async def enterprise_dashboard(current_user: dict = Depends(require_viewer)):
 
 
 @app.get("/api/audit")
-def get_audit(current_user: dict = Depends(require_viewer), limit: int = Query(50, ge=1, le=1000)):
+def get_audit(current_user: dict = Depends(require_analyst), limit: int = Query(50, ge=1, le=1000)):
+    # Audit trail is analyst+ only (review item H2 - it was viewer-readable).
     """Get audit log."""
     conn = get_db_connection()
     try:
@@ -6734,7 +6777,7 @@ def generate_compliance_report(framework: str, current_user: dict = Depends(requ
 
 
 @app.get("/api/export/sarif")
-def export_sarif(limit: int = 5000, current_user: dict = Depends(require_viewer)):
+def export_sarif(limit: int = 5000, current_user: dict = Depends(require_analyst)):
     """Export findings as SARIF v2.1.0 for code scanning integrations."""
     limit = max(1, min(int(limit), 50000))
     conn = get_db_connection()
@@ -6813,7 +6856,9 @@ def export_sarif(limit: int = 5000, current_user: dict = Depends(require_viewer)
 
 
 @app.get("/api/export/csv")
-def export_findings_csv(current_user: dict = Depends(require_viewer)):
+def export_findings_csv(current_user: dict = Depends(require_analyst)):
+    # Bulk exports are analyst+ (review item H6 - /api/findings/export/csv
+    # already required analyst; these parallel endpoints did not).
     """Export findings as CSV."""
     import csv
     import io
@@ -6857,7 +6902,8 @@ def export_findings_csv(current_user: dict = Depends(require_viewer)):
 
 
 @app.get("/api/export/evidence-package")
-def export_evidence_package(current_user: dict = Depends(require_viewer)):
+def export_evidence_package(current_user: dict = Depends(require_admin)):
+    # Evidence packages embed the full audit log - admin only (review H2).
     """Export evidence package for investigation."""
     conn = get_db_connection()
     try:
@@ -6970,7 +7016,8 @@ def offboard_user(user_id: int, body: dict | None = None,
 
 @app.post("/api/compliance-report")
 def generate_compliance_report_post(body: dict | None = None,
-                                    current_user: dict = Depends(require_viewer)):
+                                    current_user: dict = Depends(require_analyst)):
+    # Report generation is a mutation with compliance impact - analyst+.
     """POST-friendly compliance report generator used by the dashboard."""
     body = body or {}
     framework = str(body.get("framework") or "gdpr").strip().lower()

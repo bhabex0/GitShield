@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env
+venv
+.env
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+*.log
+*.sqlite
+*.db
+
+# Frontend
+security-audit-service/git-shield/frontend/node_modules/
+security-audit-service/git-shield/frontend/dist/
+security-audit-service/git-shield/frontend/package-lock.json
+
+# Other
+data/gateway_services.json
+data/dashboard_settings.json
+# Local runtime state written by the policy engine and the HA orchestrator
+data/policies/
+data/*.failover_*
+# Super Admin feature master switches
+data/feature_settings.json
+CyFI/
+EthernetSwitch.apk
+EthernetSwitch.apk.idsig
+gitshield_implementation_plan.md
+jarvis-ai/
+selfheal-agent/
+techhealth-8k-1.jpg
+techhealth-8k-2.jpg
+techhealth-8k-3.jpg
+techhealth-8k-4.jpg
+techhealth-8k-5.jpg
+uncensored-llm-studio/
+vapt-studio/
+vapt_report/
+# Vault material - never commit key material next to encrypted stores
+data/vault/
+*.vault.key
+secrets/

@@ -1,0 +1,22 @@
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+sqlalchemy==2.0.23
+alembic==1.13.1
+pydantic==2.5.3
+python-dotenv==1.0.0
+pyjwt==2.8.0
+python-multipart==0.0.6
+requests==2.31.0
+boto3==1.28.50
+# Runtime dependencies previously missing (review item H39 / C8):
+numpy>=1.26          # UEBA stream processor (src/scanner/stream_processor.py)
+PyYAML>=6.0          # YAML config handling (src/dashboard/operations.py)
+scikit-learn>=1.3    # ML detector + cli train-ml (Dockerfile installs libgomp1 for this)
+joblib>=1.3          # ML model persistence
+# Test dependencies (kept here for single-file installs; see pyproject [dev] extra):
+pytest==7.4.3
+pytest-asyncio==0.21.1
+httpx==0.24.1
+watchdog==6.0.0
+aiohttp==3.9.5
+apscheduler==3.10.4

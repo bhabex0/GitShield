@@ -22,6 +22,7 @@ import secrets
 import sqlite3
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -426,7 +427,13 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
 
 
 def _now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%S")
+    # Timezone-aware UTC on purpose: auth.resolve_token() and the feature gate
+    # compare these timestamps against datetime.now(timezone.utc). The old
+    # naive value raised TypeError inside those comparisons (not caught by
+    # their ValueError/AttributeError handlers), silently disabling login
+    # expiry checks, per-user feature gating and gateway service access
+    # (code review item C1).
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
 
 def _row_to_user(row: sqlite3.Row) -> dict[str, Any]:
