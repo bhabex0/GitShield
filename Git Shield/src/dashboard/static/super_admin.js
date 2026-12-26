@@ -838,6 +838,7 @@
     var refreshMonitor = el('refreshMonitorBtn');
     if (refreshMonitor) refreshMonitor.addEventListener('click', function () { loadMonitorSnapshot(); toast('Monitor snapshot refreshed'); });
     initEnterpriseNav();
+    initCommandPalette();
     var signOut = el('signOutBtn');
     if (signOut) signOut.addEventListener('click', function () {
       TOKEN_KEYS.forEach(function (key) { try { localStorage.removeItem(key); } catch (e) {} });
@@ -915,12 +916,21 @@
         var openCount = stats ? (stats.open_findings ?? stats.open ?? stats.active_findings ?? '-') : '-';
         var critical = stats ? (stats.critical_findings ?? stats.critical ?? (stats.by_severity && stats.by_severity.critical) ?? '-') : '-';
         var scans = stats ? (stats.total_scans ?? stats.scans ?? '-') : '-';
+        function kpiCard(icon, color, label, value, isBad) {
+          return '<div class="kpi">'
+            + '<span class="kpi-icon ' + color + '"><svg class="icon" width="17" height="17"><use href="#' + icon + '"/></svg></span>'
+            + '<span class="kpi-body">'
+            + '<span class="kpi-value' + (isBad ? ' bad' : '') + '">' + escapeHtml(fmtNum(value)) + '</span>'
+            + '<span class="kpi-label">' + escapeHtml(label) + '</span>'
+            + '</span></div>';
+        }
+        var criticalNum = Number(critical);
         cards.innerHTML = ''
-          + '<div class="stat"><span class="stat-label">Total findings</span><span class="stat-value">' + escapeHtml(fmtNum(total)) + '</span></div>'
-          + '<div class="stat"><span class="stat-label">Open / Active</span><span class="stat-value">' + escapeHtml(fmtNum(openCount)) + '</span></div>'
-          + '<div class="stat"><span class="stat-label">Critical</span><span class="stat-value bad">' + escapeHtml(fmtNum(critical)) + '</span></div>'
-          + '<div class="stat"><span class="stat-label">Scans</span><span class="stat-value">' + escapeHtml(fmtNum(scans)) + '</span></div>'
-          + '<div class="stat"><span class="stat-label">Dark web alerts (sample)</span><span class="stat-value">' + escapeHtml(fmtNum(darkCount)) + '</span></div>';
+          + kpiCard('i-database', '', 'Total findings', total, false)
+          + kpiCard('i-alert-triangle', 'amber', 'Open / Active', openCount, false)
+          + kpiCard('i-shield-alert', 'red', 'Critical', critical, Number.isFinite(criticalNum) && criticalNum > 0)
+          + kpiCard('i-search', 'blue', 'Scans', scans, false)
+          + kpiCard('i-eye-off', '', 'Dark web alerts', darkCount, false);
       }
 
       if (body) {
@@ -992,33 +1002,34 @@
       });
     });
 
-    var parent = document.querySelector('[data-monitor-parent]');
-    var group = el('monitorNavGroup');
-
-    // Top-level control-plane views
-    document.querySelectorAll('.rail-link[data-view]').forEach(function (link) {
-      if (link.hasAttribute('data-monitor-parent')) return;
-      link.addEventListener('click', function (e) {
+    // Accordion categories: click toggles the panel and shows its view
+    document.querySelectorAll('.rail-link[data-monitor-parent]').forEach(function (cat) {
+      cat.addEventListener('click', function (e) {
         e.preventDefault();
-        showView(link.getAttribute('data-view'), true);
-        closeRailDrawer();
+        var group = cat.parentElement;
+        var panel = group.querySelector('.rail-sub');
+        var isOpen = !!panel && !group.classList.contains('collapsed');
+
+        // Close all other accordion panels
+        document.querySelectorAll('.rail-group').forEach(function (g) {
+          if (g !== group) {
+            var p = g.querySelector('.rail-sub');
+            if (p) g.classList.add('collapsed');
+          }
+        });
+
+        if (panel) {
+          group.classList.toggle('collapsed', isOpen);
+          cat.setAttribute('aria-expanded', String(!isOpen));
+        }
+        if (!isOpen) {
+          var view = cat.getAttribute('data-view');
+          if (view && el(view)) showView(view, true);
+          if (group.id === 'monitorNavGroup') activateMonitorModule(NAV.currentModule || 'dashboard', false);
+          closeRailDrawer();
+        }
       });
     });
-
-    // Monitor parent opens the workspace; clicking its caret collapses/expands the sequenced submenu
-    if (parent && group) {
-      parent.addEventListener('click', function (e) {
-        e.preventDefault();
-        if (e.target.classList && e.target.classList.contains('rail-caret')) {
-          group.classList.toggle('collapsed');
-          return;
-        }
-        group.classList.remove('collapsed');
-        showView('monitor', true);
-        activateMonitorModule(NAV.currentModule || 'dashboard', true);
-        closeRailDrawer();
-      });
-    }
 
     // Monitor module links (rail + catalog cards)
     document.querySelectorAll('[data-monitor-section]').forEach(function (link) {
@@ -1095,9 +1106,28 @@
       var isActive = link.getAttribute('data-view') === view || (view === 'monitor' && isParent);
       link.classList.toggle('active', isActive);
     });
+    // Open the accordion panel that contains the active view, close others
+    document.querySelectorAll('.rail-group').forEach(function (g) {
+      var panel = g.querySelector('.rail-sub');
+      var cat = g.querySelector('.rail-link[data-monitor-parent]');
+      var panelOpen = false;
+      if (panel && cat) {
+        // panel is open if any of its sub-links or the category itself matches the active view
+        var anyActive = false;
+        panel.querySelectorAll('.rail-sub-link[data-view]').forEach(function (sl) {
+          if (sl.getAttribute('data-view') === view) anyActive = true;
+        });
+        if (cat.getAttribute('data-view') === view) anyActive = true;
+        if (view === 'monitor' && g.id === 'monitorNavGroup') anyActive = true;
+        g.classList.toggle('collapsed', !anyActive);
+        panelOpen = anyActive;
+      }
+    });
     if (view === 'monitor') {
       var group = el('monitorNavGroup');
+      var panel = el('monitorSubNav');
       if (group) group.classList.remove('collapsed');
+      if (panel) panel.classList.remove('collapsed');
     }
     if (view === 'workspaces') {
       loadWorkspaceStatus();
@@ -1170,7 +1200,7 @@
   function syncFromHash() {
     var hash = String(window.location.hash || '').replace(/^#/, '');
     if (!hash) {
-      showView('services', false);
+      showView('monitor', false);
       return;
     }
     var parts = hash.split('/');
@@ -1182,7 +1212,7 @@
       if (view === 'monitor') activateMonitorModule(NAV.currentModule || 'dashboard', false);
       showView(view, false);
     } else {
-      showView('services', false);
+      showView('monitor', false);
     }
   }
 
@@ -1288,4 +1318,157 @@
       }
     });
   } catch (e) {}
+
+  /* ------------------------------------------------- command palette */
+  var CMDK_VIEWS = [
+    { key: 'monitor', label: 'Monitor Command Center', icon: 'i-radar' },
+    { key: 'features', label: 'Features & Grants', icon: 'i-blocks' },
+    { key: 'users', label: 'Users & Roles', icon: 'i-users' },
+    { key: 'registry', label: 'Service Registry', icon: 'i-network' },
+    { key: 'settings', label: 'Platform Settings', icon: 'i-settings' },
+    { key: 'workspaces', label: 'Enterprise Workspaces', icon: 'i-layers' },
+    { key: 'gateway-urls', label: 'Gateway URLs', icon: 'i-globe' },
+    { key: 'services', label: 'Connected Services', icon: 'i-server' }
+  ];
+  var cmdkState = { open: false, index: 0, items: [] };
+
+  function moduleIcon(key) {
+    // Reuse the icon already declared in the sidebar for this module.
+    var use = document.querySelector('.rail-sub-link[data-monitor-section="' + key + '"] use');
+    var href = use ? (use.getAttribute('href') || use.getAttribute('xlink:href') || '') : '';
+    return href.indexOf('#') === 0 ? href.slice(1) : 'i-chevron-right';
+  }
+
+  function cmdkItems(filter) {
+    var q = String(filter || '').trim().toLowerCase();
+    var items = [];
+    CMDK_VIEWS.forEach(function (v) {
+      if (!q || v.label.toLowerCase().indexOf(q) >= 0 || v.key.indexOf(q) >= 0) {
+        items.push({ type: 'view', key: v.key, label: v.label, icon: v.icon, hint: 'view' });
+      }
+    });
+    NAV.modules.forEach(function (m) {
+      if (!q || m.label.toLowerCase().indexOf(q) >= 0 || String(m.key).indexOf(q) >= 0) {
+        items.push({ type: 'module', key: m.key, label: m.label, icon: moduleIcon(m.key), hint: 'module ' + m.seq });
+      }
+    });
+    return items.slice(0, 40);
+  }
+
+  function cmdkRender() {
+    var results = el('cmdkResults');
+    if (!results) return;
+    var input = el('cmdkInput');
+    var items = cmdkItems(input ? input.value : '');
+    cmdkState.items = items;
+    if (cmdkState.index >= items.length) cmdkState.index = Math.max(0, items.length - 1);
+    if (!items.length) {
+      results.innerHTML = '<div class="cmdk-empty">No matches</div>';
+      return;
+    }
+    var html = [];
+    var lastType = '';
+    items.forEach(function (item, i) {
+      if (item.type !== lastType) {
+        html.push('<div class="cmdk-group-label">' + (item.type === 'view' ? 'Views' : 'Monitor modules') + '</div>');
+        lastType = item.type;
+      }
+      html.push('<button type="button" class="cmdk-item' + (i === cmdkState.index ? ' selected' : '') + '" data-cmdk-index="' + i + '" role="option" aria-selected="' + (i === cmdkState.index ? 'true' : 'false') + '">'
+        + '<svg class="icon" width="15" height="15"><use href="#' + item.icon + '"/></svg>'
+        + '<span class="cmdk-item-label">' + escapeHtml(item.label) + '</span>'
+        + '<span class="cmdk-item-hint">' + escapeHtml(item.hint) + '</span>'
+        + '</button>');
+    });
+    results.innerHTML = html.join('');
+  }
+
+  function cmdkOpen() {
+    var overlay = el('cmdkOverlay');
+    if (!overlay) return;
+    overlay.hidden = false;
+    cmdkState.open = true;
+    cmdkState.index = 0;
+    var input = el('cmdkInput');
+    if (input) {
+      input.value = '';
+      cmdkRender();
+      input.focus();
+    }
+  }
+
+  function cmdkClose() {
+    var overlay = el('cmdkOverlay');
+    if (overlay) overlay.hidden = true;
+    cmdkState.open = false;
+  }
+
+  function cmdkSelect(index) {
+    var item = cmdkState.items[index];
+    if (!item) return;
+    cmdkClose();
+    if (item.type === 'view') {
+      showView(item.key, true);
+    } else {
+      showView('monitor', false);
+      activateMonitorModule(item.key, true);
+    }
+  }
+
+  function initCommandPalette() {
+    var hint = el('cmdkHint');
+    if (hint && /Mac|iPhone|iPad|iPod/.test(String(navigator.platform || ''))) hint.textContent = '\u2318 K';
+
+    var trigger = el('cmdkBtn');
+    if (trigger) trigger.addEventListener('click', cmdkOpen);
+
+    var overlay = el('cmdkOverlay');
+    if (overlay) {
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) cmdkClose();
+      });
+    }
+
+    var results = el('cmdkResults');
+    if (results) {
+      results.addEventListener('click', function (e) {
+        var node = e.target;
+        var btn = node && node.closest ? node.closest('[data-cmdk-index]') : null;
+        if (btn) cmdkSelect(parseInt(btn.getAttribute('data-cmdk-index'), 10));
+      });
+    }
+
+    var input = el('cmdkInput');
+    if (input) {
+      input.addEventListener('input', function () {
+        cmdkState.index = 0;
+        cmdkRender();
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      var key = String(e.key || '');
+      if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (cmdkState.open) cmdkClose();
+        else cmdkOpen();
+        return;
+      }
+      if (!cmdkState.open) return;
+      if (key === 'Escape') {
+        e.preventDefault();
+        cmdkClose();
+      } else if (key === 'ArrowDown') {
+        e.preventDefault();
+        cmdkState.index = Math.min(cmdkState.items.length - 1, cmdkState.index + 1);
+        cmdkRender();
+      } else if (key === 'ArrowUp') {
+        e.preventDefault();
+        cmdkState.index = Math.max(0, cmdkState.index - 1);
+        cmdkRender();
+      } else if (key === 'Enter') {
+        e.preventDefault();
+        cmdkSelect(cmdkState.index);
+      }
+    });
+  }
 })();

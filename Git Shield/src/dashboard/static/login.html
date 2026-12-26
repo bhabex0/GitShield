@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description"content="Sign in to GitShield - Insider Risk & Data Leak Security Platform">
+<title>Sign in &middot; GitShield</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/dashboard_enhanced.css">
+<style>
+  /* Complete self-contained token set (unified GitShield enterprise palette).
+     The legacy names (--bg-main, --bg-surface, --border-strong, --accent-glow,
+     --danger-bg, --shadow-lg) were referenced below but never defined by
+     dashboard_enhanced.css - they are now real values, not broken vars. */
+  :root {
+    --login-card-radius: 14px;
+    --login-input-radius: 8px;
+    --login-btn-radius: 8px;
+
+    --bg-app: #0a0e16;
+    --bg-main: #0a0e16;
+    --bg-sidebar: #0c111c;
+    --bg-surface: #0c111c;
+    --bg-card: #101624;
+    --bg-card-raised: #141c2c;
+    --bg-hover: #1a2436;
+    --bg-input: #0c1220;
+    --border: rgba(148, 163, 184, 0.10);
+    --border-light: rgba(148, 163, 184, 0.20);
+    --border-strong: rgba(148, 163, 184, 0.22);
+    --text-main: #e8eef8;
+    --text-primary: #e8eef8;
+    --text-secondary: #a9b6cb;
+    --text-muted: #6f7f99;
+    --text-dim: #5a6b82;
+    --accent: #22d3ee;
+    --accent-strong: #06b6d4;
+    --accent-ink: #04252d;
+    --accent-dim: rgba(34, 211, 238, 0.10);
+    --accent-subtle: rgba(34, 211, 238, 0.14);
+    --accent-line: rgba(34, 211, 238, 0.32);
+    --accent-glow: rgba(34, 211, 238, 0.22);
+    --success: #34d399;
+    --success-dim: rgba(52, 211, 153, 0.12);
+    --warning: #fbbf24;
+    --warning-dim: rgba(251, 191, 36, 0.12);
+    --danger: #fb7185;
+    --danger-bg: rgba(251, 113, 133, 0.12);
+    --danger-dim: rgba(251, 113, 133, 0.12);
+    --info: #60a5fa;
+    --purple: #c084fc;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
+    --radius: 10px;
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* ============================================================================
+     LOGIN LAYOUT
+     ============================================================================ */
+  .login-shell {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr;
+    background: var(--bg-main);
+  }
+
+  .login-left {
+    display: none; /* hidden on desktop, shown on tablet+ via media query below */
+    padding: 24px 20px;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 20%, rgba(34,211,238,0.07), transparent 60%),
+      radial-gradient(ellipse 40% 40% at 80% 70%, rgba(99,102,241,0.08), transparent 60%),
+      var(--bg-surface);
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  @media (min-width: 981px) {
+    .login-shell {
+      grid-template-columns: 1.15fr 0.85fr;
+    }
+    .login-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      border-right: 1px solid var(--border-strong);
+      border-bottom: none;
+    }
+  }
+
+  /* ============================================================================
+     BRAND / HERO (LEFT PANEL)
+     ============================================================================ */
+  .login-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    margin-bottom: 28px;
+  }
+  .login-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #22d3ee, #6366f1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #06121a;
+    font-weight: 800;
+    font-size: 14px;
+    box-shadow: 0 4px 18px var(--accent-glow);
+    flex-shrink: 0;
+  }
+  .login-logo svg { stroke-width: 2.2; }
+  .login-brand-text {
+    display: flex;
+    flex-direction: column;
+  }
+  .login-brand-name {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+  }
+  .login-brand-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .login-hero {
+    max-width: 480px;
+    margin-top: 4px;
+  }
+  .login-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-subtle);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 12px;
+  }
+  .login-hero h1 {
+    font-size: 26px;
+    line-height: 1.2;
+    margin: 0 0 12px;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+  }
+  .login-hero p {
+    margin: 0 0 18px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+  .login-points {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .login-point {
+    padding: 10px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--bg-surface);
+  }
+  .login-point .t {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 3px;
+  }
+  .login-point .d {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .login-footer-note {
+    margin-top: 20px;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  /* ============================================================================
+     FORM CARD (RIGHT PANEL)
+     ============================================================================ */
+  .login-right {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px;
+    background: var(--bg-main);
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--login-card-radius);
+    padding: 28px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .login-card-header {
+    margin-bottom: 20px;
+    text-align: center;
+  }
+  .login-card h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    color: var(--text-main);
+    letter-spacing: -0.02em;
+  }
+  .login-card .sub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* ---- form fields ---- */
+  .login-field {
+    margin-bottom: 12px;
+  }
+  .login-field label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 5px;
+    letter-spacing: 0.01em;
+  }
+  .login-field input,
+  .login-field select {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: var(--login-input-radius);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-main);
+    font-size: 13px;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .login-field input:focus,
+  .login-field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-subtle);
+  }
+
+  .login-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .login-row .login-muted {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .login-error {
+    display: none;
+    margin-bottom: 12px;
+    padding: 9px 12px;
+    border-radius: var(--login-input-radius);
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid rgba(251, 113, 133, 0.3);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .login-error.show {
+    display: block;
+    animation: login-shake 0.4s ease-in-out;
+  }
+
+  @keyframes login-shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-4px); }
+    40%, 80% { transform: translateX(4px); }
+  }
+
+  .login-submit {
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 13.5px;
+    font-weight: 600;
+    border-radius: var(--login-btn-radius);
+    border: none;
+    background: var(--accent);
+    color: #050a10;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .login-submit:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .login-submit:active {
+    transform: translateY(1px);
+  }
+  .login-submit:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    filter: none;
+  }
+
+  .login-divider {
+    margin: 18px 0 12px;
+    border-top: 1px solid var(--border-strong);
+    position: relative;
+  }
+  .login-divider span {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-card);
+    padding: 0 10px;
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+
+  /* SSO buttons */
+  .login-demos {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .btn-sso {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 9px 14px;
+    border-radius: var(--login-btn-radius);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: left;
+  }
+  .btn-sso:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+  }
+  .btn-sso:active {
+    transform: translateY(1px);
+  }
+  .btn-sso.microsoft {
+    color: #fff;
+    background: #3279f4;
+    border-color: #3279f4;
+  }
+  .btn-sso.microsoft:hover {
+    background: #2a6bd4;
+  }
+  .btn-sso.github {
+    color: #fff;
+    background: #24292f;
+    border-color: #24292f;
+  }
+  .btn-sso.github:hover {
+    background: #24292f;
+    filter: brightness(1.1);
+  }
+  .btn-sso.company {
+    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn-sso.company:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  /* Demo tokens row */
+  .login-demos-demo {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    margin-top: 8px;
+  }
+  @media (max-width: 560px) {
+    .login-demos-demo {
+      grid-template-columns: 1fr;
+    }
+  }
+  .btn-demo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 9px;
+    border-radius: var(--login-input-radius);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-main);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .btn-demo:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-subtle);
+  }
+
+  .login-note {
+    margin-top: 14px;
+    font-size: 10.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .login-note code {
+    color: var(--accent);
+    font-size: 10.5px;
+  }
+
+  .login-top-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  /* ---------- Loading spinner ---------- */
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border-strong);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ============================================================================
+     RESPONSIVE
+     ============================================================================ */
+  @media (max-width: 980px) {
+    .login-shell {
+      grid-template-columns: 1fr;
+    }
+    .login-left {
+      border-right: none;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    .login-right {
+      padding: 20px 16px 32px;
+    }
+  }
+  @media (max-width: 560px) {
+    .login-points,
+    .login-demos-demo {
+      grid-template-columns: 1fr;
+    }
+    .login-hero h1 {
+      font-size: 24px;
+    }
+    .login-card {
+      padding: 24px 20px;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="login-shell">
+    <!-- LEFT: Marketing / Info -->
+    <section class="login-left" aria-label="GitShield overview">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+        <a class="login-brand" href="/">
+          <div class="login-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <div class="login-brand-text">
+            <div class="login-brand-name">GitShield</div>
+            <div class="login-brand-sub">Insider Risk &amp; Data Leak Security</div>
+          </div>
+        </a>
+        <div class="login-top-actions">
+          <a class="btn btn-secondary btn-sm" href="/">Home</a>
+        </div>
+      </div>
+
+      <div class="login-hero">
+        <div class="hp-eyebrow">Unified secure sign-in</div>
+        <h1>One login. The right workspace.</h1>
+        <p>Sign in once to access your GitShield workspace. Admins manage the platform, analysts investigate and respond, and viewers get safe read-only visibility.</p>
+        <div class="login-points">
+          <div class="login-point"><div class="t">IRM workspace</div><div class="d">Full monitoring, findings, incidents, and response.</div></div>
+          <div class="login-point"><div class="t">Analyst workspace</div><div class="d">Focused investigation and triage workflow.</div></div>
+          <div class="login-point"><div class="t">Viewer workspace</div><div class="d">Read-only visibility for stakeholders.</div></div>
+          <div class="login-point"><div class="t">Super Admin</div><div class="d">Users, roles, features, services, and settings.</div></div>
+        </div>
+      </div>
+
+      <div class="login-footer-note">
+        Local secure workspace &bull; role-based access &bull; token-based auth &bull; no self-serve signup
+      </div>
+    </section>
+
+    <!-- RIGHT: Sign-in form -->
+    <section class="login-right" aria-label="Sign in">
+      <div class="login-card">
+        <div class="login-card-header">
+          <h2>Sign in</h2>
+          <p class="sub">Use your bearer token. You will be routed to the correct workspace for your role.</p>
+        </div>
+
+        <div id="loginError" class="login-error" role="alert"></div>
+
+        <form id="loginForm" novalidate>
+          <div class="login-field">
+            <label for="workspace">Workspace</label>
+            <select id="workspace">
+              <option value="auto" selected>Auto (assign by role)</option>
+              <option value="/IRM-dashboard">IRM dashboard</option>
+              <option value="/Analyst-dashboard">Analyst dashboard</option>
+              <option value="/viewer-dashboard">Viewer dashboard</option>
+              <option value="/super-admin-dashboard">Super Admin dashboard</option>
+              <option value="/monitor">Monitor dashboard</option>
+            </select>
+          </div>
+
+          <div class="login-field">
+            <label for="token">API bearer token</label>
+            <input id="token" name="token" type="password" autocomplete="current-password" placeholder="Paste your bearer token" required>
+          </div>
+
+          <div class="login-row">
+            <label class="login-muted" style="display:flex; gap:8px; align-items:center; cursor:pointer;">
+              <input id="showToken" type="checkbox"> Show token
+            </label>
+            <span class="login-muted">Token is validated server-side (RBAC).</span>
+          </div>
+
+          <button id="submitBtn" type="submit" class="btn btn-primary login-submit">Sign in</button>
+        </form>
+
+        <div class="login-divider"><span>Company sign-in</span></div>
+
+        <div class="login-demos" style="grid-template-columns: 1fr;">
+          <button type="button" class="btn btn-sso microsoft" id="ssoMicrosoft">
+            <svg width="16" height="16" viewBox="0 0 23 23" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="#f25022"/><rect x="12" y="1" width="10" height="10" fill="#7fba00"/><rect x="1" y="12" width="10" height="10" fill="#00a4ef"/><rect x="12" y="12" width="10" height="10" fill="#ffb900"/></svg>
+            <span>Sign in with Microsoft (Azure AD)</span>
+          </button>
+          <button type="button" class="btn btn-sso github" id="ssoGithub">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span>Sign in with GitHub</span>
+          </button>
+          <button type="button" class="btn btn-sso company" id="ssoCompany">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+            <span>Sign in with Company SSO</span>
+          </button>
+        </div>
+
+        <p id="ssoNote" class="login-note">SSO is available when configured by Super Admin. If SSO is not configured, use your assigned bearer token.</p>
+
+        <div class="login-divider"><span>Demo access</span></div>
+        <div class="login-demos-demo">
+          <button type="button" class="btn btn-demo" data-demo="irm-admin-token">Admin</button>
+          <button type="button" class="btn btn-demo" data-demo="irm-super-admin-token">Super Admin</button>
+          <button type="button" class="btn btn-demo" data-demo="irm-analyst-token">Analyst</button>
+          <button type="button" class="btn btn-demo" data-demo="irm-viewer-token">Viewer</button>
+        </div>
+
+        <p class="login-note">Demo shortcuts work only when the backend runs with <code>DEMO_MODE=true</code>. Accounts are created by Super Admin only.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('loginForm');
+      var tokenEl = document.getElementById('token');
+      var wsEl = document.getElementById('workspace');
+      var errEl = document.getElementById('loginError');
+      var btn = document.getElementById('submitBtn');
+
+      function showError(msg) {
+        errEl.textContent = msg || 'Sign-in failed.';
+        errEl.classList.add('show');
+      }
+      function clearError() {
+        errEl.textContent = '';
+        errEl.classList.remove('show');
+      }
+
+      function safeNext() {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var next = params.get('next') || '';
+          if (!next) return '';
+          if (next.charAt(0) !== '/') return '';
+          if (next.indexOf('//') === 0) return '';
+          if (next.indexOf('\\') !== -1) return '';
+          return next;
+        } catch (e) { return ''; }
+      }
+      function destForRole(role) {
+        role = String(role || '').toLowerCase();
+        if (role === 'admin' || role === 'super_admin') return '/super-admin-dashboard';
+        if (role === 'analyst') return '/Analyst-dashboard';
+        return '/viewer-dashboard';
+      }
+
+      // Show / hide token
+      document.getElementById('showToken').addEventListener('change', function (e) {
+        tokenEl.type = e.target.checked ? 'text' : 'password';
+      });
+
+      // Demo token quick-fill
+      document.querySelectorAll('[data-demo]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          tokenEl.value = b.getAttribute('data-demo') || '';
+          form.requestSubmit();
+        });
+      });
+
+      // SSO helpers
+      async function startSso(provider) {
+        clearError();
+        try {
+          var res = await fetch('/api/auth/sso/' + encodeURIComponent(provider) + '/start?next=' + encodeURIComponent(safeNext() || '/IRM-dashboard'), { credentials: 'same-origin' });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) throw new Error((data && (data.detail || data.message)) || ('SSO is not configured (' + res.status + ')'));
+          if (data && data.url) { window.location.href = data.url; return; }
+          throw new Error('SSO provider did not return a sign-in URL.');
+        } catch (err) {
+          showError(err && err.message ? err.message : 'SSO is not configured.');
+        }
+      }
+
+      var ms = document.getElementById('ssoMicrosoft');
+      var gh = document.getElementById('ssoGithub');
+      var cs = document.getElementById('ssoCompany');
+      if (ms) ms.addEventListener('click', function () { startSso('microsoft'); });
+      if (gh) gh.addEventListener('click', function () { startSso('github'); });
+      if (cs) cs.addEventListener('click', function () { startSso('company'); });
+
+      // Detect configured SSO providers
+      fetch('/api/auth/sso/providers').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+        if (!data || !Array.isArray(data.providers)) return;
+        var map = {};
+        data.providers.forEach(function (p) { map[p.id] = p; });
+        if (ms) { ms.disabled = !(map.microsoft && map.microsoft.enabled); ms.title = ms.disabled ? 'Not configured' : 'Sign in with Microsoft'; }
+        if (gh) { gh.disabled = !(map.github && map.github.enabled); gh.title = gh.disabled ? 'Not configured' : 'Sign in with GitHub'; }
+        if (cs) { cs.disabled = !(map.company && map.company.enabled); cs.title = cs.disabled ? 'Not configured' : 'Sign in with company SSO'; }
+        var note = document.getElementById('ssoNote');
+        if (note && data.providers.some(function (p) { return p.enabled; })) note.textContent = 'Use company SSO or your assigned bearer token. Accounts are created by Super Admin only.';
+      }).catch(function () {});
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        clearError();
+        var token = (tokenEl.value || '').trim();
+        if (!token) { showError('A bearer token is required.'); return; }
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Signing in...';
+        try {
+          var res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: token })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) throw new Error((data && (data.detail || data.message)) || ('HTTP ' + res.status));
+
+          var role = (data.user && data.user.role) || 'viewer';
+          try { localStorage.setItem('gitshield-token', token); } catch (err) {}
+          try { localStorage.setItem('glm_token', token); } catch (err) {}
+
+          var selected = wsEl.value;
+          var next = safeNext();
+          var dest = selected === 'auto' ? (next || destForRole(role)) : selected;
+          if (dest === '/super-admin-dashboard' && String(role).toLowerCase() !== 'admin' && String(role).toLowerCase() !== 'super_admin') dest = destForRole(role);
+          if (selected === 'auto' && next && next.indexOf('/super-admin-dashboard') === 0 && String(role).toLowerCase() !== 'admin' && String(role).toLowerCase() !== 'super_admin') dest = destForRole(role);
+
+          window.location.href = dest;
+        } catch (err) {
+          showError(err && err.message ? err.message : 'Sign-in failed.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign in';
+          btn.innerHTML = 'Sign in';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

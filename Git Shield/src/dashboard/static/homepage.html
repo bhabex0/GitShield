@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<!--
+  GitShield Platform - Enterprise IRM & Data Leak Security Platform
+  Securely designed & developed by Bhabesh Kumar Das (BKD)
+  All rights reserved.
+
+  Homepage layout inspired by modern security-platform marketing pages;
+  all copy, styling, and assets are original GitShield work.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="GitShield - Enterprise Insider Risk Management & Data Leak Security Platform. Monitor public GitHub accounts for leaked secrets, customer data, and PII.">
+<meta name="author" content="Bhabesh Kumar Das (BKD)">
+<meta name="developer" content="Securely designed & developed by Bhabesh Kumar Das (BKD)">
+<title>GitShield - Enterprise IRM & Data Leak Security Platform</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<style>
+  /* ============================================================================
+     GITSHIELD HOMEPAGE - ENTERPRISE SECURITY PLATFORM DESIGN
+     Palette: deep navy + cyan/violet gradient accents
+     ============================================================================ */
+
+  :root {
+    --bg-main: #050a10;
+    --bg-card: #0d1626;
+    --bg-soft: #0b1322;
+    --bg-hover: #14233d;
+    --bg-input: #0f1a2d;
+
+    --border: #1e3a5f;
+    --border-subtle: #152d4a;
+    --border-strong: #2a527f;
+
+    --accent: #22d3ee;
+    --accent-2: #6366f1;
+    --accent-dim: rgba(34, 211, 238, 0.1);
+    --accent-glow: rgba(34, 211, 238, 0.35);
+
+    --critical: #ff3d5a;
+    --high: #ff8c37;
+    --medium: #ffc63a;
+    --low: #3ddc84;
+
+    --text-primary: #f0f6fc;
+    --text-secondary: #a8b8d0;
+    --text-muted: #7d92b3;
+    --text-dim: #4a5f7a;
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+    --radius: 18px;
+    --nav-h: 68px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg-main);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse 70% 45% at 50% -8%, rgba(34, 211, 238, 0.10), transparent 60%),
+      radial-gradient(ellipse 50% 35% at 85% 5%, rgba(99, 102, 241, 0.09), transparent 55%);
+    background-attachment: fixed;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; }
+  ::selection { background: rgba(34, 211, 238, 0.3); }
+
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Particles backdrop ---------- */
+  #hp-particles {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .page { position: relative; z-index: 10; }
+
+  /* ---------- Nav ---------- */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    height: var(--nav-h);
+    display: flex;
+    align-items: center;
+    background: rgba(5, 10, 16, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(30, 58, 95, 0.55);
+  }
+  .nav-inner {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .brand-logo svg { stroke-width: 2.2; }
+  .brand-logo {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: flex; align-items: center; justify-content: center;
+    color: #06121a; font-weight: 800; font-size: 13px;
+    box-shadow: 0 0 14px var(--accent-glow);
+    animation: logo-pulse 3s ease-in-out infinite;
+  }
+  @keyframes logo-pulse {
+    0%, 100% { box-shadow: 0 0 14px var(--accent-glow); }
+    50% { box-shadow: 0 0 24px var(--accent-glow); }
+  }
+  .brand-name { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand-sub { display: block; font-size: 10.5px; color: var(--text-muted); font-weight: 500; }
+
+  .nav-links { display: flex; align-items: center; gap: 4px; margin-left: 8px; }
+  .nav-links a {
+    color: var(--text-muted);
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: color .2s, background .2s;
+  }
+  .nav-links a:hover { color: var(--text-primary); background: var(--bg-hover); }
+
+  .nav-cta { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 22px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform .2s, box-shadow .2s, border-color .2s, background .2s;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #0099cc);
+    color: #04121a;
+    box-shadow: 0 4px 16px var(--accent-glow);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 26px rgba(34, 211, 238, 0.45); }
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+  .btn-ghost:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 8px; }
+  .btn-lg { padding: 14px 30px; font-size: 15px; border-radius: 12px; }
+
+  .nav-toggle {
+    display: none;
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 18px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 84px 0 56px; text-align: left; }
+  .hero-inner { max-width: 860px; }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 26px;
+  }
+  .eyebrow .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: blink 1.6s ease-in-out infinite;
+  }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  .hero h1 {
+    margin: 0 0 22px;
+    font-size: clamp(2.5rem, 5.6vw, 4.3rem);
+    line-height: 1.06;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text-primary);
+  }
+  .grad {
+    background: linear-gradient(92deg, var(--accent) 10%, #6ee7ff 45%, var(--accent-2) 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-style: italic;
+  }
+  .hero-sub {
+    margin: 0 0 34px;
+    max-width: 640px;
+    font-size: 17px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+  }
+  .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 40px; }
+
+  /* Module pills */
+  .pills { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 52px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    background: rgba(13, 22, 38, 0.75);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: all .25s;
+  }
+  .pill:hover { border-color: var(--accent); color: var(--text-primary); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+  .pill .pi { font-size: 14px; }
+
+  /* ---------- Dashboard mock ---------- */
+  .mock-wrap {
+    position: relative;
+    border-radius: 16px;
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(180deg, #0b1524, #0a111d);
+    box-shadow: var(--shadow-lg), 0 0 60px rgba(34, 211, 238, 0.07);
+    overflow: hidden;
+  }
+  .mock-wrap::before {
+    content: "";
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 4.5s linear infinite;
+    z-index: 5;
+  }
+  @keyframes scan { 0% { left: -100%; } 100% { left: 100%; } }
+
+  .mock-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(11, 19, 34, 0.9);
+  }
+  .mock-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .mock-dot:nth-child(1) { background: var(--critical); }
+  .mock-dot:nth-child(2) { background: var(--medium); }
+  .mock-dot:nth-child(3) { background: var(--low); }
+  .mock-title { margin-left: 10px; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); }
+  .mock-badge-live {
+    margin-left: auto;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--low);
+    border: 1px solid rgba(61, 220, 132, 0.35);
+    background: rgba(61, 220, 132, 0.08);
+    padding: 3px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.06em;
+  }
+
+  .mock-body { display: grid; grid-template-columns: 190px 1fr; min-height: 320px; }
+  .mock-side {
+    border-right: 1px solid var(--border-subtle);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: rgba(9, 15, 26, 0.6);
+  }
+  .mock-side-item {
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 8px 12px;
+    border-radius: 8px;
+  }
+  .mock-side-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    font-weight: 600;
+  }
+  .mock-main { padding: 16px; }
+  .mock-table { border: 1px solid var(--border-subtle); border-radius: 10px; overflow: hidden; }
+  .mock-tr {
+    display: grid;
+    grid-template-columns: 86px 1fr 92px 64px;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .mock-tr:last-child { border-bottom: none; }
+  .mock-tr.head {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    font-weight: 700;
+    background: rgba(11, 19, 34, 0.8);
+  }
+  .mock-tr.new-row { background: rgba(34, 211, 238, 0.05); }
+  .sev {
+    justify-self: start;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+  }
+  .sev-critical { color: var(--critical); background: rgba(255, 61, 90, 0.12); border: 1px solid rgba(255, 61, 90, 0.3); }
+  .sev-high { color: var(--high); background: rgba(255, 140, 55, 0.12); border: 1px solid rgba(255, 140, 55, 0.3); }
+  .sev-medium { color: var(--medium); background: rgba(255, 198, 58, 0.1); border: 1px solid rgba(255, 198, 58, 0.28); }
+  .sev-low { color: var(--low); background: rgba(61, 220, 132, 0.1); border: 1px solid rgba(61, 220, 132, 0.28); }
+  .mock-file { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mock-rule { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+
+  /* Ticker */
+  .ticker {
+    margin-top: 18px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    background: rgba(11, 19, 34, 0.7);
+    overflow: hidden;
+  }
+  .ticker-title {
+    padding: 9px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(34, 211, 238, 0.05);
+  }
+  .ticker-track { overflow: hidden; white-space: nowrap; padding: 10px 0; }
+  .ticker-content { display: inline-block; animation: ticker 38s linear infinite; }
+  .ticker-track:hover .ticker-content { animation-play-state: paused; }
+  @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+  .ticker-item {
+    display: inline-block;
+    margin: 0 26px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+  .ticker-item.sev-critical { color: var(--critical); }
+  .ticker-item.sev-high { color: var(--high); }
+
+  /* ---------- Hero stats ---------- */
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 52px;
+  }
+  .hstat {
+    background: rgba(13, 22, 38, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 20px;
+    text-align: center;
+    transition: border-color .25s, transform .25s;
+  }
+  .hstat:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .hstat .v {
+    display: block;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(120deg, var(--text-primary), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hstat .l { display: block; margin-top: 6px; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; }
+
+  /* ---------- Capability badges strip ---------- */
+  .badges-strip { padding: 34px 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); margin-top: 72px; background: rgba(9, 15, 26, 0.4); }
+  .badges-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .cbadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+    background: rgba(13, 22, 38, 0.6);
+    padding: 8px 16px;
+    border-radius: 999px;
+  }
+  .cbadge .ck { color: var(--low); font-size: 13px; }
+
+  /* ---------- Sections ---------- */
+  section.block { padding: 92px 0; }
+  .section-head { max-width: 720px; margin-bottom: 52px; }
+  .section-head.center { margin-left: auto; margin-right: auto; text-align: center; }
+  .kicker {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  .section-head h2 {
+    margin: 0 0 14px;
+    font-size: clamp(1.8rem, 3.4vw, 2.7rem);
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+  .section-head p { margin: 0; font-size: 15.5px; line-height: 1.65; color: var(--text-secondary); }
+
+  /* ---------- Modules ---------- */
+  .modules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 18px;
+  }
+  .module-card {
+    position: relative;
+    background: rgba(13, 22, 38, 0.7);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 26px;
+    transition: border-color .3s, transform .3s, box-shadow .3s;
+    overflow: hidden;
+  }
+  .module-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .35s;
+  }
+  .module-card:hover { border-color: var(--border-strong); transform: translateY(-4px); box-shadow: var(--shadow-md); }
+  .module-card:hover::before { transform: scaleX(1); }
+  .module-icon {
+    width: 46px; height: 46px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 21px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(34, 211, 238, 0.22);
+    margin-bottom: 18px;
+  }
+  .module-card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+  .module-card .tagline { margin: 0 0 16px; font-size: 13.5px; color: var(--accent); font-weight: 600; }
+  .module-card ul { margin: 0; padding: 0; list-style: none; }
+  .module-card li {
+    position: relative;
+    padding: 7px 0 7px 22px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    border-bottom: 1px solid rgba(21, 45, 74, 0.5);
+  }
+  .module-card li:last-child { border-bottom: none; }
+  .module-card li::before {
+    content: "\2192";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  /* ---------- Lifecycle ---------- */
+  .lifecycle { background: rgba(9, 15, 26, 0.45); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+  .steps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 48px; }
+  .step {
+    display: flex;
+    gap: 20px;
+    padding: 22px 8px;
+    border-bottom: 1px solid rgba(21, 45, 74, 0.55);
+    transition: background .25s;
+    border-radius: 10px;
+  }
+  .step:hover { background: rgba(34, 211, 238, 0.035); }
+  .step-num {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 800;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--accent);
+    line-height: 1;
+    min-width: 46px;
+    opacity: 0.85;
+  }
+  .step h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+  .step p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text-muted); }
+
+  /* ---------- Advantages ---------- */
+  .adv-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 56px; align-items: center; }
+  .adv-list { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
+  .adv-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(13, 22, 38, 0.65);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px 18px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    transition: border-color .25s, transform .25s;
+  }
+  .adv-item:hover { border-color: var(--accent); transform: translateX(4px); }
+  .adv-item .ai { font-size: 17px; }
+  .chip-auto {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--low);
+    background: rgba(61, 220, 132, 0.09);
+    border: 1px solid rgba(61, 220, 132, 0.3);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .adv-panel {
+    background: linear-gradient(160deg, rgba(13, 22, 38, 0.9), rgba(11, 19, 34, 0.9));
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    padding: 34px 30px;
+    box-shadow: var(--shadow-lg);
+  }
+  .adv-panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 8px;
+  }
+  .adv-panel-head .t { font-size: 14px; font-weight: 700; }
+  .adv-panel-head .s { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+  .counter-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 16px 4px;
+    border-bottom: 1px solid rgba(21, 45, 74, 0.5);
+  }
+  .counter-row:last-child { border-bottom: none; }
+  .counter-row .cv {
+    font-size: 27px;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    min-width: 110px;
+  }
+  .counter-row .cv.hl { color: var(--accent); }
+  .counter-row .cl { font-size: 13px; color: var(--text-muted); }
+
+  /* ---------- Quotes ---------- */
+  .quotes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .quote-card {
+    background: rgba(13, 22, 38, 0.7);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    transition: border-color .3s, transform .3s;
+  }
+  .quote-card:hover { border-color: var(--border-strong); transform: translateY(-4px); }
+  .quote-mark { font-size: 34px; line-height: 1; color: var(--accent); font-family: Georgia, serif; opacity: 0.8; }
+  .quote-card blockquote { margin: 0; font-size: 14.5px; line-height: 1.7; color: var(--text-secondary); flex: 1; }
+  .quote-who { display: flex; align-items: center; gap: 12px; }
+  .quote-avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #050a10;
+  }
+  .quote-role { font-size: 13px; font-weight: 700; }
+  .quote-org { font-size: 11.5px; color: var(--text-muted); }
+
+  /* ---------- CTA band ---------- */
+  .cta-band {
+    position: relative;
+    border-radius: 24px;
+    border: 1px solid var(--border-strong);
+    background:
+      radial-gradient(ellipse 60% 90% at 20% 0%, rgba(34, 211, 238, 0.12), transparent 60%),
+      radial-gradient(ellipse 50% 80% at 90% 100%, rgba(99, 102, 241, 0.14), transparent 55%),
+      linear-gradient(160deg, #0c1626, #0a111d);
+    padding: 64px 48px;
+    text-align: center;
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+  }
+  .cta-band h2 {
+    margin: 0 auto 16px;
+    max-width: 640px;
+    font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+  .cta-band > p { margin: 0 auto 30px; max-width: 560px; color: var(--text-secondary); font-size: 15.5px; line-height: 1.65; }
+  .cta-points { display: flex; justify-content: center; gap: 26px; flex-wrap: wrap; margin-bottom: 36px; }
+  .cta-point { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-secondary); }
+  .cta-point .ck { color: var(--low); }
+  .cta-actions { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+
+  /* ---------- Blog cards ---------- */
+  .posts-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .post-card {
+    background: rgba(13, 22, 38, 0.7);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: border-color .3s, transform .3s;
+    display: flex;
+    flex-direction: column;
+  }
+  .post-card:hover { border-color: var(--accent); transform: translateY(-4px); }
+  .post-thumb {
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    background:
+      radial-gradient(ellipse 80% 100% at 30% 0%, rgba(34, 211, 238, 0.16), transparent 60%),
+      linear-gradient(150deg, #101d33, #0b1322);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .post-body { padding: 22px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .post-meta { display: flex; gap: 10px; align-items: center; font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 700; }
+  .post-meta .cat { color: var(--accent); }
+  .post-card h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; }
+  .post-card p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--text-muted); flex: 1; }
+  .post-more { font-size: 12.5px; font-weight: 700; color: var(--accent); }
+
+  /* ---------- Footer ---------- */
+  .footer {
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(7, 12, 20, 0.85);
+    padding: 64px 0 28px;
+    margin-top: 40px;
+  }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr;
+    gap: 36px;
+    margin-bottom: 48px;
+  }
+  .footer-brand p { margin: 14px 0 0; font-size: 13px; line-height: 1.7; color: var(--text-muted); max-width: 280px; }
+  .footer h4 {
+    margin: 0 0 16px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-primary);
+  }
+  .footer-col a, .footer-col .stmt {
+    display: block;
+    font-size: 13px;
+    color: var(--text-muted);
+    padding: 5px 0;
+    transition: color .2s;
+  }
+  .footer-col a:hover { color: var(--accent); }
+  .footer-badges {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 22px 0;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: 22px;
+    justify-content: center;
+  }
+  .fbadge {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    background: rgba(13, 22, 38, 0.7);
+    padding: 7px 14px;
+    border-radius: 8px;
+  }
+  .footer-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .footer-bottom a { color: var(--text-muted); }
+  .footer-bottom a:hover { color: var(--accent); }
+
+  /* ---------- Reveal animation ---------- */
+  .reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .ticker-content, .mock-wrap::before, .brand-logo, .eyebrow .dot { animation: none; }
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px) {
+    .adv-grid { grid-template-columns: 1fr; gap: 36px; }
+    .quotes-grid, .posts-grid { grid-template-columns: 1fr; }
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+    .mock-body { grid-template-columns: 1fr; }
+    .mock-side { display: none; }
+  }
+  @media (max-width: 760px) {
+    .nav-links { display: none; }
+    .nav-toggle { display: block; }
+    .nav-cta { display: none; }
+    .nav.open .nav-links {
+      display: flex;
+      position: absolute;
+      top: var(--nav-h);
+      left: 0; right: 0;
+      flex-direction: column;
+      align-items: stretch;
+      background: rgba(5, 10, 16, 0.97);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px 18px;
+      gap: 2px;
+    }
+    .nav.open .nav-links a { padding: 12px; }
+    .hero { padding: 56px 0 40px; }
+    section.block { padding: 64px 0; }
+    .cta-band { padding: 44px 24px; }
+    .footer-grid { grid-template-columns: 1fr; gap: 28px; }
+    .mock-tr { grid-template-columns: 74px 1fr 76px; }
+    .mock-tr .mock-rule { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="hp-particles" aria-hidden="true"></canvas>
+
+<div class="page">
+
+  <!-- ================= NAV ================= -->
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a class="brand" href="/">
+        <div class="brand-logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <div>
+          <span class="brand-name">GitShield</span>
+          <span class="brand-sub">Insider Risk &amp; Data Leak Security</span>
+        </div>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#modules">Platform</a>
+        <a href="#lifecycle">How it works</a>
+        <a href="#advantages">Advantages</a>
+        <a href="#posts">Resources</a>
+        <a href="/monitor">Monitor</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn btn-ghost btn-sm" href="/login">Login</a>
+        <a class="btn btn-primary btn-sm" href="/login">Open Dashboard</a>
+      </div>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu" aria-expanded="false">&#9776;</button>
+    </div>
+  </header>
+
+  <!-- ================= HERO ================= -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-inner">
+        <div class="eyebrow"><span class="dot" aria-hidden="true"></span> GitHub data-leakage monitoring platform</div>
+        <h1>Your secrets are one push away from <span class="grad">the dark web.</span></h1>
+        <p class="hero-sub">GitShield watches your team's approved public GitHub accounts for leaked secrets, customer data, and PII &mdash; then correlates every find with dark-web intelligence and routes it straight into response workflows your SOC can act on today.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="/login">Open Dashboard</a>
+          <a class="btn btn-ghost btn-lg" href="/monitor">Explore the Monitor</a>
+        </div>
+
+        <div class="pills">
+          <span class="pill"><span class="pi">&#128269;</span> Secret Scanning</span>
+          <span class="pill"><span class="pi">&#127761;</span> Dark Web Monitoring</span>
+          <span class="pill"><span class="pi">&#128737;</span> NHI Governance</span>
+          <span class="pill"><span class="pi">&#128203;</span> Compliance Reports</span>
+          <span class="pill"><span class="pi">&#128680;</span> IRM Campaigns</span>
+        </div>
+      </div>
+
+      <!-- Dashboard mock -->
+      <div class="mock-wrap reveal">
+        <div class="mock-bar">
+          <span class="mock-dot"></span><span class="mock-dot"></span><span class="mock-dot"></span>
+          <span class="mock-title">gitshield &mdash; findings / triage</span>
+          <span class="mock-badge-live">&#9679; LIVE SCAN</span>
+        </div>
+        <div class="mock-body">
+          <div class="mock-side">
+            <div class="mock-side-item active">Findings</div>
+            <div class="mock-side-item">Dark Web</div>
+            <div class="mock-side-item">Incidents</div>
+            <div class="mock-side-item">NHI Inventory</div>
+            <div class="mock-side-item">Compliance</div>
+            <div class="mock-side-item">Audit Log</div>
+            <div class="mock-side-item">Allowlist</div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-table">
+              <div class="mock-tr head"><span>Severity</span><span>File / Evidence</span><span>Rule</span><span>Risk</span></div>
+              <div class="mock-tr new-row"><span class="sev sev-critical">CRITICAL</span><span class="mock-file">config/aws_prod.env</span><span class="mock-rule">aws-access-key</span><span class="sev sev-critical">94</span></div>
+              <div class="mock-tr"><span class="sev sev-high">HIGH</span><span class="mock-file">src/settings.py</span><span class="mock-rule">github-pat</span><span class="sev sev-high">78</span></div>
+              <div class="mock-tr"><span class="sev sev-high">HIGH</span><span class="mock-file">backups/db_dump.sql</span><span class="mock-rule">pii-email-bulk</span><span class="sev sev-high">72</span></div>
+              <div class="mock-tr"><span class="sev sev-medium">MEDIUM</span><span class="mock-file">docs/deploy.md</span><span class="mock-rule">slack-webhook</span><span class="sev sev-medium">55</span></div>
+              <div class="mock-tr"><span class="sev sev-low">LOW</span><span class="mock-file">test/fixtures/token.txt</span><span class="mock-rule">generic-api-key</span><span class="sev sev-low">21</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live ticker -->
+      <div class="ticker reveal">
+        <div class="ticker-title">&#128680; Live threat feed</div>
+        <div class="ticker-track">
+          <div class="ticker-content">
+            <span class="ticker-item sev-critical">Critical: Exposed credential &bull; github.com/org/repo &bull; 2m ago</span>
+            <span class="ticker-item sev-high">High: Dark web mention &bull; leaked API key &bull; 14m ago</span>
+            <span class="ticker-item sev-critical">Critical: Force-push to protected branch &bull; main &bull; 45m ago</span>
+            <span class="ticker-item">Medium: Policy exception review &bull; pending &bull; 1h ago</span>
+            <span class="ticker-item sev-high">High: New actor tracked &bull; APT29 &bull; 2h ago</span>
+            <span class="ticker-item sev-critical">Critical: Repository made public &bull; org/secret-project &bull; 4h ago</span>
+            <!-- duplicate for seamless loop -->
+            <span class="ticker-item sev-critical">Critical: Exposed credential &bull; github.com/org/repo &bull; 2m ago</span>
+            <span class="ticker-item sev-high">High: Dark web mention &bull; leaked API key &bull; 14m ago</span>
+            <span class="ticker-item sev-critical">Critical: Force-push to protected branch &bull; main &bull; 45m ago</span>
+            <span class="ticker-item">Medium: Policy exception review &bull; pending &bull; 1h ago</span>
+            <span class="ticker-item sev-high">High: New actor tracked &bull; APT29 &bull; 2h ago</span>
+            <span class="ticker-item sev-critical">Critical: Repository made public &bull; org/secret-project &bull; 4h ago</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero stats -->
+      <div class="hero-stats">
+        <div class="hstat reveal"><span class="v" data-count="2000" data-suffix="+">2,000+</span><span class="l">Detection patterns</span></div>
+        <div class="hstat reveal"><span class="v" data-count="15" data-suffix="+">15+</span><span class="l">Secret categories</span></div>
+        <div class="hstat reveal"><span class="v">0&ndash;100</span><span class="l">Risk scoring</span></div>
+        <div class="hstat reveal"><span class="v">24/7</span><span class="l">Monitoring</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CAPABILITY BADGES ================= -->
+  <div class="badges-strip">
+    <div class="container">
+      <div class="badges-row">
+        <span class="cbadge"><span class="ck">&#10003;</span> Native GitHub API</span>
+        <span class="cbadge"><span class="ck">&#10003;</span> MISP / STIX / CSV intel</span>
+        <span class="cbadge"><span class="ck">&#10003;</span> SIEM export (JSON / CEF)</span>
+        <span class="cbadge"><span class="ck">&#10003;</span> SARIF output</span>
+        <span class="cbadge"><span class="ck">&#10003;</span> HMAC-signed webhooks</span>
+        <span class="cbadge"><span class="ck">&#10003;</span> RBAC + audit trail</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODULES ================= -->
+  <section class="block" id="modules">
+    <div class="container">
+      <div class="section-head center reveal">
+        <span class="kicker">The platform</span>
+        <h2>Modular power to cover <span class="grad">every leak surface.</span></h2>
+        <p>Purpose-built modules that work as one workspace &mdash; from first detection to closed incident, with evidence and audit at every step.</p>
+      </div>
+      <div class="modules-grid">
+        <article class="module-card reveal">
+          <div class="module-icon">&#128269;</div>
+          <h3>Secret Scanning</h3>
+          <p class="tagline">Multi-layer detection, from regex to ML.</p>
+          <ul>
+            <li>2,000+ regex patterns across 15 categories</li>
+            <li>Entropy analysis for high-randomness secrets</li>
+            <li>ML classification (TF-IDF + Random Forest)</li>
+            <li>Custom rule builder with test harness</li>
+            <li>Git history &amp; blame leak attribution</li>
+            <li>Pre-commit push protection gate</li>
+          </ul>
+        </article>
+        <article class="module-card reveal">
+          <div class="module-icon">&#127761;</div>
+          <h3>Dark Web Monitoring</h3>
+          <p class="tagline">Know when your leaks surface underground.</p>
+          <ul>
+            <li>MISP / STIX / CSV / YARA intel import</li>
+            <li>Hash-based correlation with findings</li>
+            <li>Threat actor &amp; campaign tracking</li>
+            <li>MITRE ATT&amp;CK mapping</li>
+            <li>Feed management &amp; enrichment</li>
+          </ul>
+        </article>
+        <article class="module-card reveal">
+          <div class="module-icon">&#128680;</div>
+          <h3>IRM &amp; Response</h3>
+          <p class="tagline">From alert to closure, with SLAs.</p>
+          <ul>
+            <li>Incident campaigns &amp; assignment</li>
+            <li>Workflow states: triage &rarr; remediated</li>
+            <li>MTTD / MTTR tracking &amp; breach reports</li>
+            <li>On-call &amp; escalation workflows</li>
+            <li>Automated remediation &amp; ticketing</li>
+          </ul>
+        </article>
+        <article class="module-card reveal">
+          <div class="module-icon">&#128737;</div>
+          <h3>NHI Governance</h3>
+          <p class="tagline">Machine credentials, under control.</p>
+          <ul>
+            <li>API key &amp; token inventory</li>
+            <li>Ownership attribution</li>
+            <li>Rotation tracking &amp; reminders</li>
+            <li>Revocation workflows</li>
+          </ul>
+        </article>
+        <article class="module-card reveal">
+          <div class="module-icon">&#128203;</div>
+          <h3>Compliance &amp; Reporting</h3>
+          <p class="tagline">Evidence, on demand.</p>
+          <ul>
+            <li>GDPR / SOC2 / HIPAA report generation</li>
+            <li>ZIP evidence packages</li>
+            <li>Append-only audit trail</li>
+            <li>SARIF / JSON / CSV export</li>
+          </ul>
+        </article>
+        <article class="module-card reveal">
+          <div class="module-icon">&#128101;</div>
+          <h3>Team &amp; Access</h3>
+          <p class="tagline">Role-based workspaces for every seat.</p>
+          <ul>
+            <li>Viewer / Analyst / Admin / Super Admin</li>
+            <li>Bearer token auth with role hierarchy</li>
+            <li>Monitored-user approval &amp; offboarding</li>
+            <li>Bulk CSV onboarding</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIFECYCLE ================= -->
+  <section class="block lifecycle" id="lifecycle">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">How it works</span>
+        <h2>From first push to <span class="grad">full remediation.</span></h2>
+        <p>One continuous lifecycle &mdash; nothing gets lost between detection and closure.</p>
+      </div>
+      <div class="steps-grid">
+        <div class="step reveal"><div class="step-num">01</div><div><h3>Ingest</h3><p>Rate-limit-aware GitHub collection plus real-time webhooks for approved accounts.</p></div></div>
+        <div class="step reveal"><div class="step-num">02</div><div><h3>Detect</h3><p>Regex, entropy, and ML engines scan file contents for secrets, customer data, and PII.</p></div></div>
+        <div class="step reveal"><div class="step-num">03</div><div><h3>Score</h3><p>Every finding receives a 0&ndash;100 risk score with severity-based triage.</p></div></div>
+        <div class="step reveal"><div class="step-num">04</div><div><h3>Alert</h3><p>Email, Slack, Teams, and webhooks fire on configurable severity thresholds.</p></div></div>
+        <div class="step reveal"><div class="step-num">05</div><div><h3>Triage</h3><p>Allowlists, one-click false-positive marking, campaigns, and analyst assignment.</p></div></div>
+        <div class="step reveal"><div class="step-num">06</div><div><h3>Remediate</h3><p>Rotate, revoke, and ticket &mdash; then track every action to closure against SLA.</p></div></div>
+        <div class="step reveal"><div class="step-num">07</div><div><h3>Report</h3><p>Compliance packages, executive summaries, and SARIF/JSON/CSV exports.</p></div></div>
+        <div class="step reveal"><div class="step-num">08</div><div><h3>Audit</h3><p>Append-only, tamper-evident trail of every scan, alert, and analyst action.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ADVANTAGES ================= -->
+  <section class="block" id="advantages">
+    <div class="container">
+      <div class="adv-grid">
+        <div class="reveal">
+          <span class="kicker">GitShield advantages</span>
+          <h2 style="margin:0 0 14px;font-size:clamp(1.8rem,3.4vw,2.6rem);font-weight:800;letter-spacing:-0.025em;line-height:1.15;">The power of <span class="grad">automation.</span></h2>
+          <p style="margin:0;font-size:15px;line-height:1.7;color:var(--text-secondary);">Your analysts shouldn't spend their day correlating hashes and chasing duplicates. GitShield handles collection, enrichment, deduplication, and routing automatically &mdash; so humans focus on the findings that matter.</p>
+          <div class="adv-list">
+            <div class="adv-item"><span class="ai">&#128225;</span> Continuous signal collection from approved accounts <span class="chip-auto">Automated</span></div>
+            <div class="adv-item"><span class="ai">&#129504;</span> Enrichment with dark-web intel &amp; threat context <span class="chip-auto">Automated</span></div>
+            <div class="adv-item"><span class="ai">&#128465;</span> Duplicate &amp; stale finding removal via SHA-256 tracking <span class="chip-auto">Automated</span></div>
+            <div class="adv-item"><span class="ai">&#128232;</span> Alert routing to the right owner by severity &amp; role <span class="chip-auto">Automated</span></div>
+            <div class="adv-item"><span class="ai">&#128230;</span> Compliance evidence assembled on demand <span class="chip-auto">Automated</span></div>
+          </div>
+        </div>
+        <div class="adv-panel reveal">
+          <div class="adv-panel-head">
+            <span class="t">Pipeline activity</span>
+            <span class="s">today</span>
+          </div>
+          <div class="counter-row"><span class="cv" data-count="12480">12,480</span><span class="cl">files scanned</span></div>
+          <div class="counter-row"><span class="cv hl" data-count="342">342</span><span class="cl">secrets detected</span></div>
+          <div class="counter-row"><span class="cv" data-count="18">18</span><span class="cl">alerts routed to your SOC</span></div>
+          <div class="counter-row"><span class="cv" data-count="96">96</span><span class="cl">false positives suppressed</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= QUOTES ================= -->
+  <section class="block" id="voices" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head center reveal">
+        <span class="kicker">Built for responders</span>
+        <h2>What the people who <span class="grad">act on alerts</span> say.</h2>
+      </div>
+      <div class="quotes-grid">
+        <article class="quote-card reveal">
+          <div class="quote-mark">&ldquo;</div>
+          <blockquote>The first tool that caught a leaked deploy key before it surfaced on a forum. Triage went from days to minutes.</blockquote>
+          <div class="quote-who">
+            <div class="quote-avatar">SA</div>
+            <div><div class="quote-role">SOC Analyst</div><div class="quote-org">Security operations team</div></div>
+          </div>
+        </article>
+        <article class="quote-card reveal">
+          <div class="quote-mark">&ldquo;</div>
+          <blockquote>Risk scoring ended the debate about what to fix first. Every finding arrives with a number, an owner, and a next step.</blockquote>
+          <div class="quote-who">
+            <div class="quote-avatar">SE</div>
+            <div><div class="quote-role">Security Engineer</div><div class="quote-org">Platform engineering</div></div>
+          </div>
+        </article>
+        <article class="quote-card reveal">
+          <div class="quote-mark">&ldquo;</div>
+          <blockquote>Compliance evidence used to be a fire drill every audit season. Now it's a report button and an evidence package.</blockquote>
+          <div class="quote-who">
+            <div class="quote-avatar">CI</div>
+            <div><div class="quote-role">CISO</div><div class="quote-org">Governance, risk &amp; compliance</div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CTA BAND ================= -->
+  <section class="block" style="padding-top:0;">
+    <div class="container">
+      <div class="cta-band reveal">
+        <h2>See what's <span class="grad">already public</span> about your repos.</h2>
+        <p>Run a scan against approved accounts and get findings with risk scores, evidence, and dark-web correlation &mdash; in one pass.</p>
+        <div class="cta-points">
+          <span class="cta-point"><span class="ck">&#10003;</span> Demo mode, no signup required</span>
+          <span class="cta-point"><span class="ck">&#10003;</span> Public repos only, authorized scope</span>
+          <span class="cta-point"><span class="ck">&#10003;</span> Hashes &amp; redacted evidence only</span>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary btn-lg" href="/login">Start a Demo Scan</a>
+          <a class="btn btn-ghost btn-lg" href="/guide">Read the User Guide</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= POSTS ================= -->
+  <section class="block" id="posts" style="padding-top:0;">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="kicker">Latest research</span>
+        <h2>Playbooks from the <span class="grad">detection trenches.</span></h2>
+      </div>
+      <div class="posts-grid">
+        <a class="post-card reveal" href="/guide">
+          <div class="post-thumb">&#128736;</div>
+          <div class="post-body">
+            <div class="post-meta"><span class="cat">Playbook</span><span>&bull;</span><span>7 min read</span></div>
+            <h3>How to triage leaked secrets safely</h3>
+            <p>A repeatable path from alert to rotation without tipping off the leak or burning credentials twice.</p>
+            <span class="post-more">Learn more &rarr;</span>
+          </div>
+        </a>
+        <a class="post-card reveal" href="/guide">
+          <div class="post-thumb">&#128218;</div>
+          <div class="post-body">
+            <div class="post-meta"><span class="cat">Product</span><span>&bull;</span><span>9 min read</span></div>
+            <h3>Building an IRM workflow that teams actually use</h3>
+            <p>Why state machines, assignment, and SLAs beat a pile of unread alerts every time.</p>
+            <span class="post-more">Learn more &rarr;</span>
+          </div>
+        </a>
+        <a class="post-card reveal" href="/guide">
+          <div class="post-thumb">&#128260;</div>
+          <div class="post-body">
+            <div class="post-meta"><span class="cat">Engineering</span><span>&bull;</span><span>12 min read</span></div>
+            <h3>From detection to remediation: closing the loop</h3>
+            <p>How hash tracking, allowlists, and automated revocation keep findings from bouncing back.</p>
+            <span class="post-more">Learn more &rarr;</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/">
+            <div class="brand-logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <div><span class="brand-name">GitShield</span></div>
+          </a>
+          <p>Enterprise insider-risk and data-leak security. Outside-in visibility across public GitHub, dark-web intel, and response workflows &mdash; for teams that need to act before leaks land.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Platform</h4>
+          <a href="/IRM-dashboard">IRM Dashboard</a>
+          <a href="/Analyst-dashboard">Analyst Dashboard</a>
+          <a href="/viewer-dashboard">Viewer Dashboard</a>
+          <a href="/super-admin-dashboard">Super Admin</a>
+          <a href="/monitor">Live Monitor</a>
+          <a href="/login">Login</a>
+        </div>
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <a href="/guide">User Guide</a>
+          <a href="/installation-guide">Installation Guide</a>
+          <a href="#modules">Detection Modules</a>
+          <a href="#lifecycle">How It Works</a>
+          <a href="#posts">Playbooks</a>
+        </div>
+        <div class="footer-col">
+          <h4>Integrations</h4>
+          <a href="/IRM-dashboard">Slack &amp; Teams alerts</a>
+          <a href="/IRM-dashboard">SIEM export</a>
+          <a href="/IRM-dashboard">Jira &amp; ServiceNow</a>
+          <a href="/IRM-dashboard">Webhooks</a>
+          <a href="/IRM-dashboard">MISP / STIX intel</a>
+        </div>
+        <div class="footer-col">
+          <h4>Trust &amp; Security</h4>
+          <span class="stmt">Public repos only</span>
+          <span class="stmt">Authorized monitoring</span>
+          <span class="stmt">Hashes + redacted evidence</span>
+          <span class="stmt">GitHub ToS compliant</span>
+          <span class="stmt">Append-only audit trail</span>
+        </div>
+      </div>
+      <div class="footer-badges">
+        <span class="fbadge">GDPR ALIGNED</span>
+        <span class="fbadge">SOC2 REPORTING</span>
+        <span class="fbadge">HIPAA REPORTING</span>
+        <span class="fbadge">RBAC</span>
+        <span class="fbadge">HMAC WEBHOOKS</span>
+      </div>
+      <div class="footer-bottom">
+        <div>&copy; 2026 GitShield. Local secure workspace. Written &ndash; Developed by <a href="/">BKD</a>.</div>
+        <div style="display:flex;gap:16px;">
+          <a href="/guide">Guide</a>
+          <a href="/installation-guide">Install</a>
+          <a href="/login">Dashboard</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('gitshield-theme');
+      if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+    } catch (e) {}
+
+    /* ---------- Particles backdrop ---------- */
+    var canvas = document.getElementById('hp-particles');
+    if (canvas && canvas.getContext) {
+      var ctx = canvas.getContext('2d');
+      var particles = [];
+      function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+      function createParticles() {
+        particles = [];
+        var n = window.innerWidth < 720 ? 16 : 30;
+        for (var i = 0; i < n; i++) {
+          particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: (Math.random() - 0.5) * 0.3,
+            vy: (Math.random() - 0.5) * 0.3 - 0.1,
+            r: Math.random() * 2 + 0.5,
+            opacity: Math.random() * 0.3 + 0.1,
+            color: Math.random() > 0.5 ? '0, 212, 255' : '124, 58, 237'
+          });
+        }
+      }
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(function (p) {
+          p.x += p.vx; p.y += p.vy;
+          if (p.x < 0) p.x = canvas.width;
+          if (p.x > canvas.width) p.x = 0;
+          if (p.y < 0) p.y = canvas.height;
+          if (p.y > canvas.height) p.y = 0;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(' + p.color + ', ' + p.opacity + ')';
+          ctx.fill();
+        });
+        requestAnimationFrame(animate);
+      }
+      resize(); createParticles(); animate();
+      window.addEventListener('resize', function () { resize(); createParticles(); });
+    }
+
+    /* ---------- Mobile nav ---------- */
+    var nav = document.getElementById('nav');
+    var toggle = document.getElementById('navToggle');
+    if (nav && toggle) {
+      toggle.addEventListener('click', function () {
+        var open = nav.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      nav.querySelectorAll('.nav-links a').forEach(function (a) {
+        a.addEventListener('click', function () { nav.classList.remove('open'); });
+      });
+    }
+
+    /* ---------- Reveal on scroll ---------- */
+    var revealEls = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+      revealEls.forEach(function (el) { io.observe(el); });
+    } else {
+      revealEls.forEach(function (el) { el.classList.add('visible'); });
+    }
+
+    /* ---------- Stat counters ---------- */
+    function animateCount(el) {
+      var target = parseInt(el.getAttribute('data-count'), 10);
+      var suffix = el.getAttribute('data-suffix') || '';
+      if (isNaN(target)) return;
+      var start = null;
+      var dur = 1400;
+      function fmt(n) { return n.toLocaleString('en-US') + suffix; }
+      function tick(ts) {
+        if (!start) start = ts;
+        var p = Math.min((ts - start) / dur, 1);
+        var eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = fmt(Math.round(target * eased));
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+    var counters = document.querySelectorAll('[data-count]');
+    if ('IntersectionObserver' in window) {
+      var io2 = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            animateCount(entry.target);
+            io2.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.4 });
+      counters.forEach(function (el) { io2.observe(el); });
+    }
+  })();
+</script>
+</body>
+</html>

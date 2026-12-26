@@ -198,7 +198,7 @@
     settings: ['Settings', 'Alerting, detection, and integration configuration'],
     compliance: ['Compliance', 'Generate compliance reports and evidence packages'],
     pdfcoverage: ['Feature Cross-Check', 'PDF-mentioned features vs implementation evidence'],
-    monitor: ['Monitor', 'GitHub leak monitoring workspace'],
+    monitor: ['Monitor', 'Git Shield monitoring workspace'],
     superadmin: ['Super Admin', 'User management, RBAC, feature grants'],
     // New sections
     findingsOverview: ['Findings Overview', 'Comprehensive findings overview with severity breakdown and risk scoring'],
@@ -410,6 +410,38 @@
   // ---------------------------------------------------------------------------
   function kebabToCamel(str) {
     return str.replace(/-([a-z])/g, function (g) { return g[1].toUpperCase(); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Accordion navigation (auto-collapse categories)
+  // ---------------------------------------------------------------------------
+
+  function toggleAccordion(btn) {
+    var isCollapsed = btn.classList.contains('collapsed');
+
+    // Close all other accordion panels (auto-collapse)
+    document.querySelectorAll('.nav-accordion-group').forEach(function (group) {
+      var b = group.querySelector('.nav-category');
+      var p = group.querySelector('.nav-accordion-panel');
+      if (b && p && b !== btn) {
+        b.classList.add('collapsed');
+        p.classList.add('collapsed');
+      }
+    });
+
+    // Toggle current panel
+    var panel = btn.parentElement.querySelector('.nav-accordion-panel');
+    if (panel) {
+      if (isCollapsed) {
+        btn.classList.remove('collapsed');
+        panel.classList.remove('collapsed');
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        btn.classList.add('collapsed');
+        panel.classList.add('collapsed');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
   }
 
   function showSection(section, el) {
@@ -1287,36 +1319,11 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Utility Functions
-  // ---------------------------------------------------------------------------
-  function toggleSidebar() {
-    var sidebar = byId('sidebar');
-    var overlay = byId('sidebarOverlay');
-    if (sidebar && overlay) {
-      sidebar.classList.toggle('open');
-      overlay.classList.toggle('open');
-    }
-  }
-
-  function toggleNotifications() { /* ... */ }
-  function toggleUserMenu() { /* ... */ }
-  function toggleTheme() { /* ... */ }
-  function logout() {
-    clearSession();
-    window.location.href = loginUrl();
-  }
-
-  function loadTheme() {
-    try {
-      var saved = localStorage.getItem('gitshield-theme');
-      if (saved === 'light' || saved === 'dark') {
-        document.documentElement.setAttribute('data-theme', saved);
-      }
-    } catch (e) {}
-  }
-
-  // ---------------------------------------------------------------------------
   // Initialization
+  // (toggleSidebar / toggleNotifications / toggleUserMenu / toggleTheme /
+  //  logout / loadTheme are defined once in the "Utility functions" section
+  //  above - duplicate stubs were removed because hoisting made them win and
+  //  silently disable the notification bell, user menu and theme toggle.)
   // ---------------------------------------------------------------------------
   function init() {
     loadTheme();
