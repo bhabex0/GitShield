@@ -22,7 +22,7 @@
   /* Text */
   --text-main: #e8eef8;
   --text-secondary: #a9b6cb;
-  --text-muted: #6f7f99;
+  --text-muted: #7b8aa3;
 
   /* Brand + semantic */
   --accent: #22d3ee;
@@ -1080,7 +1080,7 @@ body.restricted .content > .access-denied { display: block !important; }
   background: #0a0d14;
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.3);
 }
-.monitor-frame { display: block; width: 100%; height: 860px; border: 0; background: #0a0d14; }
+.monitor-frame { display: block; width: 100%; height: max(600px, calc(100vh - 280px)); border: 0; background: #0a0d14; }
 
 /* ==========================================================================
    Module catalog
@@ -1419,7 +1419,7 @@ body.restricted .content > .access-denied { display: block !important; }
   #workspaceCards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
   .module-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   .form-grid { grid-template-columns: 1fr; }
-  .monitor-frame { height: 620px; }
+  .monitor-frame { height: max(480px, calc(100vh - 200px)); }
   .editor { grid-template-columns: 1fr; }
   .page-sub { display: none; }
 }
@@ -1429,7 +1429,7 @@ body.restricted .content > .access-denied { display: block !important; }
   .breadcrumb { display: none; }
   .chip#gatewayPortChip { display: none; }
   .sidebar { width: min(85vw, 300px); }
-  .monitor-frame { height: 700px; }
+  .monitor-frame { height: max(460px, calc(100vh - 180px)); }
 }
 
 /* Reduced motion */

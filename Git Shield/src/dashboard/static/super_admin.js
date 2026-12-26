@@ -1228,11 +1228,36 @@
     loadWorkspaceStatus();
   }
 
+  // Render gateway URL cells from the live origin (never hardcode host/port).
+  function renderGatewayUrls() {
+    var origin = window.location.origin;
+    document.querySelectorAll('[data-gw-url]').forEach(function (cell) {
+      var path = cell.getAttribute('data-gw-url') || '/';
+      cell.textContent = origin + (path === '/' ? '/' : path);
+    });
+  }
+
+  function renderGatewayStatuses(routes) {
+    var gwPathMap = { gitshield: '/', audit: '/audit', 'audit-ui': '/audit-ui', app: '/app', monitor: '/monitor' };
+    document.querySelectorAll('[data-gw-status]').forEach(function (pill) {
+      var key = pill.getAttribute('data-gw-status');
+      var path = gwPathMap[key] || '/' + key;
+      var route = null;
+      routes.forEach(function (r) { if (r.path === path) route = r; });
+      if (!route) return; // unknown route: leave the default pill
+      var enabled = route.enabled !== false;
+      pill.className = 'pill ' + (enabled ? 'online' : 'disabled');
+      pill.textContent = enabled ? 'active' : 'off';
+    });
+  }
+
   function restoreGatewayToggles() {
+    renderGatewayUrls();
     // Fetch live route state from the API first
     api('/api/gateway/routes')
       .then(function (resp) {
         var routes = resp && resp.routes ? resp.routes : [];
+        renderGatewayStatuses(routes);
         var toggles = document.querySelectorAll('[data-gw-toggle]');
         toggles.forEach(function (btn) {
           var key = btn.getAttribute('data-gw-toggle');
