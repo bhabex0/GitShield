@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,6 +16,55 @@
 <body>
 <a href="#main-content" class="skip-link">Skip to main content</a>
 
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-shield-alert" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></symbol>
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+  <symbol id="i-alert-triangle" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-scroll-text" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="i-arrow-left-right" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-clipboard-check" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+  <symbol id="i-git-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-user-minus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="22" x2="16" y1="11" y2="11"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-badge-check" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-file-check" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+  <symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+  <symbol id="i-command" viewBox="0 0 24 24"><path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+</svg>
+
 <!-- Toast Container -->
 <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
@@ -23,7 +72,7 @@
 <div id="authScreen" class="auth-container" role="dialog" aria-modal="true" aria-labelledby="authTitle">
     <div class="auth-card">
         <div class="auth-brand">
-            <div class="auth-brand-icon" aria-hidden="true">GLM</div>
+            <div class="auth-brand-icon" aria-hidden="true">GS</div>
             <div class="auth-brand-text">GitShield</div>
         </div>
         <h1 id="authTitle" class="auth-title">Sign In</h1>
@@ -31,62 +80,37 @@
         
         <div class="auth-tabs" role="tablist" aria-label="Authentication method">
             <button class="auth-tab active" role="tab" aria-selected="true" aria-controls="tokenPanel" id="tokenTab" onclick="switchAuthTab('token')">Bearer Token</button>
-            <button class="auth-tab" role="tab" aria-selected="false" aria-controls="signupPanel" id="signupTab" onclick="switchAuthTab('signup')">Create Account</button>
         </div>
         
         <form id="loginForm" class="auth-form" role="tabpanel" id="tokenPanel" aria-labelledby="tokenTab">
             <div class="form-group">
                 <label class="form-label" for="tokenInput">Bearer Token</label>
                 <input type="password" id="tokenInput" class="form-input" placeholder="Enter bearer token" autocomplete="off" aria-describedby="tokenHelp">
-                <div id="tokenHelp" class="form-hint">Enter your GitShield bearer token. Demo tokens available below.</div>
+                <div id="tokenHelp" class="form-hint">Enter your GitShield bearer token. Or click "Demo User" below to sign in as a demo viewer.</div>
             </div>
             <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;">Sign In</button>
         </form>
         
-        <form id="signupForm" class="auth-form" role="tabpanel" id="signupPanel" aria-labelledby="signupTab" style="display:none;">
-            <div class="form-group">
-                <label class="form-label" for="signupUser">Username</label>
-                <input type="text" id="signupUser" class="form-input" placeholder="Enter username" autocomplete="username" required>
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="signupEmail">Email</label>
-                <input type="email" id="signupEmail" class="form-input" placeholder="Enter email" autocomplete="email" required>
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="signupPassword">Password</label>
-                <input type="password" id="signupPassword" class="form-input" placeholder="Enter password" autocomplete="new-password" required minlength="8">
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="signupRole">Role</label>
-                <select id="signupRole" class="form-select" required>
-                    <option value="viewer">Viewer (Read-only)</option>
-                    <option value="analyst">Analyst (Can triage)</option>
-                    <option value="admin">Admin (Full access)</option>
-                </select>
-            </div>
-            <button type="button" class="btn btn-primary" onclick="signup()" style="width:100%; margin-top:8px;">Create Account</button>
-            <button type="button" class="btn btn-outline" onclick="switchAuthTab('token')" style="width:100%; margin-top:8px;">Back to Sign In</button>
-        </form>
+        <button type="button" class="btn btn-outline" style="width:100%; margin-top:8px;" onclick="demoLogin()">
+            Demo User (Viewer)
+        </button>
         
         <div class="form-footer">
             <div class="creds-box" style="margin-top:24px;">
-                <div class="creds-title">Demo Credentials</div>
-                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-analyst-token')"><b>irm-analyst-token</b> — Analyst</button>
-                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-viewer-token')"><b>irm-viewer-token</b> — Viewer</button>
-                <button type="button" class="demo-token-button" onclick="fillDemoToken('api-service-token')"><b>api-service-token</b> — API Service</button>
-                <button type="button" class="demo-token-button" onclick="fillDemoToken('irm-admin-token')"><b>irm-admin-token</b> — Admin</button>
+                <div class="creds-title">Configured Tokens</div>
+                <p class="form-hint">No hardcoded demo tokens. Configure tokens via GITSHIELD_*_TOKEN environment variables or register users via the API.</p>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Dashboard App -->
-<div id="app" class="hidden">
+<div id="app" class="hidden dashboard-layout">
     <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
     
     <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main navigation">
         <div class="sidebar-brand">
-            <div class="sidebar-brand-icon" aria-hidden="true">GLM</div>
+            <div class="sidebar-brand-icon" aria-hidden="true"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-shield-check"/></svg></div>
             <div>
                 <div class="sidebar-brand-text">GitShield</div>
                 <div class="sidebar-brand-sub">IRM Dashboard</div>
@@ -97,123 +121,70 @@
         </div>
         
         <nav class="sidebar-nav" id="sidebarNav" aria-label="Dashboard sections">
-            <div class="nav-group-title">Monitoring</div>
-            <a href="#" class="nav-item active" onclick="showSection('dashboard', this)" data-section="dashboard">
-                <span class="nav-icon" aria-hidden="true">📊</span>
-                <span>Dashboard</span>
-                <span class="nav-badge" id="navBadgeDashboard">0</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('findings', this)" data-section="findings">
-                <span class="nav-icon" aria-hidden="true">🚨</span>
-                <span>Findings</span>
-                <span class="nav-badge" id="navBadgeFindings">0</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('darkweb', this)" data-section="darkweb">
-                <span class="nav-icon" aria-hidden="true">🌐</span>
-                <span>Dark Web</span>
-                <span class="nav-badge" id="navBadgeDarkweb">0</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('activity', this)" data-section="activity">
-                <span class="nav-icon" aria-hidden="true">ACT</span>
-                <span>User Activity</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('history', this)" data-section="history">
-                <span class="nav-icon" aria-hidden="true">HST</span>
-                <span>Git History</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('suppression', this)" data-section="suppression">
-                <span class="nav-icon" aria-hidden="true">NSL</span>
-                <span>Alert Suppression</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('rotation', this)" data-section="rotation">
-                <span class="nav-icon" aria-hidden="true">ROT</span>
-                <span>Credential Rotation</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('audit', this)" data-section="audit">
-                <span class="nav-icon" aria-hidden="true">📋</span>
-                <span>Audit Log</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('scans', this)" data-section="scans">
-                <span class="nav-icon" aria-hidden="true">🔍</span>
-                <span>Scan History</span>
-            </a>
-            
-            <div class="nav-group-title">Operations</div>
-            <a href="#" class="nav-item" onclick="showSection('incidents', this)" data-section="incidents">
-                <span class="nav-icon" aria-hidden="true">🎯</span>
-                <span>Incident Campaigns</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('sla', this)" data-section="sla">
-                <span class="nav-icon" aria-hidden="true">⏱️</span>
-                <span>SLA & On-call</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('remediation', this)" data-section="remediation">
-                <span class="nav-icon" aria-hidden="true">🛠️</span>
-                <span>Remediation</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('integrations', this)" data-section="integrations">
-                <span class="nav-icon" aria-hidden="true">🔌</span>
-                <span>Integrations</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('rules', this)" data-section="rules">
-                <span class="nav-icon" aria-hidden="true">🧬</span>
-                <span>Detection Rules</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('nhi', this)" data-section="nhi">
-                <span class="nav-icon" aria-hidden="true">🤖</span>
-                <span>NHI Governance</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('postincident', this)" data-section="postincident">
-                <span class="nav-icon" aria-hidden="true">PIR</span>
-                <span>Post-Incident Review</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('evidence', this)" data-section="evidence">
-                <span class="nav-icon" aria-hidden="true">EVD</span>
-                <span>Evidence & SBOM</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('coverage', this)" data-section="coverage">
-                <span class="nav-icon" aria-hidden="true">COV</span>
-                <span>Coverage & Gaps</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('observability', this)" data-section="observability">
-                <span class="nav-icon" aria-hidden="true">OBS</span>
-                <span>Observability</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('pushprotection', this)" data-section="pushprotection">
-                <span class="nav-icon" aria-hidden="true">PP</span>
-                <span>Push Protection</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('clients', this)" data-section="clients">
-                <span class="nav-icon" aria-hidden="true">APP</span>
-                <span>Mobile & Extension</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('devops', this)" data-section="devops">
-                <span class="nav-icon" aria-hidden="true">OPS</span>
-                <span>CI/CD / API / SOC</span>
-            </a>
-            
-            <div class="nav-group-title">Administration</div>
-            <a href="#" class="nav-item" onclick="showSection('users', this)" data-section="users">
-                <span class="nav-icon" aria-hidden="true">👥</span>
-                <span>Users</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('offboarded', this)" data-section="offboarded">
-                <span class="nav-icon" aria-hidden="true">🚪</span>
-                <span>Offboarded</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('settings', this)" data-section="settings">
-                <span class="nav-icon" aria-hidden="true">⚙️</span>
-                <span>Settings</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('compliance', this)" data-section="compliance">
-                <span class="nav-icon" aria-hidden="true">📋</span>
-                <span>Compliance</span>
-            </a>
-            <a href="#" class="nav-item" onclick="showSection('pdfcoverage', this)" data-section="pdfcoverage">
-                <span class="nav-icon" aria-hidden="true">PDF</span>
-                <span>Feature Cross-Check</span>
-            </a>
-        </nav>
+      <div class="nav-accordion-group">
+        <button class="nav-category" onclick="toggleAccordion(this)" aria-expanded="true" aria-controls="platformFeaturesPanel">
+          <svg class="icon nav-category-icon" width="16" height="16" aria-hidden="true"><use href="#i-blocks"/></svg>
+          <span class="nav-category-label">Platform Features</span>
+          <span class="nav-category-caret">▾</span>
+        </button>
+        <div class="nav-accordion-panel" id="platformFeaturesPanel" style="display: block;">
+          <div class="nav-sub-group-title">Dashboard</div>
+          <a href="#section-dashboard" class="nav-item active" onclick="showSection('dashboard', this)" data-section="dashboard"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-dashboard"/></svg><span>Dashboard</span></a>
+          <div class="nav-sub-group-title">Monitoring</div>
+          <a href="#section-findings" class="nav-item" onclick="showSection('findings', this)" data-section="findings"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-alert-triangle"/></svg><span>Findings</span></a>
+          <a href="#section-darkweb" class="nav-item" onclick="showSection('darkweb', this)" data-section="darkweb"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-eye-off"/></svg><span>Dark Web</span></a>
+          <a href="#section-activity" class="nav-item" onclick="showSection('activity', this)" data-section="activity"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-zap"/></svg><span>User Activity</span></a>
+          <a href="#section-audit" class="nav-item" onclick="showSection('audit', this)" data-section="audit"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-scroll-text"/></svg><span>Audit Trail</span></a>
+          <a href="#section-scans" class="nav-item" onclick="showSection('scans', this)" data-section="scans"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg><span>Scan History</span></a>
+          <div class="nav-sub-group-title">Operations</div>
+          <a href="#section-incidents" class="nav-item" onclick="showSection('incidents', this)" data-section="incidents"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-flag"/></svg><span>Incident Campaigns</span></a>
+          <a href="#section-sla" class="nav-item" onclick="showSection('sla', this)" data-section="sla"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-clock"/></svg><span>SLA & On-call</span></a>
+          <a href="#section-remediation" class="nav-item" onclick="showSection('remediation', this)" data-section="remediation"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-wrench"/></svg><span>Remediation</span></a>
+          <a href="#section-integrations" class="nav-item" onclick="showSection('integrations', this)" data-section="integrations"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-arrow-left-right"/></svg><span>Integrations</span></a>
+          <a href="#section-rules" class="nav-item" onclick="showSection('rules', this)" data-section="rules"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-sliders"/></svg><span>Detection Rules</span></a>
+          <a href="#section-nhi" class="nav-item" onclick="showSection('nhi', this)" data-section="nhi"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-key"/></svg><span>NHI Governance</span></a>
+          <a href="#section-postincident" class="nav-item" onclick="showSection('postincident', this)" data-section="postincident"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-clipboard-check"/></svg><span>Post-Incident Review</span></a>
+          <a href="#section-evidence" class="nav-item" onclick="showSection('evidence', this)" data-section="evidence"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-archive"/></svg><span>Evidence & SBOM</span></a>
+          <a href="#section-coverage" class="nav-item" onclick="showSection('coverage', this)" data-section="coverage"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-target"/></svg><span>Coverage & Gaps</span></a>
+          <a href="#section-observability" class="nav-item" onclick="showSection('observability', this)" data-section="observability"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-activity"/></svg><span>Observability</span></a>
+          <a href="#section-pushprotection" class="nav-item" onclick="showSection('pushprotection', this)" data-section="pushprotection"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-shield-check"/></svg><span>Push Protection</span></a>
+          <a href="#section-clients" class="nav-item" onclick="showSection('clients', this)" data-section="clients"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-smartphone"/></svg><span>Mobile & Extension</span></a>
+          <a href="#section-devops" class="nav-item" onclick="showSection('devops', this)" data-section="devops"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-cpu"/></svg><span>CI/CD · API · SOC</span></a>
+          <div class="nav-sub-group-title">Administration</div>
+          <a href="#section-users" class="nav-item" onclick="showSection('users', this)" data-section="users"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-users"/></svg><span>Users</span></a>
+          <a href="#section-offboarded" class="nav-item" onclick="showSection('offboarded', this)" data-section="offboarded"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-user-minus"/></svg><span>Offboarded</span></a>
+          <a href="#section-settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></a>
+          <a href="#section-compliance" class="nav-item" onclick="showSection('compliance', this)" data-section="compliance"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-badge-check"/></svg><span>Compliance</span></a>
+          <a href="#section-pdfcoverage" class="nav-item" onclick="showSection('pdfcoverage', this)" data-section="pdfcoverage"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-file-check"/></svg><span>Feature Cross-Check</span></a>
+        </div>
+      </div>
+      <div class="nav-accordion-group">
+        <button class="nav-category" onclick="toggleAccordion(this)" aria-expanded="false" aria-controls="settingsCategoryPanel">
+          <svg class="icon nav-category-icon" width="16" height="16" aria-hidden="true"><use href="#i-settings"/></svg>
+          <span class="nav-category-label">Settings</span>
+          <span class="nav-category-caret">▾</span>
+        </button>
+        <div class="nav-accordion-panel" id="settingsCategoryPanel" style="display: none;">
+          <div class="nav-sub-group-title">General</div>
+          <a href="#settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings" data-setting="general"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-settings"/></svg><span>General Settings</span></a>
+          <div class="nav-sub-group-title">Alerts</div>
+          <a href="#settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings" data-setting="alerts"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-bell"/></svg><span>Alert Settings</span></a>
+          <div class="nav-sub-group-title">Detection</div>
+          <a href="#settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings" data-setting="detection"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg><span>Detection Rules</span></a>
+          <div class="nav-sub-group-title">Compliance</div>
+          <a href="#settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings" data-setting="compliance"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-badge-check"/></svg><span>Compliance</span></a>
+          <div class="nav-sub-group-title">Gateway</div>
+          <a href="#settings" class="nav-item" onclick="showSection('settings', this)" data-section="settings" data-setting="gateway"><svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-globe"/></svg><span>Gateway URLs</span></a>
+        </div>
+      </div>
+      <div class="nav-accordion-group">
+        <a href="/super-admin-dashboard" class="nav-category">
+          <svg class="icon nav-category-icon" width="16" height="16" aria-hidden="true"><use href="#i-shield"/></svg>
+          <span class="nav-category-label">Super Admin</span>
+          <span class="nav-category-caret" style="display:none;">▾</span>
+        </a>
+      </div>
+    </nav>
         
         <div class="sidebar-footer">
             <div class="user-badge">
@@ -224,8 +195,6 @@
         </div>
     </aside>
     
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
-
     <main class="main-content" id="main-content" role="main">
         <header class="main-header" role="banner">
             <div class="header-left">
@@ -257,7 +226,7 @@
                 </button>
                 <div class="dropdown user-menu">
                     <button class="user-button" onclick="toggleUserMenu()" aria-expanded="false" aria-haspopup="true">
-                        <div class="user-avatar" id="userAvatar">GLM</div>
+                        <div class="user-avatar" id="userAvatar">GS</div>
                         <span class="user-name" id="userName">Demo User</span>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
                     </button>
@@ -291,7 +260,7 @@
             <section id="section-dashboard" class="section-content" aria-labelledby="dashboardTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="dashboardTitle"><span class="section-icon" aria-hidden="true">📊</span> Dashboard</h2>
+                        <h2 class="section-title" id="dashboardTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-dashboard"/></svg></span> Dashboard</h2>
                         <p class="section-subtitle">Real-time data leakage monitoring overview</p>
                     </div>
                     <div class="section-actions">
@@ -314,125 +283,152 @@
                     </div>
                 </div>
                 
-                <div class="metrics-grid" id="metricsGrid">
-                    <article class="metric-card">
-                        <div class="metric-label">Total Findings</div>
-                        <div class="metric-value" id="metricFindings">0</div>
-                        <div class="metric-change change-up"><span>▲ 0 new</span></div>
-                    </article>
-                    <article class="metric-card">
-                        <div class="metric-label">Critical</div>
-                        <div class="metric-value" id="metricCritical" style="color: var(--danger);">0</div>
-                    </article>
-                    <article class="metric-card">
-                        <div class="metric-label">High</div>
-                        <div class="metric-value" id="metricHigh" style="color: var(--warning);">0</div>
-                    </article>
-                    <article class="metric-card">
-                        <div class="metric-label">Medium</div>
-                        <div class="metric-value" id="metricMedium" style="color: var(--warning);">0</div>
-                    </article>
-                    <article class="metric-card">
-                        <div class="metric-label">Dark Web Correlations</div>
-                        <div class="metric-value" id="metricDW" style="color: var(--info);">0</div>
-                    </article>
-                    <article class="metric-card">
-                        <div class="metric-label">Avg Risk Score</div>
-                        <div class="metric-value" id="metricAvgRisk" style="color: var(--purple);">0</div>
-                    </article>
-                </div>
-                
-                <div class="widget-grid">
-                    <article class="widget widget-lg">
-                        <header class="widget-header">
-                            <div class="widget-title">
-                                <span class="widget-icon" aria-hidden="true">📈</span>
-                                Event Volume - 24h
-                            </div>
-                            <div class="widget-actions">
-                                <button class="btn btn-ghost btn-sm active" data-range="24h" onclick="setChartRange(this, '24h')">24h</button>
-                                <button class="btn btn-ghost btn-sm" data-range="7d" onclick="setChartRange(this, '7d')">7d</button>
-                                <button class="btn btn-ghost btn-sm" data-range="30d" onclick="setChartRange(this, '30d')">30d</button>
-                            </div>
-                        </header>
-                        <div class="chart-container">
-                            <canvas id="chartVolume" aria-label="Event volume over time"></canvas>
-                        </div>
-                    </article>
-                    <article class="widget">
-                        <header class="widget-header">
-                            <div class="widget-title">Findings by Severity</div>
-                        </header>
-                        <div class="donut-chart">
-                            <canvas id="chartSevRing" aria-label="Findings distribution by severity"></canvas>
-                            <div class="donut-center">
-                                <div class="donut-value" id="chartSevValue">0</div>
-                                <div class="donut-label">Total</div>
-                            </div>
-                        </div>
-                        <div class="donut-legend" id="chartSevLegend"></div>
-                    </article>
-                    <article class="widget">
-                        <header class="widget-header">
-                            <div class="widget-title">Findings by Category</div>
-                        </header>
-                        <div class="donut-chart">
-                            <canvas id="chartCatRing" aria-label="Findings distribution by category"></canvas>
-                            <div class="donut-center">
-                                <div class="donut-value" id="chartCatValue">0</div>
-                                <div class="donut-label">Total</div>
-                            </div>
-                        </div>
-                        <div class="donut-legend" id="chartCatLegend"></div>
-                    </article>
-                </div>
-                
-                <article class="card">
-                    <header class="card-header">
-                        <h3 class="card-title">
-                            <span class="card-icon" aria-hidden="true">🚨</span>
-                            Recent Critical & High Findings
+                <!-- =========== TOP SECTION: PROMINENT FINDINGS OVERVIEW =========== -->
+                <div class="dashboard-top">
+                    <div class="overview-header">
+                        <h3 class="overview-title">
+                            <span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-alert-triangle"/></svg></span>
+                            Findings Overview
                         </h3>
-                        <div class="card-actions">
-                            <button class="btn btn-secondary btn-sm" onclick="showSection('findings')">View All</button>
-                        </div>
-                    </header>
-                    <div class="card-body">
-                        <div class="table-container">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th style="width: 10%">Severity</th>
-                                        <th style="width: 8%">Risk</th>
-                                        <th style="width: 14%">Company User</th>
-                                        <th style="width: 12%">GitHub User</th>
-                                        <th style="width: 18%">Repository</th>
-                                        <th style="width: 16%">File</th>
-                                        <th style="width: 14%">Rule</th>
-                                        <th style="width: 10%">Status</th>
-                                        <th style="width: 14%">First Seen</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="findingsTable">
-                                    <tr>
-                                        <td colspan="9" class="empty-state">
-                                            <span class="empty-icon">🔍</span>
-                                            <p class="empty-title">No critical or high findings</p>
-                                            <p class="empty-subtitle">Run a scan to detect data leakage</p>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="overview-actions">
+                            <span class="update-badge" id="dashboardLastUpdate">--</span>
                         </div>
                     </div>
-                </article>
+                    
+                    <!-- Large Metrics Cards -->
+                    <div class="metrics-grid-large" id="metricsGrid">
+                        <article class="metric-card metric-card-large metric-card-total">
+                            <div class="metric-label">Total Findings</div>
+                            <div class="metric-value" id="metricFindings">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                            <div class="metric-progress">
+                                <div class="metric-progress-bg">
+                                    <div class="metric-progress-fill" id="progressTotal" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                        </article>
+                        <article class="metric-card metric-card-large metric-card-critical">
+                            <div class="metric-label">Critical</div>
+                            <div class="metric-value" id="metricCritical" style="color: var(--danger);">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        </article>
+                        <article class="metric-card metric-card-large metric-card-high">
+                            <div class="metric-label">High</div>
+                            <div class="metric-value" id="metricHigh" style="color: var(--high);">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        </article>
+                        <article class="metric-card metric-card-large metric-card-medium">
+                            <div class="metric-label">Medium</div>
+                            <div class="metric-value" id="metricMedium" style="color: var(--medium);">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        </article>
+                        <article class="metric-card metric-card-large metric-card-low">
+                            <div class="metric-label">Low</div>
+                            <div class="metric-value" id="metricLow" style="color: var(--low);">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        </article>
+                        <article class="metric-card metric-card-large metric-card-darkweb">
+                            <div class="metric-label">Dark Web</div>
+                            <div class="metric-value" id="metricDW" style="color: var(--info);">0</div>
+                            <div class="metric-change change-up"><span>▲ 0 new</span></div>
+                        </article>
+                    </div>
+                    
+                    <!-- Recent Critical & High Findings Table -->
+                    <div class="recent-findings-card">
+                        <header class="card-header">
+                            <h3 class="card-title">
+                                <span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-alert-triangle"/></svg></span>
+                                Recent Critical &amp; High Findings
+                            </h3>
+                            <div class="card-actions">
+                                <button class="btn btn-secondary btn-sm" onclick="showSection('findings')">View All Findings</button>
+                            </div>
+                        </header>
+                        <div class="card-body">
+                            <div class="table-container">
+                                <table id="dashboardFindingsTable">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 10%">Severity</th>
+                                            <th style="width: 8%">Risk</th>
+                                            <th style="width: 16%">Repository</th>
+                                            <th style="width: 16%">File</th>
+                                            <th style="width: 14%">Rule</th>
+                                            <th style="width: 12%">User</th>
+                                            <th style="width: 14%">First Seen</th>
+                                            <th style="width: 10%">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dashboardFindingsBody">
+                                        <tr>
+                                            <td colspan="8" class="empty-state">
+                                                <span class="empty-icon"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-search"/></svg></span>
+                                                <p class="empty-title">No critical or high findings</p>
+                                                <p class="empty-subtitle">Run a scan to detect data leakage</p>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- =========== SECOND ROW: CHARTS & ANALYTICS =========== -->
+                <div class="dashboard-analytics">
+                    <div class="widget-grid">
+                        <article class="widget widget-lg">
+                            <header class="widget-header">
+                                <div class="widget-title">
+                                    <span class="widget-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-activity"/></svg></span>
+                                    Event Volume - 24h
+                                </div>
+                                <div class="widget-actions">
+                                    <button class="btn btn-ghost btn-sm active" data-range="24h" onclick="setChartRange(this, '24h')">24h</button>
+                                    <button class="btn btn-ghost btn-sm" data-range="7d" onclick="setChartRange(this, '7d')">7d</button>
+                                    <button class="btn btn-ghost btn-sm" data-range="30d" onclick="setChartRange(this, '30d')">30d</button>
+                                </div>
+                            </header>
+                            <div class="chart-container">
+                                <canvas id="chartVolume" aria-label="Event volume over time"></canvas>
+                            </div>
+                        </article>
+                        <article class="widget">
+                            <header class="widget-header">
+                                <div class="widget-title">Findings by Severity</div>
+                            </header>
+                            <div class="donut-chart">
+                                <canvas id="chartSevRing" aria-label="Findings distribution by severity"></canvas>
+                                <div class="donut-center">
+                                    <div class="donut-value" id="chartSevValue">0</div>
+                                    <div class="donut-label">Total</div>
+                                </div>
+                            </div>
+                            <div class="donut-legend" id="chartSevLegend"></div>
+                        </article>
+                        <article class="widget">
+                            <header class="widget-header">
+                                <div class="widget-title">Findings by Category</div>
+                            </header>
+                            <div class="donut-chart">
+                                <canvas id="chartCatRing" aria-label="Findings distribution by category"></canvas>
+                                <div class="donut-center">
+                                    <div class="donut-value" id="chartCatValue">0</div>
+                                    <div class="donut-label">Total</div>
+                                </div>
+                            </div>
+                            <div class="donut-legend" id="chartCatLegend"></div>
+                        </article>
+                    </div>
+                </div>
             </section>
             
             <!-- Findings Section -->
             <section id="section-findings" class="section-content hidden" aria-labelledby="findingsTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="findingsTitle"><span class="section-icon" aria-hidden="true">🚨</span> Active Findings</h2>
+                        <h2 class="section-title" id="findingsTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-alert-triangle"/></svg></span> Active Findings</h2>
                         <p class="section-subtitle">Search, filter, and triage data leakage findings</p>
                     </div>
                     <div class="section-actions">
@@ -487,7 +483,7 @@
                             <tbody id="findingsTable2">
                                 <tr>
                                     <td colspan="10" class="empty-state">
-                                        <span class="empty-icon">🔍</span>
+                                        <span class="empty-icon"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-search"/></svg></span>
                                         <p class="empty-title">No findings found</p>
                                         <p class="empty-subtitle">Run a scan or adjust your filters</p>
                                     </td>
@@ -504,6 +500,7 @@
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
                                 </button>
                             </div>
+                        </div>
                         </div>
                     </article>
             </section>
@@ -526,13 +523,13 @@
             <section id="section-darkweb" class="section-content hidden" aria-labelledby="darkwebTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="darkwebTitle"><span class="section-icon" aria-hidden="true">🌐</span> Dark Web Correlation</h2>
+                        <h2 class="section-title" id="darkwebTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-eye-off"/></svg></span> Dark Web Correlation</h2>
                         <p class="section-subtitle">Approved threat-intel provider matches (MISP/CSV/STIX)</p>
                     </div>
                 </header>
                 <article class="card" style="margin-bottom:16px">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📥</span> Import Approved Threat Intelligence</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-archive"/></svg></span> Import Approved Threat Intelligence</h3>
                     </header>
                     <div class="card-body">
                         <div class="inline-form">
@@ -546,13 +543,13 @@
                                 Import
                             </button>
                         </div>
-                        <textarea id="darkWebImportContent" class="form-textarea" rows="5" placeholder="Paste CSV, MISP JSON, or STIX 2.1 JSON"></textarea>
+                        <textarea id="darkWebImportContent" class="form-textarea" rows="5" placeholder="Paste CSV, MISP JSON, or STIX 2.1 JSON" aria-label="Indicators to import (CSV, MISP JSON or STIX 2.1 JSON)"></textarea>
                         <div id="darkWebImportResult" class="form-hint"></div>
                     </div>
                 </article>
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔗</span> Dark Web Correlations</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-network"/></svg></span> Dark Web Correlations</h3>
                     </header>
                     <div class="card-body">
                         <div class="table-container">
@@ -570,7 +567,7 @@
                                 <tbody id="dwTable">
                                     <tr>
                                         <td colspan="6" class="empty-state">
-                                            <span class="empty-icon">🌐</span>
+                                            <span class="empty-icon"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-eye-off"/></svg></span>
                                             <p class="empty-title">No dark web correlations</p>
                                             <p class="empty-subtitle">Import threat intelligence to enable correlation</p>
                                         </td>
@@ -586,7 +583,7 @@
             <section id="section-audit" class="section-content hidden" aria-labelledby="auditTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="auditTitle"><span class="section-icon" aria-hidden="true">📋</span> Audit Log</h2>
+                        <h2 class="section-title" id="auditTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-scroll-text"/></svg></span> Audit Log</h2>
                         <p class="section-subtitle">System audit trail and analyst actions</p>
                     </div>
                     <div class="section-actions">
@@ -609,7 +606,7 @@
                             <tbody id="auditTable">
                                 <tr>
                                     <td colspan="6" class="empty-state">
-                                        <span class="empty-icon">📋</span>
+                                        <span class="empty-icon"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-scroll-text"/></svg></span>
                                         <p class="empty-title">No audit events</p>
                                     </td>
                                 </tr>
@@ -622,7 +619,7 @@
             <section id="section-scans" class="section-content hidden" aria-labelledby="scansTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="scansTitle"><span class="section-icon" aria-hidden="true">🔍</span> Scan History</h2>
+                        <h2 class="section-title" id="scansTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-search"/></svg></span> Scan History</h2>
                         <p class="section-subtitle">Historical scan runs and results</p>
                     </div>
                     <div class="section-actions">
@@ -650,7 +647,7 @@
                             <tbody id="scansTable">
                                 <tr>
                                     <td colspan="7" class="empty-state">
-                                        <span class="empty-icon">🔍</span>
+                                        <span class="empty-icon"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-search"/></svg></span>
                                         <p class="empty-title">No scan history</p>
                                         <p class="empty-subtitle">Run your first scan to see history</p>
                                     </td>
@@ -664,7 +661,7 @@
             <section id="section-users" class="section-content hidden" aria-labelledby="usersTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="usersTitle"><span class="section-icon" aria-hidden="true">👥</span> Monitored Users</h2>
+                        <h2 class="section-title" id="usersTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-users"/></svg></span> Monitored Users</h2>
                         <p class="section-subtitle">Approved employee personal/public GitHub accounts under monitoring</p>
                     </div>
                     <div class="section-actions">
@@ -673,7 +670,7 @@
                 </header>
                 <article class="card" style="margin-bottom:16px">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">➕</span> Add Approved GitHub Account</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-plus"/></svg></span> Add Approved GitHub Account</h3>
                     </header>
                     <div class="card-body">
                         <div class="inline-form">
@@ -696,11 +693,11 @@
                 
                 <article class="card" style="margin-bottom:16px">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📥</span> Bulk CSV Import</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-archive"/></svg></span> Bulk CSV Import</h3>
                     </header>
                     <div class="card-body">
                         <p style="margin-bottom:10px; color:var(--text-muted); font-size:13px;">Columns: <code>github_username,company_user_id,email,department,approved_by,approved_at</code></p>
-                        <textarea id="monitorCsvInput" class="form-textarea" placeholder="github_username,company_user_id,email,department,approved_by,approved_at&#10;bhabex0,43708,employee@example.com,Cybersecurity,security-manager,2026-12-10"></textarea>
+                        <textarea id="monitorCsvInput" class="form-textarea" aria-label="Approved users to import (CSV)" placeholder="github_username,company_user_id,email,department,approved_by,approved_at&#10;bhabex0,43708,employee@example.com,Cybersecurity,security-manager,2026-12-10"></textarea>
                         <div style="margin-top:10px; display:flex; gap:10px; align-items:center;">
                             <button class="btn btn-primary" onclick="importMonitoredUsersCsv()">Import CSV</button>
                             <span id="csvImportResult" class="form-hint"></span>
@@ -710,7 +707,7 @@
                 
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">👥</span> Monitored Users</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-users"/></svg></span> Monitored Users</h3>
                     </header>
                     <div class="card-body">
                         <div class="table-container">
@@ -729,7 +726,7 @@
                                 <tbody id="usersTable">
                                     <tr>
                                         <td colspan="7" class="empty-state">
-                                            <span class="empty-icon">👥</span>
+                                            <span class="empty-icon"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-users"/></svg></span>
                                             <p class="empty-title">No monitored users</p>
                                             <p class="empty-subtitle">Add approved GitHub accounts to start monitoring</p>
                                         </td>
@@ -744,13 +741,13 @@
             <section id="section-settings" class="section-content hidden" aria-labelledby="settingsTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="settingsTitle"><span class="section-icon" aria-hidden="true">⚙️</span> Settings</h2>
+                        <h2 class="section-title" id="settingsTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-settings"/></svg></span> Settings</h2>
                         <p class="section-subtitle">Configure detection, alerting, and system preferences</p>
                     </div>
                 </header>
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔍</span> Detection Settings</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-sliders"/></svg></span> Detection Settings</h3>
                     </header>
                     <div class="card-body">
                         <div class="settings-grid">
@@ -759,23 +756,23 @@
                                 <div class="setting-row">
                                     <span class="setting-label">Entropy Detection</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setEntropy" onchange="saveSettings()">
+                                        <input type="checkbox" id="setEntropy" onchange="saveSettings()" aria-label="Entropy Detection">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="setting-row">
-                                    <span class="setting-label">Entropy Threshold</span>
+                                    <label class="setting-label" for="setEntropyThreshold">Entropy Threshold</label>
                                     <input type="number" step="0.1" min="2" max="5" id="setEntropyThreshold" class="form-input" style="max-width:100px" onchange="saveSettings()">
                                 </div>
                                 <div class="setting-row">
                                     <span class="setting-label">ML Detection</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setMLDetection" onchange="saveSettings()">
+                                        <input type="checkbox" id="setMLDetection" onchange="saveSettings()" aria-label="ML Detection">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="setting-row">
-                                    <span class="setting-label">ML Min Confidence</span>
+                                    <label class="setting-label" for="setMLConfidence">ML Min Confidence</label>
                                     <input type="number" step="0.1" min="0.1" max="1" id="setMLConfidence" class="form-input" style="max-width:100px" onchange="saveSettings()">
                                 </div>
                             </div>
@@ -784,7 +781,7 @@
                                 <div class="setting-row">
                                     <span class="setting-label">Verify Credentials</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setVerifyCreds" onchange="saveSettings()">
+                                        <input type="checkbox" id="setVerifyCreds" onchange="saveSettings()" aria-label="Verify Credentials">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
@@ -794,7 +791,7 @@
                                 <div class="setting-row">
                                     <span class="setting-label">Enable External Scanners</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setExternalScanners" onchange="saveSettings()">
+                                        <input type="checkbox" id="setExternalScanners" onchange="saveSettings()" aria-label="Enable External Scanners">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
@@ -805,7 +802,7 @@
                 
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔔</span> Alerting</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-bell"/></svg></span> Alerting</h3>
                     </header>
                     <div class="card-body">
                         <div class="settings-grid">
@@ -814,28 +811,28 @@
                                 <div class="setting-row">
                                     <span class="setting-label">Email Alerts</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setEmailAlerts" onchange="saveSettings()">
+                                        <input type="checkbox" id="setEmailAlerts" onchange="saveSettings()" aria-label="Email Alerts">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="setting-row">
                                     <span class="setting-label">Slack Alerts</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setSlackAlerts" onchange="saveSettings()">
+                                        <input type="checkbox" id="setSlackAlerts" onchange="saveSettings()" aria-label="Slack Alerts">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="setting-row">
                                     <span class="setting-label">Teams Alerts</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setTeamsAlerts" onchange="saveSettings()">
+                                        <input type="checkbox" id="setTeamsAlerts" onchange="saveSettings()" aria-label="Teams Alerts">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="setting-row">
                                     <span class="setting-label">Webhook Alerts</span>
                                     <label class="toggle">
-                                        <input type="checkbox" id="setWebhookAlerts" onchange="saveSettings()">
+                                        <input type="checkbox" id="setWebhookAlerts" onchange="saveSettings()" aria-label="Webhook Alerts">
                                         <span class="toggle-slider"></span>
                                     </label>
                                 </div>
@@ -860,13 +857,13 @@
             <section id="section-compliance" class="section-content hidden" aria-labelledby="complianceTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="complianceTitle"><span class="section-icon" aria-hidden="true">📋</span> Compliance Reports</h2>
+                        <h2 class="section-title" id="complianceTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-badge-check"/></svg></span> Compliance Reports</h2>
                         <p class="section-subtitle">Generate GDPR, SOC2, HIPAA compliance reports with evidence packages</p>
                     </div>
                 </header>
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📄</span> Generate Report</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-file-check"/></svg></span> Generate Report</h3>
                     </header>
                     <div class="card-body">
                         <div class="inline-form">
@@ -888,7 +885,7 @@
                 
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">📦</span> Evidence Package Export</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-archive"/></svg></span> Evidence Package Export</h3>
                     </header>
                     <div class="card-body">
                         <button class="btn btn-secondary" onclick="exportEvidencePackage()">
@@ -908,7 +905,7 @@
                 </header>
                 <article class="card">
                     <header class="card-header">
-                        <h3 class="card-title"><span class="card-icon" aria-hidden="true">🔍</span> Scan Staged Content</h3>
+                        <h3 class="card-title"><span class="card-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-search"/></svg></span> Scan Staged Content</h3>
                     </header>
                     <div class="card-body">
                         <div class="inline-form" style="margin-bottom:10px">
@@ -935,11 +932,11 @@
                         <button class="btn btn-secondary" onclick="loadDevops()">Refresh</button>
                     </div>
                 </header>
-                <div class="metrics-grid" style="margin-bottom:12px">
+                <div class="metrics-grid metrics-grid--compact">
                     <article class="metric-card"><div class="metric-label">CI/CD Pipeline</div><div class="metric-value" id="devCicd">-</div><div class="change-neutral">GitHub Actions</div></article>
                     <article class="metric-card"><div class="metric-label">Docker</div><div class="metric-value" id="devDocker">-</div><div class="change-neutral">Dockerfile + Compose</div></article>
-                    <article class="metric-card"><div class="metric-label">API Integration</div><div class="metric-value" id="devApi" style="font-size:16px">Ready</div><div class="change-neutral">REST API + Bearer RBAC</div></article>
-                    <article class="metric-card"><div class="metric-label">SOC / SIEM</div><div class="metric-value" id="devSoc" style="font-size:16px">-</div><div class="change-neutral">Slack/Teams/SIEM forwarding</div></article>
+                    <article class="metric-card"><div class="metric-label">API Integration</div><div class="metric-value" id="devApi">Ready</div><div class="change-neutral">REST API + Bearer RBAC</div></article>
+                    <article class="metric-card"><div class="metric-label">SOC / SIEM</div><div class="metric-value" id="devSoc">-</div><div class="change-neutral">Slack/Teams/SIEM forwarding</div></article>
                 </div>
                 <div id="devopsContent"></div>
             </section>
@@ -947,7 +944,7 @@
             <section id="section-nhi" class="section-content hidden" aria-labelledby="nhiTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="nhiTitle"><span class="section-icon" aria-hidden="true">🤖</span> NHI Governance</h2>
+                        <h2 class="section-title" id="nhiTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-key"/></svg></span> NHI Governance</h2>
                         <p class="section-subtitle">Non-Human Identity governance for machine credentials</p>
                     </div>
                     <div class="section-actions">
@@ -960,7 +957,7 @@
             <section id="section-incidents" class="section-content hidden" aria-labelledby="incidentsTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="incidentsTitle"><span class="section-icon" aria-hidden="true">🎯</span> Incident Campaigns</h2>
+                        <h2 class="section-title" id="incidentsTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-flag"/></svg></span> Incident Campaigns</h2>
                         <p class="section-subtitle">Track coordinated response campaigns</p>
                     </div>
                     <div class="section-actions">
@@ -973,7 +970,7 @@
             <section id="section-sla" class="section-content hidden" aria-labelledby="slaTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="slaTitle"><span class="section-icon" aria-hidden="true">⏱️</span> SLA & On-Call</h2>
+                        <h2 class="section-title" id="slaTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-clock"/></svg></span> SLA & On-Call</h2>
                         <p class="section-subtitle">MTTD/MTTR tracking and on-call escalation</p>
                     </div>
                     <div class="section-actions">
@@ -986,7 +983,7 @@
             <section id="section-remediation" class="section-content hidden" aria-labelledby="remediationTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="remediationTitle"><span class="section-icon" aria-hidden="true">🛠️</span> Remediation</h2>
+                        <h2 class="section-title" id="remediationTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-wrench"/></svg></span> Remediation</h2>
                         <p class="section-subtitle">Automated remediation workflows</p>
                     </div>
                     <div class="section-actions">
@@ -999,7 +996,7 @@
             <section id="section-integrations" class="section-content hidden" aria-labelledby="integrationsTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="integrationsTitle"><span class="section-icon" aria-hidden="true">🔌</span> Integrations</h2>
+                        <h2 class="section-title" id="integrationsTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-arrow-left-right"/></svg></span> Integrations</h2>
                         <p class="section-subtitle">Slack, Teams, Email, Jira, ServiceNow, SIEM</p>
                     </div>
                     <div class="section-actions">
@@ -1012,7 +1009,7 @@
             <section id="section-rules" class="section-content hidden" aria-labelledby="rulesTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="rulesTitle"><span class="section-icon" aria-hidden="true">🧬</span> Detection Rules</h2>
+                        <h2 class="section-title" id="rulesTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-sliders"/></svg></span> Detection Rules</h2>
                         <p class="section-subtitle">Manage custom regex detection rules</p>
                     </div>
                     <div class="section-actions">
@@ -1115,7 +1112,7 @@
             <section id="section-offboarded" class="section-content hidden" aria-labelledby="offboardedTitle">
                 <header class="section-header">
                     <div>
-                        <h2 class="section-title" id="offboardedTitle"><span class="section-icon" aria-hidden="true">🚪</span> Offboarded Users</h2>
+                        <h2 class="section-title" id="offboardedTitle"><span class="section-icon" aria-hidden="true"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-user-minus"/></svg></span> Offboarded Users</h2>
                         <p class="section-subtitle">Previously monitored users who have been offboarded</p>
                     </div>
                 </header>
@@ -1156,7 +1153,7 @@
             <button class="modal-close" onclick="closeModal()" aria-label="Close modal">×</button>
         </header>
         <div class="modal-body" id="modalBody"></div>
-        <footer class="modal-footer" id="modalFooter"></footer>
+        
     </div>
 </div>
 
@@ -1168,10 +1165,32 @@
             <button class="modal-close" onclick="closeDetailModal()" aria-label="Close">×</button>
         </header>
         <div class="modal-body" id="detailModalBody"></div>
-        <footer class="modal-footer" id="detailModalFooter"></footer>
+        
     </div>
 </div>
 
 <script src="/static/dashboard_enhanced.js"></script>
+
+  <footer class="sa-footer">
+    <div class="sa-footer-top">
+      <div>
+        <div class="sa-footer-copy">&#169; 2026 GitShield. Local secure workspace.</div>
+        <div class="sa-footer-dev">Developed by BKD</div>
+      </div>
+      <div class="sa-footer-links">
+        <a href="/" class="sa-btn sa-btn-sm">Home</a>
+        <a href="/IRM-dashboard" class="sa-btn sa-btn-sm">IRM</a>
+        <a href="/Analyst-dashboard" class="sa-btn sa-btn-sm">Analyst</a>
+        <a href="/viewer-dashboard" class="sa-btn sa-btn-sm">Viewer</a>
+      </div>
+      <div class="sa-footer-links">
+        <a href="/monitor" class="sa-btn sa-btn-sm">Monitor</a>
+        <a href="/guide" class="sa-btn sa-btn-primary sa-btn-sm">User Guide</a>
+        <a href="/guide.html" class="sa-btn sa-btn-secondary sa-btn-sm">Guide (HTML)</a>
+        <a href="/installation-guide" class="sa-btn sa-btn-secondary sa-btn-sm">Installation Guide</a>
+        <a href="/installation-guide.html" class="sa-btn sa-btn-secondary sa-btn-sm">Installation (HTML)</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

@@ -138,7 +138,10 @@
     };
 
     try {
-      const response = await fetch(`${API_BASE}${endpoint}`, config);
+      // The callers pass a full path ('/api/stats') while API_BASE is
+      // '/api', so the base is only applied when it is not already there.
+      const path = endpoint.indexOf('/api/') === 0 ? endpoint : API_BASE + endpoint;
+      const response = await fetch(path, config);
       const data = await response.json();
 
       if (!response.ok) {
@@ -222,7 +225,7 @@
     const footerEl = $('#modalFooter');
 
     titleEl.textContent = title;
-    bodyEl.innerHTML = bodyHtml;
+    bodyEl.innerHTML = bodyHtml; // bodyHtml is sanitized by callers via escapeHtml
     footerEl.innerHTML = footerHtml;
 
     backdrop.classList.add('open');
@@ -271,7 +274,7 @@
     const footerEl = $('#detailModalFooter');
 
     titleEl.textContent = title;
-    bodyEl.innerHTML = bodyHtml;
+    bodyEl.innerHTML = bodyHtml; // bodyHtml is sanitized by callers via escapeHtml
     footerEl.innerHTML = footerHtml;
 
     backdrop.classList.add('open');
@@ -419,7 +422,7 @@
         </div>
         <div class="notification-message">${escapeHtml(n.message)}</div>
       </div>
-    `).join('') || '<div class="empty-state" style="padding:24px"><span class="empty-icon">🔔</span><p class="empty-title">No notifications</p></div>';
+    `).join('') || '<div class="empty-state" style="padding:24px"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-bell"/></svg><p class="empty-title">No notifications</p></div>';
   }
 
   function markNotificationRead(id) {
@@ -451,20 +454,6 @@
   // ============================================================================
   // USER MENU
   // ============================================================================
-
-  function toggleUserMenu() {
-    const dropdown = $('#userDropdown');
-    const isOpen = dropdown.classList.contains('open');
-
-    // Close other dropdowns
-    $$('.dropdown-menu.open').forEach(d => d.classList.remove('open'));
-
-    if (!isOpen) {
-      dropdown.classList.add('open');
-    } else {
-      dropdown.classList.remove('open');
-    }
-  }
 
   function toggleUserMenu(force) {
     const dropdown = $('#userDropdown');
@@ -527,17 +516,11 @@
       $('#sidebarOverlay').classList.remove('open');
     });
 
-    // Mobile sidebar toggle
-    if (window.innerWidth <= 1024) {
-      const mobileToggle = document.createElement('button');
-      mobileToggle.className = 'sidebar-toggle';
-      mobileToggle.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>';
-      mobileToggle.onclick = () => {
-        $('#sidebar').classList.add('open');
-        $('#sidebarOverlay').classList.add('open');
-      };
-      document.body.appendChild(mobileToggle);
-    }
+    // The narrow layout already has a hamburger in the page header (the
+    // `.main-header .sidebar-toggle` button), and it does exactly this job.
+    // A second toggle used to be created here and appended to <body>, where
+    // it inherited the sidebar edge toggle's `position: absolute; right:
+    // -12px` and hung 12 px outside the viewport on every narrow screen.
   }
 
   function toggleSidebar() {
@@ -557,23 +540,59 @@
   // SECTION NAVIGATION
   // ============================================================================
 
-  function showSection(sectionId, clickedLink = null) {
-    // Update URL hash
-    window.location.hash = sectionId;
+  
+  function toggleAccordion(btn) {
+    var isCollapsed = btn.classList.contains('collapsed');
+    document.querySelectorAll('.nav-accordion-group').forEach(function (group) {
+      var b = group.querySelector('.nav-category');
+      var p = group.querySelector('.nav-accordion-panel');
+      if (b && p && b !== btn) {
+        b.classList.add('collapsed');
+        p.classList.add('collapsed');
+      }
+    });
+    var panel = btn.parentElement.querySelector('.nav-accordion-panel');
+    if (panel) {
+      if (isCollapsed) {
+        btn.classList.remove('collapsed');
+        panel.classList.remove('collapsed');
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        btn.classList.add('collapsed');
+        panel.classList.add('collapsed');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
+  }
 
-    // Update nav
+function showSection(sectionId, clickedLink = null) {
+    // Resolve the target first.  A section that is not part of this build
+    // must never blank the content area, so the navigation is refused
+    // before anything is hidden.
+    const target = document.querySelector('#section-' + sectionId);
+    if (!target) {
+      showToast('The ' + sectionId + ' section is not available in this build.', 'warning');
+      return;
+    }
+
+    // Update URL hash - the same fragment the sidebar links point at
+    window.location.hash = 'section-' + sectionId;
+
+    // Update nav.  Callers that have no element of their own (the "View
+    // All" button, the user-menu "Settings" button) still get the right
+    // nav entry highlighted.
     $$('.nav-item').forEach(link => link.classList.remove('active'));
+    if (!clickedLink) {
+      clickedLink = document.querySelector('.nav-item[data-section="' + sectionId + '"]');
+    }
     if (clickedLink) clickedLink.classList.add('active');
 
     // Hide all sections
     $$('.section-content').forEach(section => section.classList.add('hidden'));
 
     // Show target
-    const target = $(`#section-${sectionId}`);
-    if (target) {
-      target.classList.remove('hidden');
-      State.currentSection = sectionId;
-    }
+    target.classList.remove('hidden');
+    State.currentSection = sectionId;
 
     // Update header
     const titles = {
@@ -750,13 +769,14 @@
       // Update metrics
       updateMetric('metricFindings', stats.total_findings || 0);
       updateMetric('metricCritical', stats.critical_count || 0, { color: 'var(--danger)' });
-      updateMetric('metricHigh', stats.high_count || 0, { color: 'var(--warning)' });
-      updateMetric('metricMedium', stats.medium_count || 0, { color: 'var(--warning)' });
-      updateMetric('metricDW', 0, { color: 'var(--info)' }); // Would come from dark web correlations
-      updateMetric('metricAvgRisk', '0', { color: 'var(--purple)' });
+      updateMetric('metricHigh', stats.high_count || 0, { color: 'var(--high)' });
+      updateMetric('metricMedium', stats.medium_count || 0, { color: 'var(--medium)' });
+      updateMetric('metricLow', stats.low_count || 0, { color: 'var(--low)' });
+      updateMetric('metricDW', stats.dark_web_count || 0, { color: 'var(--info)' });
+      updateMetric('metricAvgRisk', stats.avg_risk_score || 0, { color: 'var(--purple)' });
 
-      // Update findings table
-      renderFindingsTable(findings.findings || [], 'findingsTable', true);
+      // Update findings table (dashboard view)
+      renderFindingsTable(findings.findings || [], 'dashboardFindingsTable', true);
 
       // Load charts
       loadVolumeChart();
@@ -820,7 +840,7 @@
     container.innerHTML = `
       <article class="card" style="margin-bottom:16px">
         <header class="card-header">
-          <h3 class="card-title"><span class="card-icon" aria-hidden="true">📥</span> Collect Public GitHub Activity</h3>
+          <h3 class="card-title"><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-globe"/></svg> Collect Public GitHub Activity</h3>
         </header>
         <div class="card-body">
           <div class="inline-form">
@@ -912,12 +932,201 @@
     // Implementation would follow similar patterns
   }
 
+  // ---------------------------------------------------------------------------
+  // GENERIC PANEL LOADER
+  //
+  // The panels below are backed by real API endpoints.  This helper calls
+  // the endpoint, renders whatever comes back, and - when the deployment
+  // does not implement that endpoint - says so plainly instead of leaving
+  // an empty box on the screen.
+  // ---------------------------------------------------------------------------
+  function apiValue(value) {
+    if (value === null || value === undefined) return '-';
+    if (typeof value === 'boolean') return value ? 'yes' : 'no';
+    if (typeof value === 'object') {
+      try { return JSON.stringify(value).slice(0, 120); } catch (e) { return '[object]'; }
+    }
+    return String(value);
+  }
+
+  function apiRows(data) {
+    if (Array.isArray(data)) return data;
+    if (!data || typeof data !== 'object') return null;
+    const keys = ['items', 'results', 'rows', 'records', 'data', 'alerts', 'cases',
+                  'actions', 'rules', 'users', 'events', 'features'];
+    for (const key of keys) {
+      if (Array.isArray(data[key])) return data[key];
+    }
+    return null;
+  }
+
+  function renderApiCard(label, endpoint, data) {
+    const rows = apiRows(data);
+    let body;
+    let summary = '';
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const scalars = Object.keys(data).filter(key => {
+        if (rows && key === Object.keys(data).find(k => Array.isArray(data[k]))) return false;
+        const value = data[key];
+        return value === null || ['string', 'number', 'boolean'].indexOf(typeof value) >= 0;
+      });
+      if (scalars.length) {
+        summary = '<div class="table-container" style="margin-bottom:16px"><table><tbody>' +
+          scalars.map(k => '<tr><th style="width:32%">' + escapeHtml(k) + '</th><td>' +
+                   escapeHtml(apiValue(data[k])) + '</td></tr>').join('') +
+          '</tbody></table></div>';
+      }
+    }
+    if (rows) {
+      const columns = [];
+      rows.slice(0, 50).forEach(row => {
+        if (row && typeof row === 'object' && !Array.isArray(row)) {
+          Object.keys(row).forEach(key => {
+            if (columns.indexOf(key) < 0 && columns.length < 8) columns.push(key);
+          });
+        }
+      });
+      if (!columns.length) {
+        body = '<p class="form-hint">The endpoint returned ' + rows.length +
+               ' row(s) with no readable fields.</p>';
+      } else {
+        body = '<div class="table-container"><table><thead><tr>' +
+          columns.map(c => '<th>' + escapeHtml(c) + '</th>').join('') +
+          '</tr></thead><tbody>' +
+          rows.slice(0, 50).map(row => '<tr>' + columns.map(c => {
+            const value = row && typeof row === 'object' ? row[c] : row;
+            return '<td>' + escapeHtml(apiValue(value)) + '</td>';
+          }).join('') + '</tr>').join('') +
+          '</tbody></table></div>';
+        if (rows.length > 50) {
+          body += '<p class="form-hint" style="margin-top:8px">Showing the first 50 of ' +
+                  rows.length + ' rows.</p>';
+        }
+      }
+    } else {
+      const entries = data && typeof data === 'object' ? Object.keys(data) : [];
+      body = '<div class="table-container"><table><tbody>' +
+        entries.map(k => '<tr><th style="width:32%">' + escapeHtml(k) + '</th><td>' +
+                 escapeHtml(apiValue(data[k])) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    }
+    return '<article class="card"><header class="card-header"><h3 class="card-title">' +
+      escapeHtml(label) + '</h3></header><div class="card-body">' + summary + body +
+      '</div></article>';
+  }
+
+  function renderUnavailable(label, endpoint, detail) {
+    return '<article class="card"><div class="card-body"><div class="empty-state">' +
+      '<span class="empty-icon" aria-hidden="true">!</span>' +
+      '<p class="empty-title">' + escapeHtml(label) + ' is not available in this deployment</p>' +
+      '<p class="empty-subtitle">This build\'s API does not implement ' + escapeHtml(endpoint) +
+      (detail ? ' (' + escapeHtml(detail) + ')' : '') + '.</p>' +
+      '</div></div></article>';
+  }
+
+  async function loadApiPanel(containerId, endpoint, label) {
+    const target = document.getElementById(containerId);
+    if (!target) return;
+    target.innerHTML = '<article class="card"><div class="card-body"><p class="form-hint">Loading ' +
+      escapeHtml(label) + '...</p></div></article>';
+    try {
+      const data = await apiGet(endpoint);
+      target.innerHTML = renderApiCard(label, endpoint, data);
+    } catch (error) {
+      console.error('Failed to load ' + label + ':', error);
+      const message = (error && error.message) ? String(error.message) : 'request failed';
+      const unavailable = message.indexOf('404') >= 0 || message.indexOf('Not Found') >= 0;
+      target.innerHTML = renderUnavailable(label, endpoint, unavailable ? '' : message.slice(0, 120));
+    }
+  }
+
+  async function loadPdfCoverage() {
+    await loadApiPanel('pdfcoverageContent', '/api/features', 'Feature cross-check');
+  }
+
+  async function loadCompliance() {
+    await loadApiPanel('complianceResult', '/api/compliance/report', 'Compliance report');
+  }
+
+  async function exportEvidencePackage() {
+    try {
+      const pkg = await apiGet('/api/export/evidence-package');
+      downloadJson(pkg, 'gitshield-evidence-package.json');
+      showToast('Evidence package downloaded (JSON)', 'success');
+    } catch (error) {
+      console.error('Failed to export evidence package:', error);
+      showToast((error && error.message) || 'Evidence export failed', 'error',
+                'Evidence export failed');
+    }
+  }
+
+  async function loadUsers() {
+    const tbody = document.getElementById('usersTable');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">' +
+      '<span class="empty-icon" aria-hidden="true">&#128101;</span>' +
+      '<p class="empty-title">Loading monitored users...</p></td></tr>';
+    try {
+      const data = await apiGet('/api/monitored-users');
+      const rows = apiRows(data) || [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">' +
+          '<span class="empty-icon" aria-hidden="true">&#128101;</span>' +
+          '<p class="empty-title">No monitored users</p>' +
+          '<p class="empty-subtitle">Add approved GitHub accounts to start monitoring</p>' +
+          '</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(function (user) {
+        const status = String(user.status || 'active').toLowerCase();
+        const badgeClass = status === 'active' ? 'badge-low'
+                         : (status === 'offboarded' || status === 'inactive' ? 'badge-false' : 'badge-info');
+        return '<tr>' +
+          '<td>' + escapeHtml(user.company_user_id || '-') + '</td>' +
+          '<td><strong>' + escapeHtml(user.github_username || '-') + '</strong></td>' +
+          '<td>' + escapeHtml(user.email || '-') + '</td>' +
+          '<td>' + escapeHtml(user.department || '-') + '</td>' +
+          '<td><span class="badge ' + badgeClass + '">' + escapeHtml(status) + '</span></td>' +
+          '<td>' + escapeHtml(user.finding_count || 0) + '</td>' +
+          '<td><button class="btn btn-secondary btn-sm" onclick="offboardUser(' +
+            Number(user.id) + ', \'offboard\')">Offboard</button></td>' +
+          '</tr>';
+      }).join('');
+    } catch (error) {
+      console.error('Failed to load monitored users:', error);
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">' +
+        '<span class="empty-icon" aria-hidden="true">!</span>' +
+        '<p class="empty-title">Could not load monitored users</p>' +
+        '<p class="empty-subtitle">' +
+        escapeHtml((error && error.message) || 'request failed') + '</p></td></tr>';
+    }
+  }
+
+  async function offboardUser(userId, action) {
+    if (!window.confirm('Offboard this monitored user? They leave the active scan scope.')) return;
+    try {
+      const result = await apiPost('/api/users/' + Number(userId) + '/offboard',
+                                    { action: action || 'offboard' });
+      showToast('User ' + (result.github_username || userId) + ' status: ' +
+                (result.status || action), 'success');
+      loadUsers();
+      loadOffboarded();
+    } catch (error) {
+      console.error('Failed to offboard user:', error);
+      showToast((error && error.message) || 'User update failed', 'error', 'User update failed');
+    }
+  }
+
+  async function loadOffboarded() {
+    await loadApiPanel('offboardedContent', '/api/users/offboarded', 'Offboarded users');
+  }
+
   async function loadSuppression() {
-    // Load alert suppression data
+    await loadApiPanel('suppressionContent', '/api/alert-suppression/stats', 'Alert suppression');
   }
 
   async function loadRotation() {
-    // Load credential rotation data
+    await loadApiPanel('rotationContent', '/api/rotation/stats', 'Credential rotation');
   }
 
   async function loadAudit() {
@@ -939,116 +1148,70 @@
   }
 
   async function loadIncidents() {
-    // Load incident campaigns
+    await loadApiPanel('incidentsContent', '/api/incidents', 'Incident campaigns');
   }
 
   async function loadSLA() {
-    // Load SLA tracking data
+    await loadApiPanel('slaContent', '/api/sla/report', 'SLA and on-call');
   }
 
   async function loadRemediation() {
-    // Load remediation data
+    await loadApiPanel('remediationContent', '/api/remediation/actions', 'Remediation');
   }
 
   async function loadIntegrations() {
-    // Load integrations status
+    await loadApiPanel('integrationsContent', '/api/integrations/status', 'Integrations');
   }
 
   async function loadRules() {
-    // Load detection rules
+    await loadApiPanel('rulesContent', '/api/detection/rules', 'Detection rules');
   }
 
   async function loadNHI() {
-    // Load NHI governance data
+    await loadApiPanel('nhiContent', '/api/nhi/summary', 'NHI governance');
   }
 
   async function loadPostIncident() {
-    // Load post-incident reviews
+    await loadApiPanel('postincidentContent', '/api/post-incident-reviews', 'Post-incident reviews');
   }
 
   async function loadEvidence() {
-    // Load evidence/SBOM data
+    await loadApiPanel('evidenceContent', '/api/evidence/summary', 'Evidence and SBOM');
   }
 
   async function loadCoverage() {
-    // Load coverage data
+    await loadApiPanel('coverageContent', '/api/coverage/report', 'Coverage and blind spots');
   }
 
   async function loadObservability() {
-    // Load observability data
-  }
-
-  async function loadPushProtection() {
-    // Load push protection status
+    await loadApiPanel('observabilityContent', '/api/health/detailed', 'Observability');
   }
 
   async function loadClients() {
-    // Load mobile/extension status
+    await loadApiPanel('clientsContent', '/api/mobile/status', 'Mobile and extension clients');
   }
 
   async function loadDevops() {
-    // Load devops status
+    await loadApiPanel('devopsContent', '/api/devops/status', 'CI/CD, API and SOC');
   }
 
-  async function loadNHI() {
-    // Load NHI governance data
-  }
 
-  async function loadPostIncident() {
-    // Load post-incident reviews
-  }
 
-  async function loadEvidence() {
-    // Load evidence/SBOM data
-  }
 
-  async function loadCoverage() {
-    // Load coverage data
-  }
 
-  async function loadObservability() {
-    // Load observability data
-  }
 
   async function loadPushProtection() {
     // Load push protection
   }
 
-  async function loadClients() {
-    // Load clients
-  }
 
-  async function loadDevops() {
-    // Load devops
-  }
 
-  async function loadNHI() {
-    // Load NHI
-  }
 
-  async function loadPostIncident() {
-    // Load post incident
-  }
 
-  async function loadEvidence() {
-    // Load evidence
-  }
 
-  async function loadCoverage() {
-    // Load coverage
-  }
 
-  async function loadObservability() {
-    // Load observability
-  }
 
-  async function loadSuppression() {
-    // Load suppression
-  }
 
-  async function loadRotation() {
-    // Load rotation
-  }
 
   // ============================================================================
   // RENDERING HELPERS
@@ -1079,8 +1242,8 @@
     if (!findings || findings.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="${isDashboard ? 9 : 10}" class="empty-state">
-            <span class="empty-icon">🔍</span>
+          <td colspan="${isDashboard ? 8 : 10}" class="empty-state">
+            <svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-search"/></svg>
             <p class="empty-title">No findings found</p>
             <p class="empty-subtitle">${State.currentSection === 'dashboard' ? 'Run a scan to detect data leakage' : 'Adjust your filters or run a scan'}</p>
           </td>
@@ -1114,8 +1277,12 @@
     $(`#${prefix}PageInfo`).textContent = `Page ${page} of ${totalPages || 1}`;
     $(`#${prefix}ResultCount`).textContent = `${total} results`;
 
-    const prevBtn = $(`#${prefix}Pagination`).querySelector('.pagination-btn');
-    const nextBtn = $(`#${prefix}Pagination`).querySelectorAll('.pagination-btn')[1];
+    // The pagination block has no id of its own; it is the <div class="pagination">
+    // that holds the page-info element for this prefix.
+    const info = $(`#${prefix}PageInfo`);
+    const container = info ? info.closest('.pagination') : null;
+    const prevBtn = container ? container.querySelector('.pagination-btn') : null;
+    const nextBtn = container ? container.querySelectorAll('.pagination-btn')[1] : null;
 
     if (prevBtn) prevBtn.disabled = page <= 1;
     if (nextBtn) nextBtn.disabled = page >= totalPages;
@@ -1219,7 +1386,7 @@
     if (!tbody) return;
 
     if (!data || data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><span class="empty-icon">📋</span><p class="empty-title">No audit events</p></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-scroll-text"/></svg><p class="empty-title">No audit events</p></td></tr>';
       return;
     }
 
@@ -1240,7 +1407,7 @@
     if (!tbody) return;
 
     if (!data || data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><span class="empty-icon">🔍</span><p class="empty-title">No scan history</p><p class="empty-subtitle">Run your first scan to see history</p></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-search"/></svg><p class="empty-title">No scan history</p><p class="empty-subtitle">Run your first scan to see history</p></td></tr>';
       return;
     }
 
@@ -1262,7 +1429,7 @@
     if (!tbody) return;
 
     if (!events || events.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><span class="empty-icon">📊</span><p class="empty-title">No activity events</p></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><svg class="icon" width="28" height="28" aria-hidden="true"><use href="#i-activity"/></svg><p class="empty-title">No activity events</p></td></tr>';
       return;
     }
 
@@ -1277,18 +1444,6 @@
         <td><span class="badge ${e.notified ? 'badge-success' : 'badge-info'} badge-sm">${e.notified ? 'Sent' : 'Pending'}</span></td>
       </tr>
     `).join('');
-  }
-
-  function renderDarkWebTable(data) {
-    renderDarkWebTable(data);
-  }
-
-  function renderAuditTable(data) {
-    renderAuditTable(data);
-  }
-
-  function renderScansTable(data) {
-    renderScansTable(data);
   }
 
   // ============================================================================
@@ -1820,10 +1975,6 @@
     }
   }
 
-  async function importMonitoredUsersCsv() {
-    // Already defined above
-  }
-
   async function simulateGithubEvent() {
     const type = $('#simEventType').value;
     const repo = $('#simRepo').value.trim();
@@ -1893,12 +2044,49 @@
   }
 
   // ============================================================================
+  // LOGOUT
+  // ============================================================================
+
+  window.logout = () => {
+    State.token = null;
+    sessionStorage.removeItem('gitshield-token');
+    localStorage.setItem('gitshield-demo', 'true');
+    $('#app').classList.add('hidden');
+    $('#authScreen').classList.remove('hidden');
+    $('#tokenInput').value = '';
+    showInfo('Signed out');
+  };
+
+  // ============================================================================
+  // LOADING STATE
+  // ============================================================================
+
+  function setLoading(key, isLoading) {
+    const section = document.getElementById('section-' + key);
+    if (!section) return;
+    section.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+    const indicator = document.getElementById('loading-' + key);
+    if (isLoading) {
+      if (indicator) return;
+      const node = document.createElement('div');
+      node.id = 'loading-' + key;
+      node.className = 'form-hint';
+      node.setAttribute('role', 'status');
+      node.textContent = 'Loading...';
+      section.appendChild(node);
+    } else if (indicator) {
+      indicator.remove();
+    }
+  }
+
+  // ============================================================================
   // INITIALIZATION
   // ============================================================================
 
   function init() {
     // Check for existing session
-    State.token = localStorage.getItem('gitshield-token');
+    // Token stored in sessionStorage (not localStorage) to reduce XSS persistence risk.
+    State.token = sessionStorage.getItem('gitshield-token');
     State.theme = localStorage.getItem('gitshield-theme') || 'dark';
     document.body.dataset.theme = State.theme;
 
@@ -1924,6 +2112,8 @@
       }
     }
 
+    setTimeout(applyInitialMonitorSection, 150);
+
     // Login form
     $('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1937,7 +2127,7 @@
         // Verify token by making a test request
         State.token = token;
         await apiGet('/api/health');
-        localStorage.setItem('gitshield-token', token);
+        sessionStorage.setItem('gitshield-token', token);
         localStorage.removeItem('gitshield-demo');
         $('#authScreen').classList.add('hidden');
         $('#app').classList.remove('hidden');
@@ -1950,26 +2140,16 @@
       }
     });
 
-    // Signup form
-    window.signup = async () => {
-      const username = $('#signupUser').value.trim();
-      const email = $('#signupEmail').value.trim();
-      const password = $('#signupPassword').value;
-      const role = $('#signupRole').value;
-
-      if (!username || !email || !password) {
-        showWarning('Fill all fields');
-        return;
-      }
-
-      try {
-        const result = await apiPost('/api/users/register', { username, email, password, role });
-        showSuccess('Account created');
-        switchAuthTab('token');
-        $('#tokenInput').value = result.token;
-      } catch (error) {
-        showError('Registration failed');
-      }
+    // Demo user login
+    window.demoLogin = async () => {
+      // Enable demo mode (read-only) without requiring a bearer token.
+      localStorage.setItem('gitshield-demo', 'true');
+      sessionStorage.removeItem('gitshield-token');
+      $('#authScreen').classList.add('hidden');
+      $('#app').classList.remove('hidden');
+      showInfo('Signed in as demo viewer (read-only)');
+      loadDashboardData();
+      loadNotifications();
     };
 
     window.switchAuthTab = (tab) => {
@@ -2002,17 +2182,6 @@
       }
     }, 300));
 
-    // Logout
-    window.logout = () => {
-      State.token = null;
-      localStorage.removeItem('gitshield-token');
-      localStorage.setItem('gitshield-demo', 'true');
-      $('#app').classList.add('hidden');
-      $('#authScreen').classList.remove('hidden');
-      $('#tokenInput').value = '';
-      showInfo('Signed out');
-    };
-
     // Load initial data if authenticated
     if (State.token) {
       loadDashboardData();
@@ -2034,8 +2203,6 @@
   window.closeModal = closeModal;
   window.openDetailModal = openDetailModal;
   window.closeDetailModal = closeDetailModal;
-  window.openCommandPalette = openCommandPalette;
-  window.closeCommandPalette = closeCommandPalette;
   window.executeCommand = (id) => {
     const cmd = State.commandPaletteCommands.find(c => c.id === id);
     if (cmd && cmd.action) cmd.action();
@@ -2098,9 +2265,9 @@
   window.sendTestNotification = sendTestNotification;
   window.loadOsintProfile = loadOsintProfile;
   window.saveOsintLead = saveOsintLead;
+  window.exportEvidencePackage = exportEvidencePackage;
   window.loadUsers = loadUsers;
   window.loadUsers = loadUsers;
-  window.logout = logout;
   window.toggleTheme = toggleTheme;
   window.toggleSidebar = toggleSidebar;
   window.loadSettings = loadSettings;
@@ -2186,7 +2353,6 @@
   window.saveOsintLead = saveOsintLead;
   window.loadUsers = loadUsers;
   window.loadUsers = loadUsers;
-  window.logout = logout;
   window.toggleTheme = toggleTheme;
   window.toggleSidebar = toggleSidebar;
   window.loadSettings = loadSettings;
@@ -2272,7 +2438,6 @@
   window.saveOsintLead = saveOsintLead;
   window.loadUsers = loadUsers;
   window.loadUsers = loadUsers;
-  window.logout = logout;
   window.toggleTheme = toggleTheme;
   window.toggleSidebar = toggleSidebar;
   window.loadSettings = loadSettings;
@@ -2286,6 +2451,32 @@
   window.fillDemoToken = (token) => {
     $('#tokenInput').value = token;
   };
+
+
+  function applyInitialMonitorSection() {
+    try {
+      var hash = String(window.location.hash || '');
+      var match = hash.match(/section-([a-z0-9_-]+)/i);
+      if (match && typeof showSection === 'function') {
+        showSection(match[1]);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.origin !== window.location.origin) return;
+    var data = event.data || {};
+    if (data.type === 'gitshield-monitor-section' && typeof showSection === 'function') {
+      showSection(String(data.section || 'dashboard'));
+    }
+  });
+
+  // Tell the parent Super Admin control plane when the embedded workspace is ready
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'gitshield-monitor-ready' }, window.location.origin);
+    }
+  } catch (e) { /* ignore */ }
 
   // Initialize on DOM ready
   if (document.readyState === 'loading') {
