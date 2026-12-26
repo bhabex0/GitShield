@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="GitShield Implementation Guide - Complete documentation for deploying and operating GitShield IRM platform">
+<title>GitShield Implementation Guide</title>
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/dashboard_enhanced_v2.css">
+<style>
+:root {
+  --guide-max-width: 900px;
+  --guide-sidebar-width: 280px;
+}
+
+/* Guide page header (classes referenced by this page but not defined in
+   dashboard_enhanced_v2.css - styled here to match the product chrome) */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: rgba(10, 14, 22, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.header-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.header-brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #22d3ee, #6366f1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #06121a;
+  box-shadow: 0 4px 16px rgba(34, 211, 238, 0.28);
+  flex-shrink: 0;
+}
+.header-brand-icon svg { stroke-width: 2.2; }
+.header-brand-text {
+  font-weight: 750;
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  color: var(--text-primary, var(--text-main));
+}
+.system-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-card, #101624);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--low, #34d399);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+  animation: guide-pulse 2.4s ease-in-out infinite;
+}
+@keyframes guide-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@media (max-width: 700px) {
+  .header { padding: 10px 16px; }
+  .header-brand-text { font-size: 14px; }
+}
+
+.guide-layout {
+  display: grid;
+  grid-template-columns: var(--guide-sidebar-width) 1fr;
+  gap: 32px;
+  max-width: calc(var(--guide-max-width) + var(--guide-sidebar-width) + 32px);
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.guide-sidebar {
+  position: sticky;
+  top: 100px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  padding-right: 24px;
+  border-right: 1px solid var(--border);
+}
+
+.guide-toc {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.guide-toc li {
+  margin-bottom: 4px;
+}
+
+.guide-toc a {
+  display: block;
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 13px;
+  border-radius: var(--radius-md);
+  transition: all var(--transition-fast);
+  border-left: 3px solid transparent;
+}
+
+.guide-toc a:hover,
+.guide-toc a.active {
+  color: var(--accent);
+  background: var(--accent-dim);
+  border-left-color: var(--accent);
+}
+
+.guide-toc .toc-sub {
+  padding-left: 20px;
+  font-size: 12px;
+}
+
+.guide-content {
+  padding: 0 24px;
+}
+
+.guide-header {
+  margin-bottom: 40px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.guide-title {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 12px;
+}
+
+.guide-subtitle {
+  font-size: 16px;
+  color: var(--text-muted);
+  margin: 0;
+  max-width: 700px;
+}
+
+.guide-section {
+  margin-bottom: 48px;
+}
+
+.guide-section h2 {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--accent);
+  display: inline-block;
+}
+
+.guide-section h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 24px 0 12px;
+}
+
+.guide-section h4 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 16px 0 8px;
+}
+
+.guide-section p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+}
+
+.guide-section ul,
+.guide-section ol {
+  margin: 12px 0 16px 24px;
+  line-height: 1.7;
+}
+
+.guide-section li {
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+}
+
+.guide-section code {
+  background: var(--bg-surface);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.guide-section pre {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+.guide-section pre code {
+  background: none;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.guide-section table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 13px;
+}
+
+.guide-section th,
+.guide-section td {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.guide-section th {
+  background: var(--bg-surface);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.guide-section td {
+  color: var(--text-secondary);
+}
+
+.guide-section tr:nth-child(even) td {
+  background: var(--bg-surface);
+}
+
+.guide-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.badge-critical { background: var(--critical-subtle); color: var(--critical); }
+.badge-high { background: var(--high-subtle); color: var(--high); }
+.badge-medium { background: var(--warning-subtle); color: var(--warning); }
+.badge-low { background: var(--info-subtle); color: var(--info); }
+.badge-info { background: var(--accent-subtle); color: var(--accent); }
+
+.guide-callout {
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  margin: 16px 0;
+  border-left: 4px solid;
+}
+
+.callout-info {
+  background: var(--info-subtle);
+  border-color: var(--info);
+}
+
+.callout-warning {
+  background: var(--warning-subtle);
+  border-color: var(--warning);
+}
+
+.callout-critical {
+  background: var(--critical-subtle);
+  border-color: var(--critical);
+}
+
+.callout-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.guide-meta {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.guide-meta span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 1024px) {
+  .guide-layout {
+    grid-template-columns: 1fr;
+  }
+  
+  .guide-sidebar {
+    position: static;
+    max-height: none;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding-right: 0;
+    padding-bottom: 24px;
+    margin-bottom: 24px;
+  }
+  
+  .guide-content {
+    padding: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .guide-layout {
+    padding: 20px 16px;
+  }
+  
+  .guide-title {
+    font-size: 24px;
+  }
+  
+  .guide-section h2 {
+    font-size: 20px;
+  }
+}
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<header class="header" role="banner">
+  <div class="header-left">
+    <a href="/IRM-dashboard" class="header-brand" aria-label="GitShield Home">
+      <div class="header-brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div class="header-brand-text">GitShield</div>
+    </a>
+  </div>
+  <div class="header-right">
+    <div class="system-status">
+      <span class="status-dot" style="background: var(--low);"></span>
+      <span>System Operational</span>
+    </div>
+    <a href="/IRM-dashboard" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;">
+      Open Dashboard
+    </a>
+  </div>
+</header>
+
+<main id="main-content" class="guide-layout">
+  <nav class="guide-sidebar" aria-label="Guide table of contents">
+    <h3 style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: 0 0 12px; padding: 0 12px;">Contents</h3>
+    <ul class="guide-toc" id="toc">
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#accounts">1. Accounts to Monitor</a></li>
+      <li><a href="#patterns">2. Data Leak Patterns</a></li>
+      <li><a href="#alerting">3. Alerting Channels</a></li>
+      <li><a href="#hash-tracking">4. Hash Tracking & Change Detection</a></li>
+      <li><a href="#tech-prefs">5. Technology Preferences</a></li>
+      <li><a href="#darkweb">6. Dark Web Monitoring</a></li>
+      <li><a href="#compliance">7. Compliance & Legal</a></li>
+      <li><a href="#acceptance">Acceptance Criteria</a></li>
+      <li><a href="#enterprise">Enterprise Features Reference</a>
+        <ul class="toc-sub">
+          <li><a href="#secret-scanning">Secret Scanning (2000+ Patterns)</a></li>
+          <li><a href="#custom-rules">Custom Rules Builder</a></li>
+          <li><a href="#git-history">Git History Analysis</a></li>
+          <li><a href="#staged-files">Staged Files (Pre-commit)</a></li>
+          <li><a href="#compliance-reporting">Compliance & Reporting</a></li>
+          <li><a href="#download-tracking">Download Tracking</a></li>
+          <li><a href="#leak-attribution">Leak Attribution</a></li>
+          <li><a href="#enterprise-secrets">Enterprise Secret Detection</a></li>
+        </ul>
+      </li>
+      <li><a href="#darkweb-features">Dark Web Intelligence</a></li>
+      <li><a href="#api-reference">API Reference</a></li>
+    </ul>
+  </nav>
+
+  <article class="guide-content">
+    <header class="guide-header">
+      <h1 class="guide-title">GitShield Implementation Guide</h1>
+      <p class="guide-subtitle">Complete documentation for deploying and operating the GitShield IRM (Insider Risk Management) platform. Covers requirements, detection rules, alerting, hash tracking, dark web monitoring, compliance, and enterprise features.</p>
+      <div class="guide-meta">
+        <span>📅 Updated: December 2026</span>
+        <span>📦 Version: 2.0.0</span>
+        <span>🔐 Classification: Internal - Security Team</span>
+      </div>
+    </header>
+
+    <section id="overview" class="guide-section">
+      <h2>Overview</h2>
+      <p>GitShield is an Insider Risk Management (IRM) platform designed to monitor approved company users' public GitHub accounts for customer data, company confidential data, secrets, and potential data leakage. The platform detects findings, tracks hashes/metadata/changes, and notifies the IRM team through configurable alerting channels.</p>
+      
+      <div class="guide-callout callout-info">
+        <div class="callout-title">Scope</div>
+        <p>This guide covers the complete implementation from requirements gathering through production deployment, including all enterprise features introduced in v2.0.</p>
+      </div>
+
+      <h3>Key Capabilities</h3>
+      <ul>
+        <li><strong>Secret Detection:</strong> 2000+ built-in patterns across 15 categories (cloud, CI/CD, database, AI/ML, crypto, etc.)</li>
+        <li><strong>Custom Rules Engine:</strong> Regex patterns, thresholds, conditions, and actions (alert, block, webhook, script)</li>
+        <li><strong>Git History Analysis:</strong> Commit history, blame, contributor activity for leak attribution</li>
+        <li><strong>Pre-commit Scanning:</strong> Staged file analysis to prevent secrets entering history</li>
+        <li><strong>Dark Web Intelligence:</strong> IOC import/export (CSV, STIX, MISP, YARA), correlation, actor tracking</li>
+        <li><strong>Compliance Reporting:</strong> GDPR, SOC2, HIPAA reports with evidence packages</li>
+        <li><strong>Download Tracking:</strong> Honeytoken-based anonymous download detection</li>
+        <li><strong>Leak Attribution:</strong> Git blame integration with content hashing</li>
+        <li><strong>ML-Enhanced Detection:</strong> Isolation Forest, Random Forest, Gradient Boosting models</li>
+      </ul>
+    </section>
+
+    <section id="accounts" class="guide-section">
+      <h2>1. Accounts to Monitor</h2>
+      <p>Maintain an approved inventory of monitored identities. Only monitor public GitHub repositories/content unless explicitly authorized otherwise.</p>
+      
+      <h3>Required Fields</h3>
+      <table>
+        <thead>
+          <tr><th>Field</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Company User ID</td><td>Internal identifier (e.g., employee ID)</td></tr>
+          <tr><td>Name</td><td>Full legal name</td></tr>
+          <tr><td>Email</td><td>Corporate email address</td></tr>
+          <tr><td>Department</td><td>Organizational unit</td></tr>
+          <tr><td>GitHub Username</td><td>Public GitHub handle to monitor</td></tr>
+          <tr><td>Approval Status</td><td>pending/approved/revoked</td></tr>
+          <tr><td>Approver</td><td>Manager/security lead who approved</td></tr>
+          <tr><td>Approval Date</td><td>ISO timestamp of approval</td></tr>
+          <tr><td>Review Date</td><td>Next scheduled review</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Sources</h3>
+      <ul>
+        <li>HR system (primary)</li>
+        <li>Manager attestation</li>
+        <li>Security onboarding/offboarding process</li>
+      </ul>
+
+      <div class="guide-callout callout-warning">
+        <div class="callout-title">Rules</div>
+        <ul style="margin: 8px 0 0 24px;">
+          <li>Monitor only public GitHub repositories/content unless explicitly authorized otherwise</li>
+          <li>Obtain required legal/HR/privacy approvals before enabling monitoring</li>
+          <li>Remove users promptly on offboarding or scope change</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="patterns" class="guide-section">
+      <h2>2. Data Leak Patterns</h2>
+      <p>Define detection rules with owners and severity. All rules are version-controlled and tested against synthetic data before production.</p>
+      
+      <table>
+        <thead>
+          <tr><th>Category</th><th>Examples</th><th>Severity</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Secrets</td>
+            <td>AWS keys, GitHub tokens, private keys, passwords</td>
+            <td><span class="guide-badge badge-critical">Critical/High</span></td>
+            <td>Immediate IRM alert, rotate/revoke</td>
+          </tr>
+          <tr>
+            <td>Customer PII</td>
+            <td>Customer email, phone, customer ID, account number</td>
+            <td><span class="guide-badge badge-high">High</span></td>
+            <td>IRM alert, privacy review</td>
+          </tr>
+          <tr>
+            <td>Company Confidential</td>
+            <td>Internal domains, project codenames, architecture docs</td>
+            <td><span class="guide-badge badge-medium">Medium/High</span></td>
+            <td>IRM alert, owner review</td>
+          </tr>
+          <tr>
+            <td>Sensitive Files</td>
+            <td>.env, .pem, DB dumps, CSV exports</td>
+            <td><span class="guide-badge badge-high">High</span></td>
+            <td>IRM alert, takedown request process</td>
+          </tr>
+          <tr>
+            <td>Indicators</td>
+            <td>Internal hostnames, bucket names</td>
+            <td><span class="guide-badge badge-medium">Medium</span></td>
+            <td>Review/tune</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Rule Governance</h3>
+      <ul>
+        <li>Version-control all rules</li>
+        <li>Maintain allowlist/false-positive suppressions with expiration</li>
+        <li>Test rules against synthetic data before production</li>
+        <li>Redact matched secrets/PII in alerts and logs</li>
+      </ul>
+    </section>
+
+    <section id="alerting" class="guide-section">
+      <h2>3. Alerting Channels</h2>
+      
+      <table>
+        <thead>
+          <tr><th>Channel</th><th>Use Case</th><th>SLA</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Primary: IRM mailbox/ticketing</td><td>All findings</td><td>Per severity</td></tr>
+          <tr><td>Secondary: Slack/Teams</td><td>High/Critical severity</td><td>Real-time</td></tr>
+          <tr><td>Escalation: Critical</td><td>Critical findings</td><td>15 minutes</td></tr>
+          <tr><td>Escalation: High</td><td>High findings</td><td>1 hour</td></tr>
+          <tr><td>Escalation: Medium</td><td>Medium findings</td><td>Same business day</td></tr>
+          <tr><td>Escalation: Low</td><td>Low findings</td><td>Weekly digest</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Alert Payload</h3>
+      <p>Each alert includes:</p>
+      <ul>
+        <li>Finding ID, timestamp, company user, GitHub user</li>
+        <li>Repository, file, URL, commit/blob SHA</li>
+        <li>Rule triggered, severity, confidence</li>
+        <li>Redacted evidence, file hash</li>
+        <li>Status, recommended action</li>
+        <li>Both identified company user and referenced/affected user/entity when known</li>
+      </ul>
+
+      <div class="guide-callout callout-info">
+        <div class="callout-title">Integrations Supported</div>
+        <p>Slack, Microsoft Teams, Email (SMTP), Webhook, PagerDuty, Opsgenie, Jira, ServiceNow, Splunk HEC, Sentinel (CEF/JSON), Elastic ECS, custom scripts</p>
+      </div>
+    </section>
+
+    <section id="hash-tracking" class="guide-section">
+      <h2>4. Hash Tracking & Change Detection</h2>
+      
+      <h3>Hash Types</h3>
+      <table>
+        <thead>
+          <tr><th>Type</th><th>Purpose</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>SHA-256 file hash</td><td>Identifies exact file content</td></tr>
+          <tr><td>Finding fingerprint</td><td>Stable hash of rule + location + normalized evidence for dedupe</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Snapshot Metadata</h3>
+      <ul>
+        <li>Repository, default branch</li>
+        <li>Commit SHA</li>
+        <li>Scan ID</li>
+        <li>Scanned timestamp</li>
+      </ul>
+
+      <h3>Change States</h3>
+      <ul>
+        <li><strong>new</strong> - First time seen</li>
+        <li><strong>unchanged</strong> - Hash matches previous scan</li>
+        <li><strong>modified</strong> - Content changed</li>
+        <li><strong>deleted</strong> - File removed</li>
+        <li><strong>renamed/moved</strong> - Path changed, content same</li>
+      </ul>
+
+      <h3>Audit Log</h3>
+      <p>Append-only record of scans, findings, alerts, analyst actions, and rule changes. Stored in tamper-resistant storage/SIEM with optional daily signed exports.</p>
+    </section>
+
+    <section id="tech-prefs" class="guide-section">
+      <h2>5. Technology Preferences</h2>
+      
+      <h3>MVP Defaults (Configurable)</h3>
+      <ul>
+        <li>Python scanner</li>
+        <li>SQLite database</li>
+        <li>cron/Task Scheduler</li>
+        <li>SMTP/Slack webhook</li>
+        <li>FastAPI dashboard stub</li>
+      </ul>
+
+      <h3>Production</h3>
+      <ul>
+        <li>PostgreSQL database</li>
+        <li>Queue/worker architecture</li>
+        <li>GitHub App integration</li>
+        <li>Vault for secrets</li>
+        <li>SSO/RBAC</li>
+        <li>SIEM/SOAR integration</li>
+      </ul>
+    </section>
+
+    <section id="darkweb" class="guide-section">
+      <h2>6. Dark Web Monitoring</h2>
+      
+      <div class="guide-callout callout-warning">
+        <div class="callout-title">Authorization Required</div>
+        <ul style="margin: 8px 0 0 24px;">
+          <li>Use approved threat-intelligence providers only</li>
+          <li>Do not perform unauthorized access to illicit services</li>
+          <li>Correlate provider alerts with internal findings using approved indicators/hashes</li>
+          <li>Legal/compliance review required before enabling</li>
+        </ul>
+      </div>
+
+      <h3>Capabilities</h3>
+      <ul>
+        <li>IOC import/export: CSV, STIX 2.1, MISP, YARA</li>
+        <li>Correlation engine with confidence scoring</li>
+        <li>MITRE ATT&CK mapping</li>
+        <li>Threat actor tracking (campaigns, infrastructure, victimology)</li>
+        <li>Feed source management with custom alert scripts</li>
+        <li>Hunting queries and playbook execution</li>
+      </ul>
+    </section>
+
+    <section id="compliance" class="guide-section">
+      <h2>7. Compliance & Legal</h2>
+      
+      <h3>Data Minimization</h3>
+      <p>Collect only what is needed for security investigation.</p>
+
+      <h3>Retention</h3>
+      <p>Define retention periods for findings, evidence, and logs per regulatory requirements.</p>
+
+      <h3>Access Control</h3>
+      <ul>
+        <li>IRM/security team only</li>
+        <li>Role-based access control (Viewer, Analyst, Admin, Super Admin, API)</li>
+        <li>MFA required</li>
+        <li>Full audit trail</li>
+      </ul>
+
+      <h3>Transparency</h3>
+      <p>Follow local employment/privacy laws and internal policies.</p>
+
+      <h3>Incident Handling</h3>
+      <ol>
+        <li>Validate finding</li>
+        <li>Contain exposure</li>
+        <li>Notify affected parties as required</li>
+        <li>Remediate (rotate, revoke, takedown)</li>
+        <li>Document lessons learned</li>
+      </ol>
+    </section>
+
+    <section id="acceptance" class="guide-section">
+      <h2>Acceptance Criteria</h2>
+      <ul>
+        <li>✅ Approved user inventory loaded</li>
+        <li>✅ Rules versioned and tested</li>
+        <li>✅ Scan produces findings with hashes/metadata</li>
+        <li>✅ IRM receives alert for test finding</li>
+        <li>✅ Audit log captures scan and alert events</li>
+        <li>✅ Legal/privacy sign-off documented</li>
+        <li>✅ Custom rules engine operational</li>
+        <li>✅ Git history analysis functional</li>
+        <li>✅ Pre-commit scanning integrated</li>
+        <li>✅ Dark web correlation active</li>
+        <li>✅ Compliance reports generated</li>
+      </ul>
+    </section>
+
+    <section id="enterprise" class="guide-section">
+      <h2>Enterprise Features Reference (v2.0)</h2>
+      <p>All enterprise features are accessible via the IRM Dashboard sidebar under "Enterprise Features" and exposed through the REST API at <code>/api/*</code>.</p>
+
+      <h3 id="secret-scanning">Secret Scanning (2000+ Patterns)</h3>
+      <p>Multi-layer detection across 15 categories:</p>
+      <ul>
+        <li><strong>Cloud Providers:</strong> AWS, GCP, Azure, DigitalOcean, Cloudflare, Heroku</li>
+        <li><strong>Version Control:</strong> GitHub PAT (classic/fine-grained), GitLab, Bitbucket, Gitea</li>
+        <li><strong>CI/CD:</strong> GitHub Actions, GitLab CI, Jenkins, CircleCI, Travis, TeamCity, Azure Pipelines, ArgoCD, Tekton</li>
+        <li><strong>Database:</strong> PostgreSQL, MySQL, MongoDB, Redis, MSSQL, Oracle, Cassandra, Elasticsearch, InfluxDB, DynamoDB</li>
+        <li><strong>Messaging:</strong> Slack, Discord, Telegram, PagerDuty, Opsgenie, VictorOps, Webex</li>
+        <li><strong>Payment:</strong> Stripe, PayPal, Braintree, Square, Adyen, Authorize.net</li>
+        <li><strong>AI/ML:</strong> OpenAI, Anthropic, Cohere, Hugging Face, Replicate, DeepSeek, Together, Groq, Perplexity, Gemini, LangChain, Pinecone, Weaviate, Qdrant, Milvus, Voyage, Mistral, Fireworks, OpenRouter</li>
+        <li><strong>Infrastructure:</strong> Terraform, Ansible, Kubernetes, Helm, Flux</li>
+        <li><strong>Monitoring:</strong> Datadog, New Relic, Splunk, Sumo Logic, Loggly, Honeycomb, Lightstep, Grafana, Prometheus, Elastic APM, Sentry, Rollbar, Bugsnag, Airbrake</li>
+        <li><strong>CRM:</strong> Salesforce, HubSpot, Pipedrive, Zendesk, Intercom, SendGrid, Mailchimp, Mailgun, Postmark, Twilio</li>
+        <li><strong>Crypto:</strong> Bitcoin, Ethereum, Solana, mnemonic phrases</li>
+        <li><strong>Auth:</strong> Firebase, Auth0, Okta, Keycloak, Ping Identity</li>
+        <li><strong>Internal:</strong> API keys, employee IDs, feature flags, base64/hex secrets, JWT, credit cards, IBAN, emails, phones</li>
+      </ul>
+
+      <p>Each pattern includes: regex, category, severity, confidence score, entropy thresholds, file extensions, and example matches.</p>
+
+      <h3 id="custom-rules">Custom Rules Builder</h3>
+      <p>Create custom detection rules with:</p>
+      <ul>
+        <li><strong>Trigger Types:</strong> Pattern match, threshold, anomaly, custom</li>
+        <li><strong>Conditions:</strong> Equals, not equals, contains, regex, greater/less than, in/not in</li>
+        <li><strong>Actions:</strong> Alert, block, log, quarantine, webhook, script, tag, custom</li>
+        <li><strong>Templates:</strong> Secret detection, SQL injection, XSS, path traversal, command injection, SSRF, hardcoded credentials, weak crypto, PII exposure, internal hostname</li>
+        <li><strong>Management:</strong> Create, read, update, delete, enable/disable, import/export (JSON), statistics</li>
+      </ul>
+
+      <h3 id="git-history">Git History Analysis</h3>
+      <ul>
+        <li>Commit history retrieval with configurable limits</li>
+        <li>File-level history and blame</li>
+        <li>Contributor statistics and risk profiling</li>
+        <li>Suspicious commit detection</li>
+        <li>Secret history tracking (find when a secret first appeared)</li>
+        <li>Staged/unstaged/untracked file status</li>
+      </ul>
+
+      <h3 id="staged-files">Staged Files (Pre-commit)</h3>
+      <ul>
+        <li>Scan staged changes before commit</li>
+        <li>Block commits with findings (configurable)</li>
+        <li>Include untracked files option</li>
+        <li>File pattern filtering</li>
+        <li>CI/CD integration ready</li>
+      </ul>
+
+      <h3 id="compliance-reporting">Compliance & Reporting</h3>
+      <ul>
+        <li>Frameworks: GDPR, SOC2, HIPAA</li>
+        <li>Configurable period (start/end dates)</li>
+        <li>Evidence package generation</li>
+        <li>Findings summary by severity</li>
+        <li>Remediation tracking</li>
+        <li>Export formats: JSON, CSV</li>
+      </ul>
+
+      <h3 id="download-tracking">Download Tracking</h3>
+      <ul>
+        <li>Honeytoken-based anonymous download detection</li>
+        <li>Real-time alerts on access</li>
+        <li>IP, user-agent, referrer logging</li>
+        <li>Configurable alert channels</li>
+      </ul>
+
+      <h3 id="leak-attribution">Leak Attribution</h3>
+      <ul>
+        <li>Content hash-based investigation</li>
+        <li>Git blame integration</li>
+        <li>Contributor timeline analysis</li>
+        <li>Confidence scoring</li>
+        <li>Investigation history</li>
+      </ul>
+
+      <h3 id="enterprise-secrets">Enterprise Secret Detection</h3>
+      <ul>
+        <li>Full repository scanning</li>
+        <li>Scan types: quick, full, staged</li>
+        <li>Category filtering</li>
+        <li>Confidence thresholding</li>
+        <li>Context enrichment</li>
+        <li>Findings grouped by category and severity</li>
+      </ul>
+    </section>
+
+    <section id="darkweb-features" class="guide-section">
+      <h2>Dark Web Intelligence Features</h2>
+      
+      <h3>IOC Import/Export</h3>
+      <ul>
+        <li><strong>Import:</strong> CSV, STIX 2.1, MISP JSON, YARA rules</li>
+        <li><strong>Export:</strong> CSV, STIX 2.1, MISP JSON, YARA rules</li>
+        <li>Bulk import with validation and deduplication</li>
+        <li>Confidence and tag preservation</li>
+      </ul>
+
+      <h3>Correlation Engine</h3>
+      <ul>
+        <li>Automatic correlation of dark web alerts with internal findings</li>
+        <li>Confidence scoring (0-1)</li>
+        <li>False positive reduction</li>
+        <li>Matched/unmatched/new classification</li>
+      </ul>
+
+      <h3>Threat Actor Tracking</h3>
+      <ul>
+        <li>MITRE ATT&CK technique mapping</li>
+        <li>Attack phase tracking</li>
+        <li>Campaign phase management</li>
+        <li>IOC relationship mapping</li>
+        <li>Threat feed source management</li>
+        <li>Actor infrastructure, victimology, TTPs</li>
+        <li>Attribution scoring</li>
+      </ul>
+
+      <h3>Feed Management</h3>
+      <ul>
+        <li>Source configuration (RSS, API, STIX, MISP)</li>
+        <li>Item parsing and enrichment</li>
+        <li>Custom alert scripts (Python/JS)</li>
+        <li>Hunting queries and playbooks</li>
+        <li>Landscape metrics and reporting</li>
+      </ul>
+    </section>
+
+    <section id="api-reference" class="guide-section">
+      <h2>API Reference</h2>
+      <p>Base URL: <code>http://localhost:8080/api</code> | Auth: <code>Authorization: Bearer &lt;token&gt;</code></p>
+
+      <h3>Custom Rules</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/custom-rules</td><td>List all custom rules</td></tr>
+          <tr><td>GET</td><td>/custom-rules/templates</td><td>Get rule templates</td></tr>
+          <tr><td>GET</td><td>/custom-rules/stats</td><td>Get statistics</td></tr>
+          <tr><td>GET</td><td>/custom-rules/{id}</td><td>Get specific rule</td></tr>
+          <tr><td>POST</td><td>/custom-rules</td><td>Create new rule</td></tr>
+          <tr><td>PUT</td><td>/custom-rules/{id}</td><td>Update rule</td></tr>
+          <tr><td>DELETE</td><td>/custom-rules/{id}</td><td>Delete rule</td></tr>
+          <tr><td>POST</td><td>/custom-rules/{id}/enable</td><td>Enable rule</td></tr>
+          <tr><td>POST</td><td>/custom-rules/{id}/disable</td><td>Disable rule</td></tr>
+          <tr><td>POST</td><td>/custom-rules/test</td><td>Test pattern against content</td></tr>
+          <tr><td>POST</td><td>/custom-rules/export</td><td>Export rules to file</td></tr>
+          <tr><td>POST</td><td>/custom-rules/import</td><td>Import rules from file</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Secret Scanning</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/secret-scanning/rules</td><td>List built-in patterns</td></tr>
+          <tr><td>GET</td><td>/secret-scanning/categories</td><td>Get categories</td></tr>
+          <tr><td>POST</td><td>/secret-scanning/scan</td><td>Scan content for secrets</td></tr>
+          <tr><td>POST</td><td>/secret-scanning/scan/file</td><td>Scan uploaded file</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Built-in Patterns</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/builtin-patterns</td><td>List all patterns</td></tr>
+          <tr><td>GET</td><td>/builtin-patterns/categories</td><td>Get categories</td></tr>
+          <tr><td>GET</td><td>/builtin-patterns/stats</td><td>Get statistics</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Git History</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td>/git-history/analyze</td><td>Analyze commit history</td></tr>
+          <tr><td>GET</td><td>/git-history/contributors</td><td>Get contributor stats</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Staged Files</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td>/staged-files/scan</td><td>Scan staged files</td></tr>
+          <tr><td>GET</td><td>/staged-files/status</td><td>Get staged status</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Compliance</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/compliance/reports</td><td>List reports</td></tr>
+          <tr><td>POST</td><td>/compliance/report</td><td>Generate report</td></tr>
+          <tr><td>GET</td><td>/compliance/reports/{id}</td><td>Get report</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Download Tracking</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/download-tracking</td><td>List configurations</td></tr>
+          <tr><td>POST</td><td>/download-tracking</td><td>Create honeytoken</td></tr>
+          <tr><td>GET</td><td>/download-tracking/{id}</td><td>Get config</td></tr>
+          <tr><td>POST</td><td>/download-tracking/{id}/record</td><td>Record download</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Leak Attribution</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td>/leak-attribution/investigate</td><td>Investigate leak</td></tr>
+          <tr><td>GET</td><td>/leak-attribution/history</td><td>Get history</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Enterprise Secrets</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td>/enterprise-secrets/scan</td><td>Scan repository</td></tr>
+          <tr><td>GET</td><td>/enterprise-secrets/status</td><td>Get scan status</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Dark Web</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/dark-web/alerts</td><td>List alerts</td></tr>
+          <tr><td>POST</td><td>/dark-web/import</td><td>Import IOCs</td></tr>
+          <tr><td>POST</td><td>/dark-web/correlate</td><td>Run correlation</td></tr>
+          <tr><td>GET</td><td>/dark-web/export/csv</td><td>Export CSV</td></tr>
+          <tr><td>GET</td><td>/dark-web/export/stix</td><td>Export STIX</td></tr>
+          <tr><td>GET</td><td>/dark-web/export/misp</td><td>Export MISP</td></tr>
+          <tr><td>GET</td><td>/dark-web/export/yara</td><td>Export YARA</td></tr>
+          <tr><td>GET</td><td>/dark-web/actors</td><td>List threat actors</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Demo Tokens</h3>
+      <table>
+        <thead><tr><th>Token</th><th>Role</th><th>Access</th></tr></thead>
+        <tbody>
+          <tr><td>irm-super-admin-token</td><td>Super Admin</td><td>Full access</td></tr>
+          <tr><td>irm-admin-token</td><td>Admin</td><td>Manage rules, users, config</td></tr>
+          <tr><td>irm-analyst-token</td><td>Analyst</td><td>Triage, investigate, remediate</td></tr>
+          <tr><td>irm-viewer-token</td><td>Viewer</td><td>Read-only</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </article>
+</main>
+
+<script>
+(function() {
+  // TOC active state on scroll
+  const sections = document.querySelectorAll('.guide-section[id]');
+  const tocLinks = document.querySelectorAll('.guide-toc a[href^="#"]');
+  
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        tocLinks.forEach(link => {
+          link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+        });
+      }
+    });
+  }, { rootMargin: '-100px 0px -66%', threshold: 0 });
+
+  sections.forEach(section => observer.observe(section));
+
+  // Smooth scroll
+  tocLinks.forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = document.querySelector(link.getAttribute('href'));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        history.pushState(null, '', link.getAttribute('href'));
+      }
+    });
+  });
+
+  // Theme
+  try {
+    const saved = localStorage.getItem('gitshield-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
