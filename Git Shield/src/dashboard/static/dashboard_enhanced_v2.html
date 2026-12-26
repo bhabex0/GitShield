@@ -293,10 +293,18 @@
                     <span class="status-live-dot" aria-hidden="true"></span>
                     <span id="systemStatusText">All systems operational</span>
                 </div>
-                <button class="btn btn-secondary notification-button" onclick="toggleNotifications()" aria-label="Notifications (0)" aria-expanded="false">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                    <span class="notification-badge" id="notificationCount">0</span>
-                </button>
+                <div class="notification-wrap">
+                    <button class="btn btn-secondary notification-button" onclick="toggleNotifications()" aria-label="Notifications" aria-expanded="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        <span class="notification-badge" id="notificationCount" style="display:none">0</span>
+                    </button>
+                    <div class="notifications-panel" id="notificationsPanel" role="region" aria-label="Recent notifications">
+                        <div class="notifications-head">Recent notifications</div>
+                        <div class="notifications-list" id="notificationsList">
+                            <div class="empty-state"><p class="empty-title">Loading…</p></div>
+                        </div>
+                    </div>
+                </div>
                 <div class="dropdown user-menu">
                     <button class="user-button" onclick="toggleUserMenu()" aria-expanded="false" aria-haspopup="true">
                         <div class="user-avatar" id="userAvatar">GS</div>
@@ -1633,9 +1641,9 @@
                     </div>
                 </header>
                 <div id="integrationsContent"></div>
-            </section
-            
-            <!-- Remaining sections (abbreviated) -->
+            </section>
+
+            <!-- Remaining sections -->
             <section id="section-rules" class="section-content hidden" aria-labelledby="rulesTitle">
                 <header class="section-header"><div><h2 class="section-title" id="rulesTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v6"></path><path d="M12 22v-6"></path><path d="M4.93 4.93l4.24 4.24"></path><path d="M14.83 14.83l4.24 4.24"></path><path d="M2 12h6"></path><path d="M22 12h-6"></path><path d="M4.93 19.07l4.24-4.24"></path><path d="M14.83 9.17l4.24-4.24"></path></svg></span> Detection Rules</h2><p class="section-subtitle">Manage custom regex detection rules</p></div><div class="section-actions"><button class="btn btn-secondary" onclick="loadRules()">Refresh</button></div></header><div id="rulesContent"></div></section>
             
@@ -1706,7 +1714,7 @@
         <footer class="sa-footer">
     <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;">
       <div>&#169; 2026 GitShield. Local secure workspace.</div>
-      <div style="color:var(--text-dim);">Written - Developed by BKD</div>
+      <div style="color:var(--text-muted);">Written - Developed by BKD</div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;"><a href="/" class="sa-btn sa-btn-sm">Home</a> <a href="/IRM-dashboard" class="sa-btn sa-btn-sm">IRM</a> <a href="/Analyst-dashboard" class="sa-btn sa-btn-sm">Analyst</a> <a href="/viewer-dashboard" class="sa-btn sa-btn-sm">Viewer</a> <a href="/monitor" class="sa-btn sa-btn-sm">Monitor</a> <a href="/guide" class="sa-btn sa-btn-primary sa-btn-sm">User Guide</a> <a href="/guide.html" class="sa-btn sa-btn-secondary sa-btn-sm">Guide (HTML)</a> <a href="/installation-guide" class="sa-btn sa-btn-secondary sa-btn-sm">Installation Guide</a> <a href="/installation-guide.html" class="sa-btn sa-btn-secondary sa-btn-sm">Installation (HTML)</a></div>
     </div>
   </footer>

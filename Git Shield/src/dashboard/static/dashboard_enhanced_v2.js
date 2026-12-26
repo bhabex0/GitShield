@@ -882,7 +882,11 @@
           }).join('');
         }
       }
-      setText('navBadgeNotifications', State.notifications.length || '');
+      // The badge element in the markup is #notificationCount (the old
+      // navBadgeNotifications id never existed, so the bell froze at "0").
+      setText('notificationCount', State.notifications.length || '0');
+      var bell = byId('notificationCount');
+      if (bell) bell.style.display = State.notifications.length ? '' : 'none';
     }).catch(function () {});
   }
 
@@ -903,8 +907,14 @@
   }
 
   function toggleUserMenu() {
-    var menu = byId('userMenuDropdown') || byId('userMenu');
+    // The markup id is userDropdown - the old userMenuDropdown/userMenu ids
+    // never existed, so click/keyboard/touch toggling was dead (hover-only).
+    var menu = byId('userDropdown');
     if (menu) menu.classList.toggle('open');
+    var btn = $$('.user-button')[0];
+    if (btn && menu) {
+      btn.setAttribute('aria-expanded', menu.classList.contains('open') ? 'true' : 'false');
+    }
   }
 
   function toggleTheme() {
@@ -1151,18 +1161,40 @@
   }
 
   function selectImportFormat(btn, format) {
-    $$('[data-import-format]').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    // The markup calls selectImportFormat(this) and the cards carry
+    // data-format - read it from the button (the old [data-import-format]
+    // selector matched nothing and format stayed undefined, so MISP/STIX
+    // imports silently went out as JSON).
+    format = format || (btn && btn.dataset ? btn.dataset.format : '') || 'json';
+    $$('.import-format-card[data-format]').forEach(function (b) {
+      b.classList.toggle('active', b === btn);
+    });
     State.dwImportFormat = format;
   }
 
+  function importStepEls() {
+    return $$('.import-step');
+  }
+
+  function gotoImportStep(delta) {
+    // The old code targeted a nonexistent #dwImportStep element, so the
+    // wizard stepper never advanced. Cycle the real .import-step panels.
+    var steps = importStepEls();
+    if (!steps.length) return;
+    var current = steps.findIndex(function (s) { return s.classList.contains('active'); });
+    if (current < 0) current = 0;
+    var next = Math.max(0, Math.min(steps.length - 1, current + delta));
+    steps.forEach(function (s, i) { s.classList.toggle('active', i === next); });
+    var label = byId('dwImportStepLabel');
+    if (label) label.textContent = 'Step ' + (next + 1) + ' of ' + steps.length;
+  }
+
   function nextImportStep() {
-    var step = byId('dwImportStep');
-    if (step) step.textContent = String(Math.min(3, (parseInt(step.textContent, 10) || 1) + 1));
+    gotoImportStep(1);
   }
 
   function prevImportStep() {
-    var step = byId('dwImportStep');
-    if (step) step.textContent = String(Math.max(1, (parseInt(step.textContent, 10) || 1) - 1));
+    gotoImportStep(-1);
   }
 
   function submitDarkWebImport() {
@@ -1233,10 +1265,19 @@
   }
 
   function runHuntingQuery() {
-    var query = (byId('huntingQueryInput') || {}).value || '';
-    if (!query.trim()) { showToast('Enter a hunting query first.', 'warning'); return; }
+    // #huntingQueryInput never existed in the markup, so this button always
+    // toasted "Enter a hunting query first." - work off the hunting-queries
+    // table instead: a selected row, or the first available query.
+    var body = byId('advHuntingBody');
+    var hasRows = !!(body && body.querySelector('tr'));
+    if (!hasRows) {
+      showToast('No hunting queries available - import threat intel first.', 'warning');
+      return;
+    }
+    var selected = body.querySelector('tr.selected, tr[aria-selected="true"]') || body.querySelector('tr');
+    var query = selected ? (selected.textContent || '').trim().slice(0, 80) : '';
     apiGet('/api/dark-web/hunting-queries').then(function (payload) {
-      renderSummary(null, payload, 'Hunting query results');
+      renderSummary(null, payload, 'Hunting query results' + (query ? ' - ' + query : ''));
       showToast('Hunting query executed', 'success');
     }).catch(function (err) { showToast('Query failed: ' + apiErrorText(err), 'error'); });
   }
@@ -1524,15 +1565,9 @@
       });
     }
 
-    // Notification dropdown
-    var notificationBtn = byId('notificationCount');
-    if (notificationBtn) {
-      notificationBtn.parentElement.addEventListener('click', toggleNotifications);
-    }
-
-    // User menu
-    var userButton = byId('userButton') || $$('.user-button')[0];
-    if (userButton) userButton.addEventListener('click', toggleUserMenu);
+    // Notification dropdown + user menu are wired via their inline onclick
+    // handlers in the markup; the extra listeners that used to live here
+    // double-fired them (open+close = net no-op) and were removed.
 
     // Modal close
     var modalClose = $$('.modal-close');

@@ -77,8 +77,16 @@
     });
   }
 
+  // Service-card icons now reference the inline SVG sprite (the old text
+  // glyphs rendered inconsistently across platforms).
+  function spriteIcon(id, size) {
+    return '<svg class="icon" width="' + (size || 16) + '" height="' + (size || 16) +
+      '" aria-hidden="true"><use href="#' + id + '"/></svg>';
+  }
   var ICONS = {
-    shield: '◈', layout: '▤', radar: '◉', globe: '◎', server: '▣'
+    shield: spriteIcon('i-shield'), layout: spriteIcon('i-clipboard-check'),
+    radar: spriteIcon('i-radar'), globe: spriteIcon('i-globe'),
+    server: spriteIcon('i-server')
   };
 
   function statusPill(status) {
@@ -524,7 +532,7 @@
     var controls = canEdit ? '' : '<div class="muted">Read-only - admin or analyst role required to change settings.</div>';
     cards.innerHTML =
       '<article class="card">' +
-        '<div class="card-head"><div class="card-icon">◆</div><div>' +
+        '<div class="card-head"><div class="card-icon">' + spriteIcon('i-bell', 15) + '</div><div>' +
           '<div class="card-title">Alerting</div>' +
           '<div class="card-desc">Severity threshold and notification channels</div></div></div>' +
         '<div class="form-grid">' +
@@ -539,7 +547,7 @@
         controls +
       '</article>' +
       '<article class="card">' +
-        '<div class="card-head"><div class="card-icon">◈</div><div>' +
+        '<div class="card-head"><div class="card-icon">' + spriteIcon('i-sliders', 15) + '</div><div>' +
           '<div class="card-title">Detection</div>' +
           '<div class="card-desc">Entropy, ML detection and credential verification</div></div></div>' +
         '<div class="form-grid">' +
@@ -551,7 +559,7 @@
         '<div class="form-actions"><button class="btn primary tiny" data-save-settings="detection">Save detection</button></div>' +
       '</article>' +
       '<article class="card">' +
-        '<div class="card-head"><div class="card-icon">▤</div><div>' +
+        '<div class="card-head"><div class="card-icon">' + spriteIcon('i-badge-check', 15) + '</div><div>' +
           '<div class="card-title">Compliance</div>' +
           '<div class="card-desc">Frameworks that are evaluated for this deployment</div></div></div>' +
         '<div class="form-grid">' +
@@ -564,7 +572,7 @@
         '<div class="form-actions"><button class="btn primary tiny" data-save-settings="compliance">Save compliance</button></div>' +
       '</article>' +
       '<article class="card">' +
-        '<div class="card-head"><div class="card-icon">⚙</div><div>' +
+        '<div class="card-head"><div class="card-icon">' + spriteIcon('i-cpu', 15) + '</div><div>' +
           '<div class="card-title">Environment</div>' +
           '<div class="card-desc">Real state of this machine - nothing is assumed</div></div></div>' +
         '<div class="meta">' +
