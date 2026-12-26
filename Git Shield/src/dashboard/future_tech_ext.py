@@ -18,6 +18,9 @@ from typing import Any, Dict, List, Optional
 from fastapi import Depends, HTTPException, Query
 
 from .auth import require_admin, require_analyst, require_viewer
+# Filesystem confinement for caller-supplied roots/paths (2026-12-26 audit
+# items H12/H13/H15) - fail closed instead of walking arbitrary server dirs.
+from ..scanner.path_guard import PathGuardError, confine_path, scan_root
 from .enterprise_ext import _audit, _graph_snapshot, _state
 from ..scanner import future_tech as ft
 from ..scanner import ft_dlp, ft_ingest, ft_llm, ft_pqc, ft_tee, ft_vault
@@ -324,7 +327,16 @@ def register_future_tech_ext(app, get_db_connection, data_dir=None) -> None:
         if not source:
             raise HTTPException(status_code=400, detail="path or content is required")
         fmt = str(body.get("format") or "auto")
-        parsed = ft_ingest.parse_log_source(str(source), fmt)
+        src = str(source)
+        # H12: values arriving via path/file keys are filesystem paths -
+        # confine them to the scan root (previously ANY existing file <4KB
+        # was read wholesale from an analyst-supplied path).
+        if body.get("path") or body.get("file"):
+            try:
+                src = str(confine_path(src, scan_root(), must_exist=True))
+            except PathGuardError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+        parsed = ft_ingest.parse_log_source(src, fmt)
         if parsed.get("errors") and not parsed.get("parsed"):
             raise HTTPException(status_code=400, detail=parsed["errors"][0])
         stored = theft_monitor.ingest(parsed["events"], origin=parsed.get("origin") or "api")
@@ -495,9 +507,11 @@ def register_future_tech_ext(app, get_db_connection, data_dir=None) -> None:
         """Scan a real directory tree for DLP policy violations."""
         body = body or {}
         raw_root = str(body.get("root") or project_root)
-        root = Path(raw_root)
-        if not root.exists():
-            raise HTTPException(status_code=400, detail=f"path does not exist: {raw_root}")
+        # H15: confine the caller-supplied root to the scan root
+        try:
+            root = confine_path(raw_root, scan_root(), must_exist=True, must_be_dir=True)
+        except PathGuardError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         policy = _default_policy(body.get("policy_id"))
         result = ft_dlp.scan_tree(root, policy=policy,
                                   extensions=body.get("extensions"))
@@ -598,8 +612,13 @@ def register_future_tech_ext(app, get_db_connection, data_dir=None) -> None:
         body = body or {}
         files = body.get("files")
         if files is None:
-            root = str(body.get("root") or project_root)
-            files = ft_pqc.collect_source_files(Path(root))
+            # H15: confine the caller-supplied root to the scan root
+            try:
+                root = confine_path(str(body.get("root") or project_root),
+                                    scan_root(), must_exist=True, must_be_dir=True)
+            except PathGuardError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            files = ft_pqc.collect_source_files(root)
             if not files:
                 raise HTTPException(status_code=400, detail=f"no readable source files under {root}")
         if not isinstance(files, list):
@@ -622,8 +641,13 @@ def register_future_tech_ext(app, get_db_connection, data_dir=None) -> None:
         body = body or {}
         files = body.get("files")
         if files is None:
-            root = str(body.get("root") or project_root)
-            files = ft_tee._read_infra_files(Path(root))
+            # H15: confine the caller-supplied root to the scan root
+            try:
+                root = confine_path(str(body.get("root") or project_root),
+                                    scan_root(), must_exist=True, must_be_dir=True)
+            except PathGuardError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            files = ft_tee._read_infra_files(root)
             if not files:
                 raise HTTPException(status_code=400, detail=f"no readable infrastructure files under {root}")
         if not isinstance(files, list):
@@ -789,9 +813,11 @@ def register_future_tech_ext(app, get_db_connection, data_dir=None) -> None:
     # ---------------- encrypted vault ----------------
     @app.get("/api/futuretech/vault/secrets")
     async def vault_secrets(current_user: dict = Depends(require_admin)):
-        # Vault secret inventory (metadata: names/providers/owners/rotation)
-        # - admin only (values stay encrypted; listing is still sensitive).
-        """List vault metadata (values are never returned by this endpoint)."""
+        """List vault metadata (values are never returned by this endpoint).
+
+        Admin only: the inventory (names/providers/owners/rotation state) is
+        itself sensitive (2026-12-26 audit).
+        """
         return {"items": vault.list(), "total": len(vault.list()),
                 "note": "Secret values are encrypted at rest and never returned by the list endpoint."}
 
