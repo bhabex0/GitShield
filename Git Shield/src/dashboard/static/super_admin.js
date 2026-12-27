@@ -119,10 +119,13 @@
       var access = service.accessible === false
         ? '<span class="pill disabled">not granted</span>'
         : '';
-      return '<article class="card">' +
+      // Core platform services (the "3 services") get a highlight pill
+      var isCore = ['gitshield', 'react', 'audit'].indexOf(service.key) >= 0;
+      return '<article class="card' + (isCore ? ' sa-core' : '') + '">' +
         '<div class="card-head">' +
           '<div class="card-icon">' + icon + '</div>' +
-          '<div><div class="card-title">' + escapeHtml(service.label) + '</div>' +
+          '<div><div class="card-title">' + escapeHtml(service.label) +
+          (isCore ? ' <span class="pill online core-pill">core</span>' : '') + '</div>' +
           '<div class="card-desc">' + escapeHtml(service.description || '') + '</div></div>' +
           statusPill(service.status) +
         '</div>' +
@@ -635,18 +638,11 @@
     }
 
     var tab = target.getAttribute('data-feature-tab');
-    if (tab) {
-      var buttons = document.querySelectorAll('#featureTabs .tab');
-      for (var i = 0; i < buttons.length; i += 1) {
-        buttons[i].className = buttons[i].getAttribute('data-feature-tab') === tab ? 'tab active' : 'tab';
-      }
-      if (el('featureAccessPanel')) el('featureAccessPanel').hidden = tab !== 'access';
-      if (el('featureProductPanel')) el('featureProductPanel').hidden = tab !== 'product';
-      if (el('featureRolesPanel')) el('featureRolesPanel').hidden = tab !== 'roles';
-      if (tab === 'product') loadProduct();
-      if (tab === 'roles') loadRoles();
-      return;
-    }
+    if (tab) { switchFeatureTab(tab); return; }
+    var utab = target.getAttribute('data-user-tab');
+    if (utab) { switchUserTab(utab); return; }
+    var stab = target.getAttribute('data-settings-tab');
+    if (stab) { switchSettingsTab(stab); return; }
 
     var editKey = target.getAttribute('data-edit');
     if (editKey) {
@@ -933,11 +929,13 @@
             + '</span></div>';
         }
         var criticalNum = Number(critical);
+        var highCount = stats ? (stats.high_count != null ? stats.high_count : (stats.by_severity && stats.by_severity.high != null ? stats.by_severity.high : '-')) : '-';
+        var repos = stats ? (stats.total_repos != null ? stats.total_repos : '-') : '-';
         cards.innerHTML = ''
           + kpiCard('i-database', '', 'Total findings', total, false)
-          + kpiCard('i-alert-triangle', 'amber', 'Open / Active', openCount, false)
           + kpiCard('i-shield-alert', 'red', 'Critical', critical, Number.isFinite(criticalNum) && criticalNum > 0)
-          + kpiCard('i-search', 'blue', 'Scans', scans, false)
+          + kpiCard('i-alert-triangle', 'amber', 'High', highCount, false)
+          + kpiCard('i-search', 'blue', 'Repositories', repos, false)
           + kpiCard('i-eye-off', '', 'Dark web alerts', darkCount, false);
       }
 
@@ -962,6 +960,32 @@
         }
       }
 
+      // Animated dashboard layer: count-up KPIs, severity donut + bars, trend
+      if (cards) {
+        cards.querySelectorAll('.kpi-value').forEach(function (node) {
+          var n = parseFloat(String(node.textContent).replace(/[^0-9.\-]/g, ''));
+          if (isFinite(n) && n > 0) animateCount(node, Math.round(n), 900);
+        });
+      }
+      var sevCounts = getSeverityCounts(stats);
+      if (sevCounts) {
+        renderDonut(sevCounts);
+        renderBars(sevCounts);
+      } else {
+        // Fallback: aggregate severities from a wider findings fetch
+        api('/api/findings?limit=100').then(function (fp) {
+          var rows2 = saRows(fp);
+          var agg = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+          rows2.forEach(function (f) {
+            var s = String(f.severity || '').toLowerCase();
+            if (agg[s] !== undefined) agg[s] += 1;
+          });
+          renderDonut(agg);
+          renderBars(agg);
+        }).catch(function () { /* charts stay empty; KPIs still shown */ });
+      }
+      renderDashTrend();
+
       if (meta) {
         var ts = new Date();
         var parts = [];
@@ -980,38 +1004,15 @@
 
   /* ------------------------------------------------- enterprise nav */
   var NAV = {
-    modules: [],
+    modules: [],          // flattened SA_MODULES (command palette)
     currentView: 'services',
-    currentModule: 'dashboard',
-    frameReady: false
+    currentModule: 'dashboard'
   };
 
   function initEnterpriseNav() {
-    // Build the ordered Monitor module list from the sequenced rail.
-    document.querySelectorAll('.rail-sub-link[data-monitor-section]').forEach(function (link) {
-      var key = link.getAttribute('data-monitor-section');
-      var heading = link.previousElementSibling;
-      var group = 'Monitor';
-      var node = link;
-      while (node && node.previousElementSibling) {
-        node = node.previousElementSibling;
-        if (node.classList && node.classList.contains('rail-sub-heading')) {
-          group = (node.textContent || '').replace(/^\d+\s*/, '').trim();
-          break;
-        }
-      }
-      var catalog = document.querySelector('.module-link[data-monitor-section="' + key + '"]');
-      NAV.modules.push({
-        key: key,
-        label: (link.querySelector('span:last-child') || link).textContent.trim(),
-        seq: (link.querySelector('.seq') || {}).textContent || '',
-        group: group,
-        desc: catalog ? catalog.getAttribute('data-desc') : ''
-      });
-    });
-
-    // Accordion categories: click toggles the panel and shows its view
-    document.querySelectorAll('.rail-link[data-monitor-parent]').forEach(function (cat) {
+    // Accordion categories (Monitor / Response / Governance): click toggles
+    // the sub-category panel and shows the category view.
+    document.querySelectorAll('.rail-link[data-accordion-parent]').forEach(function (cat) {
       cat.addEventListener('click', function (e) {
         e.preventDefault();
         var group = cat.parentElement;
@@ -1033,37 +1034,21 @@
         if (!isOpen) {
           var view = cat.getAttribute('data-view');
           if (view && el(view)) showView(view, true);
-          if (group.id === 'monitorNavGroup') activateMonitorModule(NAV.currentModule || 'dashboard', false);
           closeRailDrawer();
         }
       });
     });
 
-    // Monitor module links (rail + catalog cards)
-    document.querySelectorAll('[data-monitor-section]').forEach(function (link) {
+    // Sub-category links (rail): open the module INLINE - no iframe, no
+    // separate page. Launcher cards get their own bindings in renderSaGrids.
+    document.querySelectorAll('.rail-sub-link[data-sa-module]').forEach(function (link) {
       link.addEventListener('click', function (e) {
         e.preventDefault();
-        var section = link.getAttribute('data-monitor-section') || 'dashboard';
-        showView('monitor', false);
-        activateMonitorModule(section, true);
+        var cat = link.getAttribute('data-sa-cat');
+        var mod = link.getAttribute('data-sa-module');
+        if (cat && mod) openSaModule(cat, mod, true);
         closeRailDrawer();
       });
-    });
-
-    // Sequential stepping through Monitor modules
-    var prev = el('monitorPrevBtn');
-    if (prev) prev.addEventListener('click', function () { stepMonitorModule(-1); });
-    var next = el('monitorNextBtn');
-    if (next) next.addEventListener('click', function () { stepMonitorModule(1); });
-
-    var reloadBtn = el('reloadMonitorFrameBtn');
-    if (reloadBtn) reloadBtn.addEventListener('click', function () {
-      var frame = el('monitorFrame');
-      if (frame) {
-        NAV.frameReady = false;
-        frame.setAttribute('src', '/monitor#section-' + encodeURIComponent(NAV.currentModule));
-      }
-      toast('Monitor workspace reloaded');
     });
 
     // Mobile drawer
@@ -1077,14 +1062,6 @@
     // Initial route from hash
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
-
-    // Monitor iframe signals readiness for in-place section switching
-    window.addEventListener('message', function (event) {
-      if (event.origin !== window.location.origin) return;
-      if (event.data && event.data.type === 'gitshield-monitor-ready') {
-        NAV.frameReady = true;
-      }
-    });
   }
 
   function openRailDrawer() {
@@ -1110,35 +1087,27 @@
       sec.classList.toggle('active', sec.id === view);
     });
     document.querySelectorAll('.rail-link[data-view]').forEach(function (link) {
-      var isParent = link.hasAttribute('data-monitor-parent');
-      var isActive = link.getAttribute('data-view') === view || (view === 'monitor' && isParent);
-      link.classList.toggle('active', isActive);
+      link.classList.toggle('active', link.getAttribute('data-view') === view);
     });
-    // Open the accordion panel that contains the active view, close others
+    // Open the accordion group containing the active view, close others.
     document.querySelectorAll('.rail-group').forEach(function (g) {
       var panel = g.querySelector('.rail-sub');
-      var cat = g.querySelector('.rail-link[data-monitor-parent]');
-      var panelOpen = false;
-      if (panel && cat) {
-        // panel is open if any of its sub-links or the category itself matches the active view
-        var anyActive = false;
-        panel.querySelectorAll('.rail-sub-link[data-view]').forEach(function (sl) {
-          if (sl.getAttribute('data-view') === view) anyActive = true;
+      var cat = g.querySelector('.rail-link[data-accordion-parent]');
+      if (!panel || !cat) return;
+      var anyActive = cat.getAttribute('data-view') === view;
+      if (!anyActive) {
+        panel.querySelectorAll('.rail-sub-link[data-sa-cat]').forEach(function (sl) {
+          if (sl.classList.contains('active')) anyActive = true;
         });
-        if (cat.getAttribute('data-view') === view) anyActive = true;
-        if (view === 'monitor' && g.id === 'monitorNavGroup') anyActive = true;
-        g.classList.toggle('collapsed', !anyActive);
-        panelOpen = anyActive;
       }
+      g.classList.toggle('collapsed', !anyActive);
+      cat.setAttribute('aria-expanded', String(anyActive));
     });
-    if (view === 'monitor') {
-      var group = el('monitorNavGroup');
-      var panel = el('monitorSubNav');
-      if (group) group.classList.remove('collapsed');
-      if (panel) panel.classList.remove('collapsed');
-    }
     if (view === 'workspaces') {
       loadWorkspaceStatus();
+    }
+    if (view === 'services') {
+      loadClientStatus();
     }
     var title = target.getAttribute('data-view-title') || 'Control Plane';
     var subtitle = target.getAttribute('data-view-sub') || '';
@@ -1149,7 +1118,8 @@
     if (pageSubtitle) pageSubtitle.textContent = subtitle;
     if (crumb) crumb.textContent = title;
     if (updateHash) {
-      var hash = view === 'monitor' ? '#monitor/' + NAV.currentModule : '#' + view;
+      var hash = '#' + view;
+      if (SA_CATS.indexOf(view) >= 0 && SA_CURRENT[view]) hash += '/' + SA_CURRENT[view];
       if (window.location.hash !== hash) {
         history.replaceState(null, '', hash);
       }
@@ -1157,70 +1127,745 @@
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  function moduleByKey(key) {
-    for (var i = 0; i < NAV.modules.length; i += 1) {
-      if (NAV.modules[i].key === key) return { module: NAV.modules[i], index: i };
+  // ===========================================================================
+  // SA MODULE CONSOLIDATION (2026-12-27)
+  // The 26 Monitor modules merged into the main categories - user-directed:
+  //   Monitor    -> Dashboard (animated) + Findings, Dark Web, User Activity,
+  //                 Scan History, Detection Rules, Observability, Coverage &
+  //                 Gaps, Push Protection (inline sub-views)
+  //   Response   -> Incident Campaigns, SLA & On-call, Remediation, Alert
+  //                 Suppression, Credential Rotation, Post-Incident Review
+  //   Governance -> Audit Log, Evidence & SBOM, Compliance, NHI Governance
+  //   Users & Roles -> + Offboarded tab    |  Features -> + Cross-Check tab
+  //   Settings -> + Integrations tab       |  Services -> + Client & Pipeline
+  // No iframes, no separate pages: every sub-category opens INLINE and loads
+  // real API data. Old /monitor bookmarks are redirected via SA_LEGACY.
+  // ===========================================================================
+  var SA_CATS = ['monitor', 'response', 'governance'];
+  var SA_MODULES = {
+    monitor: [
+      { key: 'findings', label: 'Findings', icon: 'i-alert-triangle', seq: '02', endpoint: '/api/findings?limit=25', kind: 'findings', desc: 'Triage, investigate and resolve leaked-secret findings.' },
+      { key: 'darkweb', label: 'Dark Web', icon: 'i-eye-off', seq: '03', endpoint: '/api/dark-web-alerts', kind: 'rows', desc: 'Dark-web exposure alerts and correlation with findings.' },
+      { key: 'activity', label: 'User Activity', icon: 'i-zap', seq: '04', endpoint: '/api/activity/events?limit=50', kind: 'rows', desc: 'Live user activity stream across monitored repositories.' },
+      { key: 'scans', label: 'Scan History', icon: 'i-search', seq: '05', endpoint: '/api/scans', kind: 'rows', desc: 'Scan runs, execution status and repository coverage.' },
+      { key: 'rules', label: 'Detection Rules', icon: 'i-sliders', seq: '06', endpoint: '/api/detection/rules', kind: 'rows', desc: 'Detection rules, custom patterns and sensitivity tuning.' },
+      { key: 'observability', label: 'Observability', icon: 'i-activity', seq: '07', endpoint: '/api/health/detailed', kind: 'obj', desc: 'Service health, throughput and pipeline metrics.' },
+      { key: 'coverage', label: 'Coverage & Gaps', icon: 'i-target', seq: '08', endpoint: '/api/coverage/report', kind: 'obj', desc: 'Monitored repository coverage and detection blind spots.' },
+      { key: 'pushprotection', label: 'Push Protection', icon: 'i-git-commit', seq: '09', endpoint: null, kind: 'action', desc: 'Pre-commit/pre-push gate - test the scan pipeline on sample content.' }
+    ],
+    response: [
+      { key: 'incidents', label: 'Incident Campaigns', icon: 'i-flag', seq: '01', endpoint: '/api/incidents', kind: 'rows', desc: 'Group related leaks into incident campaigns and assign owners.' },
+      { key: 'sla', label: 'SLA & On-call', icon: 'i-clock', seq: '02', endpoint: '/api/sla/report', kind: 'obj', desc: 'MTTD / MTTR targets, on-call rotations and breach tracking.' },
+      { key: 'remediation', label: 'Remediation', icon: 'i-wrench', seq: '03', endpoint: '/api/remediation/actions', kind: 'rows', desc: 'Guided remediation actions and verification for exposed secrets.' },
+      { key: 'suppression', label: 'Alert Suppression', icon: 'i-bell-off', seq: '04', endpoint: '/api/alert-suppression/stats', kind: 'obj', desc: 'Suppress false positives with expiring, auditable rules.' },
+      { key: 'rotation', label: 'Credential Rotation', icon: 'i-refresh-cw', seq: '05', endpoint: '/api/rotation/stats', kind: 'obj', desc: 'Track credential rotation and closure of exposed secrets.' },
+      { key: 'postincident', label: 'Post-Incident Review', icon: 'i-clipboard-check', seq: '06', endpoint: '/api/post-incident-reviews', kind: 'rows', desc: 'Post-incident reviews, root cause and follow-up actions.' }
+    ],
+    governance: [
+      { key: 'audit', label: 'Audit Log', icon: 'i-scroll-text', seq: '01', endpoint: '/api/audit?limit=100', kind: 'rows', desc: 'Immutable audit trail of analyst and automation actions.' },
+      { key: 'evidence', label: 'Evidence & SBOM', icon: 'i-archive', seq: '02', endpoint: '/api/evidence/summary', kind: 'obj', desc: 'Compliance evidence packages and SBOM correlation.' },
+      { key: 'compliance', label: 'Compliance', icon: 'i-badge-check', seq: '03', endpoint: null, kind: 'compliance', desc: 'Compliance report generation (GDPR / SOC2 / HIPAA).' },
+      { key: 'nhi', label: 'NHI Governance', icon: 'i-key', seq: '04', endpoint: '/api/nhi/summary', kind: 'obj', desc: 'Non-human identity governance for tokens, keys and service accounts.' }
+    ]
+  };
+  var SA_CURRENT = { monitor: 'dashboard', response: null, governance: null };
+  var SA_ROW_PRIORITY = ['id', 'severity', 'status', 'rule_id', 'rule_name', 'rule', 'detector', 'category', 'file_path', 'path', 'repo', 'repo_full_name', 'repository', 'github_username', 'user', 'actor', 'event_type', 'type', 'title', 'name', 'label', 'indicator', 'source', 'first_seen', 'first_seen_at', 'last_seen', 'last_seen_at', 'created_at', 'updated_at', 'timestamp', 'time', 'count', 'total', 'risk_score', 'score'];
+
+  function saModule(cat, key) {
+    var list = SA_MODULES[cat] || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].key === key) return list[i];
     }
-    return { module: NAV.modules[0] || null, index: 0 };
+    return null;
   }
 
-  function activateMonitorModule(key, updateHash) {
-    var found = moduleByKey(key);
-    var mod = found.module;
-    if (!mod) return;
-    NAV.currentModule = mod.key;
-
-    document.querySelectorAll('[data-monitor-section]').forEach(function (link) {
-      link.classList.toggle('active', link.getAttribute('data-monitor-section') === mod.key);
+  // -- launcher grids + inline sub-view shells --------------------------------
+  function renderSaGrids() {
+    Object.keys(SA_MODULES).forEach(function (cat) {
+      var grid = el('saGrid-' + cat);
+      if (!grid || grid.childNodes.length) return;
+      var names = {
+        monitor: 'Monitor sub-categories',
+        response: 'Response sub-categories',
+        governance: 'Governance sub-categories'
+      };
+      var html = '<div class="module-group-head"><h4>' + names[cat] + '</h4>'
+        + '<span class="module-group-count">' + SA_MODULES[cat].length + ' modules · opens inline below</span></div><div class="module-grid">';
+      SA_MODULES[cat].forEach(function (m) {
+        html += '<a class="module-link" href="#' + cat + '/' + m.key + '" data-sa-cat="' + cat + '" data-sa-module="' + m.key + '">'
+          + '<span class="module-num">' + m.seq + '</span>'
+          + '<span class="module-icon">' + spriteIcon(m.icon, 15) + '</span>'
+          + '<span class="module-text"><strong>' + escapeHtml(m.label) + '</strong><small>' + escapeHtml(m.desc) + '</small></span></a>';
+      });
+      html += '</div>';
+      grid.innerHTML = html;
+      grid.querySelectorAll('[data-sa-module]').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          openSaModule(cat, link.getAttribute('data-sa-module'), true);
+        });
+      });
     });
+  }
 
-    var indexLabel = el('monitorModuleIndex');
-    var title = el('monitorWorkspaceTitle');
-    var desc = el('monitorWorkspaceDesc');
-    if (indexLabel) indexLabel.textContent = 'Module ' + mod.seq + ' / ' + String(NAV.modules.length).padStart(2, '0') + ' · ' + mod.group;
-    if (title) title.textContent = mod.label;
-    if (desc) desc.textContent = mod.desc || 'GitShield Monitor module.';
+  function renderSaSubviews() {
+    Object.keys(SA_MODULES).forEach(function (cat) {
+      var host = el('saModules-' + cat);
+      if (!host || host.childNodes.length) return;
+      var html = '';
+      SA_MODULES[cat].forEach(function (m) {
+        var uid = cat + '-' + m.key;
+        html += '<div class="sa-subview" id="saView-' + uid + '" hidden>'
+          + '<div class="panel">'
+          + '<div class="panel-head">'
+          + '<h3>' + spriteIcon(m.icon, 15) + ' ' + escapeHtml(m.label) + '</h3>'
+          + '<span class="muted" id="saMeta-' + uid + '">Loading…</span>'
+          + '<div class="row-actions"><button class="btn small" data-sa-refresh="' + uid + '" type="button">'
+          + spriteIcon('i-refresh-cw', 13) + ' Refresh</button></div>'
+          + '</div>'
+          + '<div class="sa-mod-body" id="saBody-' + uid + '"></div>'
+          + '</div></div>';
+      });
+      host.innerHTML = html;
+      host.querySelectorAll('[data-sa-refresh]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var uid = btn.getAttribute('data-sa-refresh');
+          var parts = uid.split('-');
+          var cat = parts[0];
+          var key = parts.slice(1).join('-');
+          loadSaModule(cat, key);
+        });
+      });
+    });
+  }
 
-    var frame = el('monitorFrame');
-    if (frame) {
-      var target = '/monitor#section-' + encodeURIComponent(mod.key);
-      var delivered = false;
-      try {
-        if (NAV.frameReady && frame.contentWindow) {
-          frame.contentWindow.postMessage({ type: 'gitshield-monitor-section', section: mod.key }, window.location.origin);
-          delivered = true;
-        }
-      } catch (err) { /* fall back to reload */ }
-      if (!delivered) frame.setAttribute('src', target);
+  function openSaModule(cat, key, updateHash) {
+    if (cat === 'monitor' && (!key || key === 'dashboard')) {
+      showView('monitor', false);
+      showSaSubview('monitor', 'dashboard');
+      SA_CURRENT.monitor = 'dashboard';
+      loadMonitorSnapshot();
+      if (updateHash && window.location.hash !== '#monitor/dashboard') {
+        history.replaceState(null, '', '#monitor/dashboard');
+      }
+      return;
     }
+    var m = saModule(cat, key);
+    if (!m) return;
+    showView(cat, false);
+    showSaSubview(cat, key);
+    SA_CURRENT[cat] = key;
+    if (updateHash && window.location.hash !== '#' + cat + '/' + key) {
+      history.replaceState(null, '', '#' + cat + '/' + key);
+    }
+    loadSaModule(cat, key);
+  }
 
-    if (updateHash && window.location.hash !== '#monitor/' + mod.key) {
-      history.replaceState(null, '', '#monitor/' + mod.key);
+  function showSaSubview(cat, key) {
+    var section = el(cat);
+    if (!section) return;
+    section.querySelectorAll('.sa-subview').forEach(function (v) { v.hidden = true; });
+    var target = el('saView-' + cat + '-' + key);
+    if (target) target.hidden = false;
+    document.querySelectorAll('.rail-sub-link[data-sa-cat]').forEach(function (l) {
+      l.classList.toggle('active', l.getAttribute('data-sa-cat') === cat && l.getAttribute('data-sa-module') === key);
+    });
+    document.querySelectorAll('.module-link[data-sa-cat]').forEach(function (l) {
+      l.classList.toggle('active', l.getAttribute('data-sa-cat') === cat && l.getAttribute('data-sa-module') === key);
+    });
+  }
+
+  // -- data loading + renderers ------------------------------------------------
+  function loadSaModule(cat, key) {
+    var m = saModule(cat, key);
+    if (!m) return;
+    var uid = cat + '-' + key;
+    var body = el('saBody-' + uid);
+    var meta = el('saMeta-' + uid);
+    if (!body) return;
+    if (m.kind === 'compliance') { renderComplianceModule(uid); if (meta) meta.textContent = 'Generate a report on demand.'; return; }
+    if (m.kind === 'action') { renderActionModule(uid, m); if (meta) meta.textContent = 'On-demand action.'; return; }
+    body.innerHTML = '<div class="empty">Loading…</div>';
+    if (meta) meta.textContent = 'Loading…';
+    api(m.endpoint).then(function (payload) {
+      if (meta) meta.textContent = 'Updated ' + new Date().toLocaleTimeString();
+      if (m.kind === 'findings') { renderFindingsRows(body, payload); return; }
+      if (m.kind === 'obj') { renderObjCards(body, payload); return; }
+      renderRowsTable(body, payload, m);
+    }).catch(function (err) {
+      body.innerHTML = '<div class="empty">Could not load: ' + escapeHtml(err.message) + '</div>';
+      if (meta) meta.textContent = 'Load failed.';
+    });
+  }
+
+  function saRows(payload) {
+    if (Array.isArray(payload)) return payload;
+    if (!payload || typeof payload !== 'object') return [];
+    var lists = ['findings', 'items', 'alerts', 'events', 'actions', 'reviews', 'incidents', 'rules', 'scans', 'entries', 'rows', 'data', 'results', 'reviews'];
+    for (var i = 0; i < lists.length; i += 1) {
+      if (Array.isArray(payload[lists[i]])) return payload[lists[i]];
+    }
+    return [];
+  }
+
+  function statusPill(s) {
+    var low = String(s == null ? '' : s).toLowerCase();
+    var cls = 'pill';
+    if (['open', 'active', 'failed', 'error', 'critical', 'breached', 'off', 'not configured'].indexOf(low) >= 0) cls += ' disabled';
+    else if (['closed', 'resolved', 'completed', 'success', 'remediated', 'ok', 'passed', 'on', 'configured', 'active-ok'].indexOf(low) >= 0) cls += ' online';
+    return '<span class="' + cls + '">' + escapeHtml(String(s == null ? '-' : s)) + '</span>';
+  }
+
+  function renderRowsTable(body, payload, m) {
+    var rows = saRows(payload);
+    if (!rows.length) {
+      if (payload && typeof payload === 'object' && !Array.isArray(payload)) { renderObjCards(body, payload); return; }
+      body.innerHTML = '<div class="empty">No data returned by ' + escapeHtml(m ? m.endpoint : 'the API') + '.</div>';
+      return;
+    }
+    var keys = Object.keys(rows[0] || {});
+    var cols = SA_ROW_PRIORITY.filter(function (k) { return keys.indexOf(k) >= 0; }).slice(0, 7);
+    keys.forEach(function (k) {
+      if (cols.length < 7 && cols.indexOf(k) < 0) cols.push(k);
+    });
+    if (!cols.length) cols = keys.slice(0, 7);
+    var html = '<div class="table-wrap"><table><thead><tr>';
+    cols.forEach(function (c) { html += '<th>' + escapeHtml(c.replace(/_/g, ' ')) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    rows.slice(0, 50).forEach(function (r) {
+      html += '<tr>';
+      cols.forEach(function (c) {
+        var v = r[c];
+        if (v === null || v === undefined || v === '') v = '-';
+        if (typeof v === 'object') v = JSON.stringify(v);
+        v = String(v);
+        if (c === 'severity') html += '<td>' + sevPill(r[c]) + '</td>';
+        else if (c === 'status' || c === 'state') html += '<td>' + statusPill(v) + '</td>';
+        else if (v.length > 60) html += '<td class="muted" title="' + escapeHtml(v) + '">' + escapeHtml(v.slice(0, 57)) + '…</td>';
+        else html += '<td>' + escapeHtml(v) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    if (rows.length > 50) html += '<div class="muted" style="padding:8px">Showing first 50 of ' + rows.length + ' rows.</div>';
+    body.innerHTML = html;
+  }
+
+  function renderObjCards(body, payload) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      body.innerHTML = '<div class="empty">No data.</div>';
+      return;
+    }
+    var keys = Object.keys(payload);
+    if (!keys.length) { body.innerHTML = '<div class="empty">No data.</div>'; return; }
+    var html = '<div class="cards sa-obj-cards">';
+    keys.forEach(function (k) {
+      var v = payload[k];
+      var inner = '';
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        inner = Object.keys(v).slice(0, 8).map(function (sk) {
+          var sv = v[sk];
+          if (sv && typeof sv === 'object') sv = JSON.stringify(sv);
+          return '<div class="kv-line"><span>' + escapeHtml(String(sk).replace(/_/g, ' ')) + '</span><b>' + escapeHtml(String(sv).slice(0, 60)) + '</b></div>';
+        }).join('');
+        if (Object.keys(v).length > 8) inner += '<div class="muted">+' + (Object.keys(v).length - 8) + ' more…</div>';
+      } else if (Array.isArray(v)) {
+        inner = '<div class="kv-line"><span>items</span><b>' + v.length + '</b></div>';
+        if (v.length && typeof v[0] === 'object') {
+          inner += '<div class="muted" style="margin-top:4px">first: ' + escapeHtml(JSON.stringify(v[0]).slice(0, 110)) + '</div>';
+        }
+      } else {
+        inner = '<div class="kv-line kv-big"><b>' + escapeHtml(String(v)) + '</b></div>';
+      }
+      html += '<div class="card"><div class="card-title">' + escapeHtml(String(k).replace(/_/g, ' ')) + '</div>' + inner + '</div>';
+    });
+    html += '</div>';
+    body.innerHTML = html;
+  }
+
+  function renderFindingsRows(body, payload) {
+    var rows = saRows(payload);
+    if (!rows.length) { body.innerHTML = '<div class="empty">No findings returned.</div>'; return; }
+    var html = '<div class="table-wrap"><table><thead><tr><th>Severity</th><th>Rule</th><th>Repository</th><th>File</th><th>Status</th><th>Risk</th></tr></thead><tbody>';
+    rows.slice(0, 25).forEach(function (f) {
+      var sev = f.severity || f.level || 'unknown';
+      var rule = f.rule_id || f.rule || f.detector || f.category || '-';
+      var repo = f.repo_name || f.repository || f.repo || f.repo_full_name || '-';
+      var file = f.file_path || f.path || f.filename || '-';
+      var status = f.status || f.state || 'open';
+      var risk = f.risk_score != null ? f.risk_score : '-';
+      html += '<tr><td>' + sevPill(sev) + '</td><td><code>' + escapeHtml(String(rule)) + '</code></td><td>' + escapeHtml(String(repo)) + '</td><td class="muted">' + escapeHtml(String(file)) + '</td><td>' + statusPill(status) + '</td><td>' + escapeHtml(String(risk)) + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    body.innerHTML = html;
+  }
+
+  // -- Compliance module (form + real report generation) ------------------------
+  function renderComplianceModule(uid) {
+    var body = el('saBody-' + uid);
+    if (!body) return;
+    body.innerHTML = '<p class="hint">Reports reflect REAL findings data (no stub passes). Pick a framework and generate.</p>'
+      + '<div class="form-grid" style="max-width:560px">'
+      + '<label>Framework<select id="saCompFramework-' + uid + '">'
+      + '<option value="gdpr">GDPR</option><option value="soc2">SOC2 Type II</option><option value="hipaa">HIPAA</option>'
+      + '</select></label>'
+      + '<label>Period start (optional)<input type="date" id="saCompStart-' + uid + '"></label>'
+      + '<label>Period end (optional)<input type="date" id="saCompEnd-' + uid + '"></label>'
+      + '</div>'
+      + '<div class="form-actions"><button class="btn primary" id="saCompGo-' + uid + '">Generate report</button></div>'
+      + '<div id="saCompOut-' + uid + '" class="muted" style="margin-top:10px"></div>';
+    el('saCompGo-' + uid).addEventListener('click', function () {
+      var btn = el('saCompGo-' + uid);
+      var out = el('saCompOut-' + uid);
+      btn.disabled = true;
+      out.textContent = 'Generating…';
+      var bodyObj = { framework: el('saCompFramework-' + uid).value };
+      var s = el('saCompStart-' + uid).value;
+      var e = el('saCompEnd-' + uid).value;
+      if (s) bodyObj.period_start = s;
+      if (e) bodyObj.period_end = e;
+      api('/api/compliance/report', { method: 'POST', body: bodyObj })
+        .then(function (res) {
+          out.innerHTML = renderObjCardsToString(res);
+        })
+        .catch(function (err) {
+          out.textContent = 'Generation failed: ' + err.message;
+        })
+        .finally(function () { btn.disabled = false; });
+    });
+  }
+
+  function renderObjCardsToString(payload) {
+    // reuse the card renderer but return HTML (for inline injection)
+    var div = document.createElement('div');
+    renderObjCards(div, payload);
+    return div.innerHTML;
+  }
+
+  // -- Push Protection action module (real test scan) ---------------------------
+  function renderActionModule(uid, m) {
+    var body = el('saBody-' + uid);
+    if (!body) return;
+    body.innerHTML = '<p class="hint">' + escapeHtml(m.desc) + ' Runs the same detection engines as production (regex + entropy + ML when available).</p>'
+      + '<div class="form-grid" style="max-width:640px">'
+      + '<label>File path<input type="text" id="saActPath-' + uid + '" value="config/prod.env"></label>'
+      + '<label>Content<input type="text" id="saActContent-' + uid + '" value="AWS_KEY=AKIAIOSFODNN7EXAMPLE"></label>'
+      + '</div>'
+      + '<div class="form-actions"><button class="btn primary" id="saActGo-' + uid + '">Run test scan</button></div>'
+      + '<div id="saActOut-' + uid + '" class="muted" style="margin-top:10px"></div>';
+    el('saActGo-' + uid).addEventListener('click', function () {
+      var btn = el('saActGo-' + uid);
+      var out = el('saActOut-' + uid);
+      btn.disabled = true;
+      out.textContent = 'Scanning…';
+      api('/api/push-protection/scan', {
+        method: 'POST',
+        body: { file_path: el('saActPath-' + uid).value, content: el('saActContent-' + uid).value }
+      }).then(function (res) {
+        out.innerHTML = renderObjCardsToString(res);
+      }).catch(function (err) {
+        out.textContent = 'Scan failed: ' + err.message;
+      }).finally(function () { btn.disabled = false; });
+    });
+  }
+
+  // -- Animated dashboard helpers ----------------------------------------------
+  function animateCount(node, target, dur) {
+    if (!node) return;
+    var t0 = performance.now();
+    function tick(t) {
+      var p = Math.min(1, (t - t0) / (dur || 900));
+      var eased = 1 - Math.pow(1 - p, 3);
+      node.textContent = fmtNum(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  var SA_SEVERITIES = [
+    { key: 'critical', color: '#ef4444' },
+    { key: 'high', color: '#f97316' },
+    { key: 'medium', color: '#eab308' },
+    { key: 'low', color: '#22c55e' },
+    { key: 'info', color: '#38bdf8' }
+  ];
+
+  function getSeverityCounts(stats) {
+    if (!stats || typeof stats !== 'object') return null;
+    var counts = {};
+    var found = false;
+    SA_SEVERITIES.forEach(function (s) {
+      var v = stats[s.key + '_count'];
+      if (v === undefined) v = stats[s.key + '_findings'];
+      if (v === undefined && stats.by_severity && stats.by_severity[s.key] != null) v = stats.by_severity[s.key];
+      if (v === undefined) v = stats[s.key];
+      if (typeof v === 'number') { counts[s.key] = v; found = true; }
+      else counts[s.key] = 0;
+    });
+    return found ? counts : null;
+  }
+
+  function renderDonut(counts) {
+    var svg = el('dashDonut');
+    var totalEl = el('dashDonutTotal');
+    var legend = el('dashLegend');
+    if (!svg) return;
+    var NS = 'http://www.w3.org/2000/svg';
+    var total = SA_SEVERITIES.reduce(function (s, x) { return s + (counts[x.key] || 0); }, 0);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (totalEl) { if (total) animateCount(totalEl, total); else totalEl.textContent = '0'; }
+    var track = document.createElementNS(NS, 'circle');
+    track.setAttribute('cx', '60'); track.setAttribute('cy', '60'); track.setAttribute('r', '45');
+    track.setAttribute('fill', 'none');
+    track.setAttribute('stroke', 'rgba(148,163,184,0.12)');
+    track.setAttribute('stroke-width', '13');
+    svg.appendChild(track);
+    if (!total) {
+      if (legend) legend.innerHTML = '<div class="muted">No findings to chart.</div>';
+      return;
+    }
+    var C = 2 * Math.PI * 45;
+    var offset = 0;
+    var segs = [];
+    SA_SEVERITIES.forEach(function (s) {
+      var v = counts[s.key] || 0;
+      if (!v) return;
+      var seg = C * (v / total);
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', '60'); c.setAttribute('cy', '60'); c.setAttribute('r', '45');
+      c.setAttribute('fill', 'none');
+      c.setAttribute('stroke', s.color);
+      c.setAttribute('stroke-width', '13');
+      c.setAttribute('class', 'seg');
+      c.setAttribute('stroke-dasharray', '0 ' + C);
+      c.setAttribute('stroke-dashoffset', String(-offset));
+      c.setAttribute('transform', 'rotate(-90 60 60)');
+      c.style.transitionDelay = (segs.length * 120) + 'ms';
+      svg.appendChild(c);
+      segs.push({ el: c, len: seg });
+      offset += seg;
+    });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        segs.forEach(function (s) {
+          s.el.setAttribute('stroke-dasharray', s.len + ' ' + (C - s.len));
+        });
+      });
+    });
+    if (legend) {
+      legend.innerHTML = SA_SEVERITIES.map(function (s) {
+        var v = counts[s.key] || 0;
+        return '<span class="legend-item"><i style="background:' + s.color + '"></i>' + s.key
+          + ' <b class="count-up" data-count="' + v + '">' + v + '</b></span>';
+      }).join('');
+      legend.querySelectorAll('.count-up').forEach(function (n) {
+        animateCount(n, parseInt(n.getAttribute('data-count'), 10), 900);
+      });
     }
   }
 
-  function stepMonitorModule(delta) {
-    var found = moduleByKey(NAV.currentModule);
-    var nextIndex = Math.max(0, Math.min(NAV.modules.length - 1, found.index + delta));
-    if (NAV.modules[nextIndex]) activateMonitorModule(NAV.modules[nextIndex].key, true);
+  function renderBars(counts) {
+    var host = el('dashBars');
+    if (!host) return;
+    var total = SA_SEVERITIES.reduce(function (s, x) { return s + (counts[x.key] || 0); }, 0);
+    if (!total) { host.innerHTML = '<div class="empty">No findings to chart.</div>'; return; }
+    host.innerHTML = SA_SEVERITIES.map(function (s) {
+      var v = counts[s.key] || 0;
+      var pct = total ? Math.round((v / total) * 100) : 0;
+      return '<div class="dash-bar-row"><span class="dash-bar-label">' + s.key + '</span>'
+        + '<span class="dash-bar-track"><span class="dash-bar-fill" data-w="' + pct + '" style="background:' + s.color + ';width:0"></span></span>'
+        + '<span class="dash-bar-count count-up" data-count="' + v + '">0</span></div>';
+    }).join('');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        host.querySelectorAll('.dash-bar-fill').forEach(function (f) {
+          f.style.width = f.getAttribute('data-w') + '%';
+        });
+      });
+    });
+    host.querySelectorAll('.count-up').forEach(function (n) {
+      animateCount(n, parseInt(n.getAttribute('data-count'), 10), 900);
+    });
+  }
+
+  function extractTrend(payload) {
+    // Defensive: /api/activity/analytics shape may vary - find a numeric series.
+    if (!payload) return null;
+    if (Array.isArray(payload)) {
+      var nums = payload.map(function (d) {
+        if (typeof d === 'number') return d;
+        if (d && typeof d === 'object') {
+          var v = d.count != null ? d.count : (d.events != null ? d.events : (d.total != null ? d.total : d.value));
+          return typeof v === 'number' ? v : null;
+        }
+        return null;
+      }).filter(function (x) { return x !== null; });
+      return nums.length > 1 ? nums : null;
+    }
+    if (typeof payload === 'object') {
+      var lists = ['days', 'trend', 'series', 'points', 'daily', 'analytics', 'data'];
+      for (var i = 0; i < lists.length; i += 1) {
+        if (Array.isArray(payload[lists[i]])) {
+          var t = extractTrend(payload[lists[i]]);
+          if (t) return t;
+        }
+      }
+    }
+    return null;
+  }
+
+  function renderDashTrend() {
+    var host = el('dashTrend');
+    var note = el('dashTrendNote');
+    if (!host) return;
+    // The analytics endpoint reports totals/aggregates, not a daily series,
+    // so bucket REAL activity events per UTC day over the trailing 30 days.
+    api('/api/activity/events?limit=200').then(function (payload) {
+      var events = saRows(payload);
+      var days = [];
+      var now = new Date();
+      for (var i = 29; i >= 0; i -= 1) {
+        days.push(new Date(now.getTime() - i * 86400000).toISOString().slice(0, 10));
+      }
+      var index = {};
+      days.forEach(function (k, i) { index[k] = i; });
+      var series = days.map(function () { return 0; });
+      events.forEach(function (ev) {
+        var ts = ev.event_time || ev.timestamp || ev.created_at || ev.occurred_at || ev.time;
+        if (!ts) return;
+        var key = String(ts).slice(0, 10);
+        if (index[key] !== undefined) series[index[key]] += 1;
+      });
+      var total = series.reduce(function (a, b) { return a + b; }, 0);
+      if (!total) {
+        host.innerHTML = '';
+        if (note) note.textContent = 'No activity events in the trailing 30 days.';
+        return;
+      }
+      var W = 260, H = 70, PAD = 4;
+      var max = Math.max.apply(null, series) || 1;
+      var pts = series.map(function (v, i) {
+        var x = PAD + (i / (series.length - 1)) * (W - PAD * 2);
+        var y = H - PAD - (v / max) * (H - PAD * 2);
+        return x.toFixed(1) + ',' + y.toFixed(1);
+      });
+      var areaPts = pts.join(' ') + ' ' + (W - PAD) + ',' + (H - PAD) + ' ' + PAD + ',' + (H - PAD);
+      host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" aria-hidden="true">'
+        + '<polygon points="' + areaPts + '" fill="rgba(34,211,238,0.12)"></polygon>'
+        + '<polyline class="trend-line" points="' + pts.join(' ') + '" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>'
+        + '</svg>';
+      if (note) note.textContent = total + ' events · 30-day window · peak ' + max + '/day';
+      var line = host.querySelector('.trend-line');
+      if (line && line.getTotalLength) {
+        try {
+          var len = line.getTotalLength();
+          line.style.strokeDasharray = String(len);
+          line.style.strokeDashoffset = String(len);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              line.style.transition = 'stroke-dashoffset 1.4s ease';
+              line.style.strokeDashoffset = '0';
+            });
+          });
+        } catch (e) { /* skip draw animation where unsupported */ }
+      }
+    }).catch(function () {
+      host.innerHTML = '';
+      if (note) note.textContent = 'Activity events unavailable.';
+    });
+  }
+
+  // -- Merged tabs: Offboarded / Integrations / Cross-Check / Clients -----------
+  function switchUserTab(tab) {
+    document.querySelectorAll('#userTabs .tab').forEach(function (b) {
+      b.className = 'tab' + (b.getAttribute('data-user-tab') === tab ? ' active' : '');
+    });
+    if (el('userAccountsTab')) el('userAccountsTab').hidden = tab !== 'accounts';
+    if (el('userOffboardedTab')) el('userOffboardedTab').hidden = tab !== 'offboarded';
+    if (tab === 'offboarded') loadOffboarded();
+  }
+
+  function switchSettingsTab(tab) {
+    document.querySelectorAll('#settingsTabs .tab').forEach(function (b) {
+      b.className = 'tab' + (b.getAttribute('data-settings-tab') === tab ? ' active' : '');
+    });
+    if (el('settingsPlatformTab')) el('settingsPlatformTab').hidden = tab !== 'platform';
+    if (el('settingsIntegrationsTab')) el('settingsIntegrationsTab').hidden = tab !== 'integrations';
+    if (tab === 'integrations') loadIntegrations();
+  }
+
+  function switchFeatureTab(tab) {
+    document.querySelectorAll('#featureTabs .tab').forEach(function (b) {
+      b.className = 'tab' + (b.getAttribute('data-feature-tab') === tab ? ' active' : '');
+    });
+    if (el('featureAccessPanel')) el('featureAccessPanel').hidden = tab !== 'access';
+    if (el('featureProductPanel')) el('featureProductPanel').hidden = tab !== 'product';
+    if (el('featureRolesPanel')) el('featureRolesPanel').hidden = tab !== 'roles';
+    if (el('featureCrosscheckPanel')) el('featureCrosscheckPanel').hidden = tab !== 'crosscheck';
+    if (tab === 'product') loadProduct();
+    if (tab === 'roles') loadRoles();
+    if (tab === 'crosscheck') loadCrosscheck();
+  }
+
+  function loadOffboarded() {
+    var body = el('offboardedBody');
+    if (!body) return;
+    body.innerHTML = '<tr><td colspan="6" class="empty">Loading…</td></tr>';
+    api('/api/users/offboarded').then(function (payload) {
+      var rows = saRows(payload);
+      if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="empty">No offboarded identities.</td></tr>'; return; }
+      body.innerHTML = rows.slice(0, 50).map(function (u) {
+        return '<tr><td>' + escapeHtml(String(u.name || u.username || u.company_user_id || '-')) + '</td>'
+          + '<td>' + escapeHtml(String(u.github_username || u.github || '-')) + '</td>'
+          + '<td class="muted">' + escapeHtml(String(u.department || '-')) + '</td>'
+          + '<td>' + statusPill(u.status || 'offboarded') + '</td>'
+          + '<td class="muted">' + escapeHtml(String(u.residual_access != null ? u.residual_access : (u.residual != null ? u.residual : '-'))) + '</td>'
+          + '<td class="muted">' + escapeHtml(String(u.last_seen_at || u.last_seen || u.updated_at || '-')) + '</td></tr>';
+      }).join('');
+    }).catch(function (err) {
+      body.innerHTML = '<tr><td colspan="6" class="empty">Load failed: ' + escapeHtml(err.message) + '</td></tr>';
+    });
+  }
+
+  function loadIntegrations() {
+    var cards = el('integrationsCards');
+    if (!cards) return;
+    cards.innerHTML = '<div class="empty">Loading…</div>';
+    api('/api/integrations/status').then(function (payload) {
+      var items = null;
+      if (payload && typeof payload === 'object') {
+        items = payload.integrations || payload.channels || payload.items || null;
+      }
+      if (Array.isArray(items)) {
+        cards.innerHTML = items.map(function (it) {
+          var name = it.name || it.channel || it.key || 'integration';
+          var status = it.status || (it.configured ? 'configured' : 'not configured');
+          return '<div class="card"><div class="card-head"><div><div class="card-title">' + escapeHtml(String(name)) + '</div>'
+            + '<div class="card-desc">' + escapeHtml(String(it.description || it.detail || it.endpoint || '')) + '</div></div>'
+            + statusPill(status) + '</div></div>';
+        }).join('') || '<div class="empty">No integrations reported.</div>';
+      } else {
+        renderObjCards(cards, payload);
+      }
+    }).catch(function (err) {
+      cards.innerHTML = '<div class="empty">Load failed: ' + escapeHtml(err.message) + '</div>';
+    });
+  }
+
+  function loadCrosscheck() {
+    var body = el('crosscheckBody');
+    if (!body) return;
+    // state.features comes from /api/rbac/features (loaded by loadFeatures)
+    var feats = state.features || [];
+    if (!feats.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">Loading features…</td></tr>';
+      loadFeatures().then(function () { loadCrosscheck(); });
+      return;
+    }
+    var disabled = state.disabled || [];
+    body.innerHTML = feats.map(function (f) {
+      var enabled = f.enabled !== false && disabled.indexOf(f.key) < 0;
+      var defaults = (f.default_roles || []).join(', ') || 'none';
+      var verdict = !enabled ? statusPill('master off')
+        : (f.implemented === false ? statusPill('not implemented') : statusPill('ok'));
+      return '<tr><td><div>' + escapeHtml(String(f.label || f.key)) + '</div><div class="mono muted">' + escapeHtml(String(f.key)) + '</div></td>'
+        + '<td class="muted">' + escapeHtml(String(f.category || '-')) + '</td>'
+        + '<td>' + statusPill(enabled ? 'on' : 'off') + '</td>'
+        + '<td class="mono">' + escapeHtml(defaults) + '</td>'
+        + '<td>' + verdict + '</td></tr>';
+    }).join('');
+  }
+
+  function loadClientStatus() {
+    var cards = el('clientPipelineCards');
+    if (!cards || cards.getAttribute('data-loaded') === '1') return;
+    cards.setAttribute('data-loaded', '1');
+    Promise.allSettled([
+      api('/api/mobile/status'),
+      api('/api/devops/status')
+    ]).then(function (res) {
+      var mobile = res[0].status === 'fulfilled' ? res[0].value : null;
+      var devops = res[1].status === 'fulfilled' ? res[1].value : null;
+      function kvBlock(obj) {
+        if (!obj || typeof obj !== 'object') return '<div class="empty">status unavailable</div>';
+        var out = '<div class="sa-obj-cards">';
+        Object.keys(obj).slice(0, 10).forEach(function (k) {
+          var v = obj[k];
+          if (v && typeof v === 'object') v = JSON.stringify(v);
+          out += '<div class="kv-line"><span>' + escapeHtml(String(k).replace(/_/g, ' ')) + '</span><b>' + escapeHtml(String(v).slice(0, 60)) + '</b></div>';
+        });
+        return out + '</div>';
+      }
+      var html = '';
+      html += '<div class="card"><div class="card-head"><div><div class="card-title">Mobile &amp; Extension</div>'
+        + '<div class="card-desc">Merged from Monitor module 20 - client registrations</div></div></div>'
+        + kvBlock(mobile) + '</div>';
+      html += '<div class="card"><div class="card-head"><div><div class="card-title">CI/CD · API · SOC</div>'
+        + '<div class="card-desc">Merged from Monitor module 21 - pipeline &amp; ops tooling</div></div></div>'
+        + kvBlock(devops) + '</div>';
+      cards.innerHTML = html;
+    });
+    var btn = el('refreshClientsBtn');
+    if (btn) btn.addEventListener('click', function () {
+      cards.removeAttribute('data-loaded');
+      cards.innerHTML = '<div class="empty">Loading client &amp; pipeline status…</div>';
+      loadClientStatus();
+    });
+  }
+
+  // -- Legacy /monitor bookmarks -> new routes ----------------------------------
+  var SA_LEGACY = {
+    dashboard: ['monitor', 'dashboard'], findings: ['monitor', 'findings'],
+    darkweb: ['monitor', 'darkweb'], activity: ['monitor', 'activity'],
+    scans: ['monitor', 'scans'], rules: ['monitor', 'rules'],
+    observability: ['monitor', 'observability'], coverage: ['monitor', 'coverage'],
+    pushprotection: ['monitor', 'pushprotection'],
+    suppression: ['response', 'suppression'], rotation: ['response', 'rotation'],
+    incidents: ['response', 'incidents'], sla: ['response', 'sla'],
+    remediation: ['response', 'remediation'], postincident: ['response', 'postincident'],
+    audit: ['governance', 'audit'], evidence: ['governance', 'evidence'],
+    compliance: ['governance', 'compliance'], nhi: ['governance', 'nhi'],
+    integrations: ['settings', '__integrations__'],
+    users: ['users', '__accounts__'], offboarded: ['users', '__offboarded__'],
+    settings: ['settings', '__platform__'],
+    pdfcoverage: ['features', '__crosscheck__'],
+    clients: ['services', '__clients__'], devops: ['services', '__clients__']
+  };
+
+  function routeTab(view, tab) {
+    showView(view, false);
+    if (view === 'users') switchUserTab(tab === '__offboarded__' ? 'offboarded' : 'accounts');
+    if (view === 'settings') switchSettingsTab(tab === '__integrations__' ? 'integrations' : 'platform');
+    if (view === 'features') switchFeatureTab(tab === '__crosscheck__' ? 'crosscheck' : 'access');
+    if (view === 'services') loadClientStatus();
   }
 
   function syncFromHash() {
     var hash = String(window.location.hash || '').replace(/^#/, '');
     if (!hash) {
-      showView('monitor', false);
+      openSaModule('monitor', 'dashboard', false);
       return;
     }
     var parts = hash.split('/');
     var view = parts[0];
-    if (view === 'monitor' && parts[1]) {
-      showView('monitor', false);
-      activateMonitorModule(parts[1], false);
-    } else if (el(view)) {
-      if (view === 'monitor') activateMonitorModule(NAV.currentModule || 'dashboard', false);
-      showView(view, false);
+    var sub = parts[1] || '';
+    // Legacy /monitor/<module> bookmarks: remap into the merged categories
+    if (view === 'monitor' && sub && !saModule('monitor', sub) && SA_LEGACY[sub]) {
+      var mapped = SA_LEGACY[sub];
+      if (mapped[1].indexOf('__') === 0) routeTab(mapped[0], mapped[1]);
+      else openSaModule(mapped[0], mapped[1], false);
+      return;
+    }
+    if (el(view)) {
+      if (SA_CATS.indexOf(view) >= 0 && sub) {
+        openSaModule(view, sub, false);
+      } else {
+        showView(view, false);
+        if (view === 'monitor') showSaSubview('monitor', 'dashboard');
+        if (view === 'services' && sub === '__clients__') loadClientStatus();
+      }
     } else {
-      showView('monitor', false);
+      openSaModule('monitor', 'dashboard', false);
     }
   }
 
@@ -1234,6 +1879,15 @@
     restoreGatewayToggles();
     loadMonitorSnapshot();
     loadWorkspaceStatus();
+    // SA consolidation: grids + inline sub-view shells + merged-tab refresh
+    renderSaGrids();
+    renderSaSubviews();
+    var ob = el('refreshOffboardedBtn');
+    if (ob) ob.onclick = loadOffboarded;
+    var ig = el('refreshIntegrationsBtn');
+    if (ig) ig.onclick = loadIntegrations;
+    var cc = el('refreshCrosscheckBtn');
+    if (cc) cc.onclick = loadCrosscheck;
   }
 
   // Render gateway URL cells from the live origin (never hardcode host/port).
@@ -1354,23 +2008,18 @@
 
   /* ------------------------------------------------- command palette */
   var CMDK_VIEWS = [
-    { key: 'monitor', label: 'Monitor Command Center', icon: 'i-radar' },
+    { key: 'monitor', label: 'Monitor', icon: 'i-radar' },
+    { key: 'response', label: 'Response', icon: 'i-flag' },
+    { key: 'governance', label: 'Governance', icon: 'i-badge-check' },
     { key: 'features', label: 'Features & Grants', icon: 'i-blocks' },
     { key: 'users', label: 'Users & Roles', icon: 'i-users' },
     { key: 'registry', label: 'Service Registry', icon: 'i-network' },
-    { key: 'settings', label: 'Platform Settings', icon: 'i-settings' },
+    { key: 'settings', label: 'Settings', icon: 'i-settings' },
     { key: 'workspaces', label: 'Enterprise Workspaces', icon: 'i-layers' },
     { key: 'gateway-urls', label: 'Gateway URLs', icon: 'i-globe' },
     { key: 'services', label: 'Connected Services', icon: 'i-server' }
   ];
   var cmdkState = { open: false, index: 0, items: [] };
-
-  function moduleIcon(key) {
-    // Reuse the icon already declared in the sidebar for this module.
-    var use = document.querySelector('.rail-sub-link[data-monitor-section="' + key + '"] use');
-    var href = use ? (use.getAttribute('href') || use.getAttribute('xlink:href') || '') : '';
-    return href.indexOf('#') === 0 ? href.slice(1) : 'i-chevron-right';
-  }
 
   function cmdkItems(filter) {
     var q = String(filter || '').trim().toLowerCase();
@@ -1380,10 +2029,12 @@
         items.push({ type: 'view', key: v.key, label: v.label, icon: v.icon, hint: 'view' });
       }
     });
-    NAV.modules.forEach(function (m) {
-      if (!q || m.label.toLowerCase().indexOf(q) >= 0 || String(m.key).indexOf(q) >= 0) {
-        items.push({ type: 'module', key: m.key, label: m.label, icon: moduleIcon(m.key), hint: 'module ' + m.seq });
-      }
+    Object.keys(SA_MODULES).forEach(function (cat) {
+      SA_MODULES[cat].forEach(function (m) {
+        if (!q || m.label.toLowerCase().indexOf(q) >= 0 || String(m.key).indexOf(q) >= 0) {
+          items.push({ type: 'module', cat: cat, key: m.key, label: m.label, icon: m.icon, hint: cat + ' · ' + m.seq });
+        }
+      });
     });
     return items.slice(0, 40);
   }
@@ -1403,7 +2054,7 @@
     var lastType = '';
     items.forEach(function (item, i) {
       if (item.type !== lastType) {
-        html.push('<div class="cmdk-group-label">' + (item.type === 'view' ? 'Views' : 'Monitor modules') + '</div>');
+        html.push('<div class="cmdk-group-label">' + (item.type === 'view' ? 'Views' : 'Modules') + '</div>');
         lastType = item.type;
       }
       html.push('<button type="button" class="cmdk-item' + (i === cmdkState.index ? ' selected' : '') + '" data-cmdk-index="' + i + '" role="option" aria-selected="' + (i === cmdkState.index ? 'true' : 'false') + '">'
@@ -1441,9 +2092,8 @@
     cmdkClose();
     if (item.type === 'view') {
       showView(item.key, true);
-    } else {
-      showView('monitor', false);
-      activateMonitorModule(item.key, true);
+    } else if (item.cat) {
+      openSaModule(item.cat, item.key, true);
     }
   }
 

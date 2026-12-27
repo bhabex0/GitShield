@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -86,45 +86,58 @@
     <nav class="sidebar-nav" id="railNav">
       <div class="nav-label">Control plane</div>
 
+      <!-- Monitor: detection & visibility (9 sub-categories, all inline) -->
       <div class="rail-group" id="monitorNavGroup">
-        <a class="rail-link active" href="#monitor" data-view="monitor" data-monitor-parent="true" aria-expanded="true" aria-controls="monitorSubNav">
+        <a class="rail-link active" href="#monitor" data-view="monitor" data-accordion-parent="true" aria-expanded="true" aria-controls="monitorSubNav">
           <svg class="icon" width="17" height="17"><use href="#i-radar"/></svg>
           <span class="rail-label">Monitor</span>
-          <span class="rail-badge">26</span>
+          <span class="rail-badge">9</span>
           <svg class="icon rail-caret" width="13" height="13"><use href="#i-chevron-right"/></svg>
         </a>
-        <div class="rail-sub" id="monitorSubNav" aria-label="Monitor modules">
-          <div class="rail-sub-heading"><span>01</span>Monitoring</div>
-          <a class="rail-sub-link" href="#monitor/dashboard" data-monitor-section="dashboard"><span class="seq">01</span><svg class="icon" width="14" height="14"><use href="#i-dashboard"/></svg><span>Dashboard</span></a>
-          <a class="rail-sub-link" href="#monitor/findings" data-monitor-section="findings"><span class="seq">02</span><svg class="icon" width="14" height="14"><use href="#i-alert-triangle"/></svg><span>Findings</span></a>
-          <a class="rail-sub-link" href="#monitor/darkweb" data-monitor-section="darkweb"><span class="seq">03</span><svg class="icon" width="14" height="14"><use href="#i-eye-off"/></svg><span>Dark Web</span></a>
-          <a class="rail-sub-link" href="#monitor/activity" data-monitor-section="activity"><span class="seq">04</span><svg class="icon" width="14" height="14"><use href="#i-zap"/></svg><span>User Activity</span></a>
-          <a class="rail-sub-link" href="#monitor/suppression" data-monitor-section="suppression"><span class="seq">05</span><svg class="icon" width="14" height="14"><use href="#i-bell-off"/></svg><span>Alert Suppression</span></a>
-          <a class="rail-sub-link" href="#monitor/rotation" data-monitor-section="rotation"><span class="seq">06</span><svg class="icon" width="14" height="14"><use href="#i-refresh-cw"/></svg><span>Credential Rotation</span></a>
-          <a class="rail-sub-link" href="#monitor/audit" data-monitor-section="audit"><span class="seq">07</span><svg class="icon" width="14" height="14"><use href="#i-scroll-text"/></svg><span>Audit Log</span></a>
-          <a class="rail-sub-link" href="#monitor/scans" data-monitor-section="scans"><span class="seq">08</span><svg class="icon" width="14" height="14"><use href="#i-search"/></svg><span>Scan History</span></a>
+        <div class="rail-sub" id="monitorSubNav" aria-label="Monitor sub-categories">
+          <a class="rail-sub-link" href="#monitor/dashboard" data-sa-cat="monitor" data-sa-module="dashboard"><span class="seq">01</span><svg class="icon" width="14" height="14"><use href="#i-dashboard"/></svg><span>Dashboard</span></a>
+          <a class="rail-sub-link" href="#monitor/findings" data-sa-cat="monitor" data-sa-module="findings"><span class="seq">02</span><svg class="icon" width="14" height="14"><use href="#i-alert-triangle"/></svg><span>Findings</span></a>
+          <a class="rail-sub-link" href="#monitor/darkweb" data-sa-cat="monitor" data-sa-module="darkweb"><span class="seq">03</span><svg class="icon" width="14" height="14"><use href="#i-eye-off"/></svg><span>Dark Web</span></a>
+          <a class="rail-sub-link" href="#monitor/activity" data-sa-cat="monitor" data-sa-module="activity"><span class="seq">04</span><svg class="icon" width="14" height="14"><use href="#i-zap"/></svg><span>User Activity</span></a>
+          <a class="rail-sub-link" href="#monitor/scans" data-sa-cat="monitor" data-sa-module="scans"><span class="seq">05</span><svg class="icon" width="14" height="14"><use href="#i-search"/></svg><span>Scan History</span></a>
+          <a class="rail-sub-link" href="#monitor/rules" data-sa-cat="monitor" data-sa-module="rules"><span class="seq">06</span><svg class="icon" width="14" height="14"><use href="#i-sliders"/></svg><span>Detection Rules</span></a>
+          <a class="rail-sub-link" href="#monitor/observability" data-sa-cat="monitor" data-sa-module="observability"><span class="seq">07</span><svg class="icon" width="14" height="14"><use href="#i-activity"/></svg><span>Observability</span></a>
+          <a class="rail-sub-link" href="#monitor/coverage" data-sa-cat="monitor" data-sa-module="coverage"><span class="seq">08</span><svg class="icon" width="14" height="14"><use href="#i-target"/></svg><span>Coverage &amp; Gaps</span></a>
+          <a class="rail-sub-link" href="#monitor/pushprotection" data-sa-cat="monitor" data-sa-module="pushprotection"><span class="seq">09</span><svg class="icon" width="14" height="14"><use href="#i-git-commit"/></svg><span>Push Protection</span></a>
+        </div>
+      </div>
 
-          <div class="rail-sub-heading"><span>02</span>Operations</div>
-          <a class="rail-sub-link" href="#monitor/incidents" data-monitor-section="incidents"><span class="seq">09</span><svg class="icon" width="14" height="14"><use href="#i-flag"/></svg><span>Incident Campaigns</span></a>
-          <a class="rail-sub-link" href="#monitor/sla" data-monitor-section="sla"><span class="seq">10</span><svg class="icon" width="14" height="14"><use href="#i-clock"/></svg><span>SLA &amp; On-call</span></a>
-          <a class="rail-sub-link" href="#monitor/remediation" data-monitor-section="remediation"><span class="seq">11</span><svg class="icon" width="14" height="14"><use href="#i-wrench"/></svg><span>Remediation</span></a>
-          <a class="rail-sub-link" href="#monitor/integrations" data-monitor-section="integrations"><span class="seq">12</span><svg class="icon" width="14" height="14"><use href="#i-arrow-left-right"/></svg><span>Integrations</span></a>
-          <a class="rail-sub-link" href="#monitor/rules" data-monitor-section="rules"><span class="seq">13</span><svg class="icon" width="14" height="14"><use href="#i-sliders"/></svg><span>Detection Rules</span></a>
-          <a class="rail-sub-link" href="#monitor/nhi" data-monitor-section="nhi"><span class="seq">14</span><svg class="icon" width="14" height="14"><use href="#i-key"/></svg><span>NHI Governance</span></a>
-          <a class="rail-sub-link" href="#monitor/postincident" data-monitor-section="postincident"><span class="seq">15</span><svg class="icon" width="14" height="14"><use href="#i-clipboard-check"/></svg><span>Post-Incident Review</span></a>
-          <a class="rail-sub-link" href="#monitor/evidence" data-monitor-section="evidence"><span class="seq">16</span><svg class="icon" width="14" height="14"><use href="#i-archive"/></svg><span>Evidence &amp; SBOM</span></a>
-          <a class="rail-sub-link" href="#monitor/coverage" data-monitor-section="coverage"><span class="seq">17</span><svg class="icon" width="14" height="14"><use href="#i-target"/></svg><span>Coverage &amp; Gaps</span></a>
-          <a class="rail-sub-link" href="#monitor/observability" data-monitor-section="observability"><span class="seq">18</span><svg class="icon" width="14" height="14"><use href="#i-activity"/></svg><span>Observability</span></a>
-          <a class="rail-sub-link" href="#monitor/pushprotection" data-monitor-section="pushprotection"><span class="seq">19</span><svg class="icon" width="14" height="14"><use href="#i-git-commit"/></svg><span>Push Protection</span></a>
-          <a class="rail-sub-link" href="#monitor/clients" data-monitor-section="clients"><span class="seq">20</span><svg class="icon" width="14" height="14"><use href="#i-smartphone"/></svg><span>Mobile &amp; Extension</span></a>
-          <a class="rail-sub-link" href="#monitor/devops" data-monitor-section="devops"><span class="seq">21</span><svg class="icon" width="14" height="14"><use href="#i-cpu"/></svg><span>CI/CD · API · SOC</span></a>
+      <!-- Response: incidents & remediation (6 sub-categories) -->
+      <div class="rail-group" id="responseNavGroup">
+        <a class="rail-link" href="#response" data-view="response" data-accordion-parent="true" aria-expanded="false" aria-controls="responseSubNav">
+          <svg class="icon" width="17" height="17"><use href="#i-flag"/></svg>
+          <span class="rail-label">Response</span>
+          <span class="rail-badge">6</span>
+          <svg class="icon rail-caret" width="13" height="13"><use href="#i-chevron-right"/></svg>
+        </a>
+        <div class="rail-sub collapsed" id="responseSubNav" aria-label="Response sub-categories">
+          <a class="rail-sub-link" href="#response/incidents" data-sa-cat="response" data-sa-module="incidents"><span class="seq">01</span><svg class="icon" width="14" height="14"><use href="#i-flag"/></svg><span>Incident Campaigns</span></a>
+          <a class="rail-sub-link" href="#response/sla" data-sa-cat="response" data-sa-module="sla"><span class="seq">02</span><svg class="icon" width="14" height="14"><use href="#i-clock"/></svg><span>SLA &amp; On-call</span></a>
+          <a class="rail-sub-link" href="#response/remediation" data-sa-cat="response" data-sa-module="remediation"><span class="seq">03</span><svg class="icon" width="14" height="14"><use href="#i-wrench"/></svg><span>Remediation</span></a>
+          <a class="rail-sub-link" href="#response/suppression" data-sa-cat="response" data-sa-module="suppression"><span class="seq">04</span><svg class="icon" width="14" height="14"><use href="#i-bell-off"/></svg><span>Alert Suppression</span></a>
+          <a class="rail-sub-link" href="#response/rotation" data-sa-cat="response" data-sa-module="rotation"><span class="seq">05</span><svg class="icon" width="14" height="14"><use href="#i-refresh-cw"/></svg><span>Credential Rotation</span></a>
+          <a class="rail-sub-link" href="#response/postincident" data-sa-cat="response" data-sa-module="postincident"><span class="seq">06</span><svg class="icon" width="14" height="14"><use href="#i-clipboard-check"/></svg><span>Post-Incident Review</span></a>
+        </div>
+      </div>
 
-          <div class="rail-sub-heading"><span>03</span>Administration</div>
-          <a class="rail-sub-link" href="#monitor/users" data-monitor-section="users"><span class="seq">22</span><svg class="icon" width="14" height="14"><use href="#i-users"/></svg><span>Users</span></a>
-          <a class="rail-sub-link" href="#monitor/offboarded" data-monitor-section="offboarded"><span class="seq">23</span><svg class="icon" width="14" height="14"><use href="#i-user-minus"/></svg><span>Offboarded</span></a>
-          <a class="rail-sub-link" href="#monitor/settings" data-monitor-section="settings"><span class="seq">24</span><svg class="icon" width="14" height="14"><use href="#i-settings"/></svg><span>Settings</span></a>
-          <a class="rail-sub-link" href="#monitor/compliance" data-monitor-section="compliance"><span class="seq">25</span><svg class="icon" width="14" height="14"><use href="#i-badge-check"/></svg><span>Compliance</span></a>
-          <a class="rail-sub-link" href="#monitor/pdfcoverage" data-monitor-section="pdfcoverage"><span class="seq">26</span><svg class="icon" width="14" height="14"><use href="#i-file-check"/></svg><span>Feature Cross-Check</span></a>
+      <!-- Governance: audit, evidence, compliance, NHI (4 sub-categories) -->
+      <div class="rail-group" id="governanceNavGroup">
+        <a class="rail-link" href="#governance" data-view="governance" data-accordion-parent="true" aria-expanded="false" aria-controls="governanceSubNav">
+          <svg class="icon" width="17" height="17"><use href="#i-badge-check"/></svg>
+          <span class="rail-label">Governance</span>
+          <span class="rail-badge">4</span>
+          <svg class="icon rail-caret" width="13" height="13"><use href="#i-chevron-right"/></svg>
+        </a>
+        <div class="rail-sub collapsed" id="governanceSubNav" aria-label="Governance sub-categories">
+          <a class="rail-sub-link" href="#governance/audit" data-sa-cat="governance" data-sa-module="audit"><span class="seq">01</span><svg class="icon" width="14" height="14"><use href="#i-scroll-text"/></svg><span>Audit Log</span></a>
+          <a class="rail-sub-link" href="#governance/evidence" data-sa-cat="governance" data-sa-module="evidence"><span class="seq">02</span><svg class="icon" width="14" height="14"><use href="#i-archive"/></svg><span>Evidence &amp; SBOM</span></a>
+          <a class="rail-sub-link" href="#governance/compliance" data-sa-cat="governance" data-sa-module="compliance"><span class="seq">03</span><svg class="icon" width="14" height="14"><use href="#i-badge-check"/></svg><span>Compliance</span></a>
+          <a class="rail-sub-link" href="#governance/nhi" data-sa-cat="governance" data-sa-module="nhi"><span class="seq">04</span><svg class="icon" width="14" height="14"><use href="#i-key"/></svg><span>NHI Governance</span></a>
         </div>
       </div>
 
@@ -225,128 +238,112 @@
       <!-- ============================================================
            VIEW: Monitor command center
            ============================================================ -->
-      <section id="monitor" class="section active" data-view-title="Monitor Command Center" data-view-sub="All 26 GitShield Monitor modules merged into the Super Admin control plane.">
+      <section id="monitor" class="section active" data-view-title="Monitor" data-view-sub="Detection &amp; visibility - animated dashboard, findings, dark web, activity, scans, rules, observability, coverage, push protection. All inline, no separate pages.">
         <div class="view-toolbar">
           <div class="row-actions">
-            <span class="pill online">26 modules</span>
-            <a class="btn small" href="/monitor" target="_blank" rel="noopener">
-              <svg class="icon" width="13" height="13"><use href="#i-external-link"/></svg>
-              Open standalone Monitor
-            </a>
+            <span class="pill online">9 sub-categories</span>
+            <span class="muted" id="monitorSnapshotMeta">Loading monitor data.</span>
+            <button class="btn small" id="refreshMonitorBtn" type="button">
+              <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+              Refresh
+            </button>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <h3>Live Monitor Snapshot</h3>
-            <div class="row-actions">
-              <span class="muted" id="monitorSnapshotMeta">Loading monitor data…</span>
-              <button class="btn small" id="refreshMonitorBtn" type="button">
-                <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
-                Refresh snapshot
-              </button>
+        <!-- ============ SUB-CATEGORY: Dashboard (animated) ============ -->
+        <div class="sa-subview" id="saView-monitor-dashboard">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Security Dashboard</h3>
+              <span class="muted">live · animated · real API data</span>
             </div>
-          </div>
-          <div class="cards kpi-grid" id="monitorStatCards">
-            <div class="empty">Loading monitor stats…</div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="workspace-bar">
-            <div class="workspace-meta">
-              <span class="workspace-step" id="monitorModuleIndex">Module 01 / 26 · Monitoring</span>
-              <h3 id="monitorWorkspaceTitle">Dashboard</h3>
-              <div class="muted" id="monitorWorkspaceDesc">Overview and live security telemetry from GitShield Monitor.</div>
+            <div class="cards kpi-grid" id="monitorStatCards">
+              <div class="empty">Loading monitor stats…</div>
             </div>
-            <div class="row-actions">
-              <button class="btn small" id="monitorPrevBtn" type="button" title="Previous module">
-                <svg class="icon" width="13" height="13"><use href="#i-arrow-left"/></svg>
-                Prev
-              </button>
-              <button class="btn small" id="monitorNextBtn" type="button" title="Next module">
-                Next
-                <svg class="icon" width="13" height="13"><use href="#i-chevron-right"/></svg>
-              </button>
-              <button class="btn small" id="reloadMonitorFrameBtn" type="button" title="Reload workspace">
-                <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
-                Reload
-              </button>
+            <div class="dash-charts">
+              <div class="dash-card">
+                <h4>Findings by severity</h4>
+                <div class="donut-wrap">
+                  <svg id="dashDonut" viewBox="0 0 120 120" width="150" height="150" aria-hidden="true"></svg>
+                  <div class="donut-center"><span id="dashDonutTotal">0</span><small>total</small></div>
+                </div>
+                <div class="donut-legend" id="dashLegend"></div>
+              </div>
+              <div class="dash-card">
+                <h4>Severity distribution</h4>
+                <div id="dashBars" class="dash-bars"><div class="empty">Loading…</div></div>
+              </div>
+              <div class="dash-card">
+                <h4>Activity trend (30 days)</h4>
+                <div id="dashTrend" class="dash-trend"></div>
+                <div class="muted" id="dashTrendNote"></div>
+              </div>
             </div>
-          </div>
-          <div class="monitor-frame-wrap">
-            <iframe id="monitorFrame" class="monitor-frame" src="/monitor#section-dashboard" title="GitShield Monitor Workspace"></iframe>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <h3>Monitor Module Catalog</h3>
-            <span class="muted">Sequenced by workflow — select any module to open it in the workspace above.</span>
-          </div>
-
-          <div class="module-group" data-group="monitoring">
-            <div class="module-group-head"><span class="module-group-num">01</span><h4>Monitoring</h4><span class="module-group-count">8 modules · detect &amp; observe</span></div>
-            <div class="module-grid">
-              <a class="module-link" href="#monitor/dashboard" data-monitor-section="dashboard" data-desc="Overview and live security telemetry from GitShield Monitor."><span class="module-num">01</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-dashboard"/></svg></span><span class="module-text"><strong>Dashboard</strong><small>Overview &amp; stats</small></span></a>
-              <a class="module-link" href="#monitor/findings" data-monitor-section="findings" data-desc="Triage, investigate and resolve leaked secret findings."><span class="module-num">02</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-alert-triangle"/></svg></span><span class="module-text"><strong>Findings</strong><small>Triage and review leaks</small></span></a>
-              <a class="module-link" href="#monitor/darkweb" data-monitor-section="darkweb" data-desc="Dark web exposure alerts and correlation with repository findings."><span class="module-num">03</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-eye-off"/></svg></span><span class="module-text"><strong>Dark Web</strong><small>Exposure alerts &amp; correlation</small></span></a>
-              <a class="module-link" href="#monitor/activity" data-monitor-section="activity" data-desc="Live user activity stream across monitored repositories."><span class="module-num">04</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-zap"/></svg></span><span class="module-text"><strong>User Activity</strong><small>Live event feed</small></span></a>
-              <a class="module-link" href="#monitor/suppression" data-monitor-section="suppression" data-desc="Suppress false positives with expiring, auditable rules."><span class="module-num">05</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-bell-off"/></svg></span><span class="module-text"><strong>Alert Suppression</strong><small>False-positive controls</small></span></a>
-              <a class="module-link" href="#monitor/rotation" data-monitor-section="rotation" data-desc="Track credential rotation and closure of exposed secrets."><span class="module-num">06</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-refresh-cw"/></svg></span><span class="module-text"><strong>Credential Rotation</strong><small>Rotation tracking</small></span></a>
-              <a class="module-link" href="#monitor/audit" data-monitor-section="audit" data-desc="Immutable audit trail of analyst and automation actions."><span class="module-num">07</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-scroll-text"/></svg></span><span class="module-text"><strong>Audit Log</strong><small>Audit trail</small></span></a>
-              <a class="module-link" href="#monitor/scans" data-monitor-section="scans" data-desc="Scan history, execution status and repository coverage."><span class="module-num">08</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-search"/></svg></span><span class="module-text"><strong>Scan History</strong><small>Scan runs &amp; status</small></span></a>
+            <div class="panel-head dash-pipe-head">
+              <h3>Detection pipeline</h3>
+              <span class="muted">every file flows through all layers</span>
+            </div>
+            <div class="dash-pipeline" id="dashPipeline" aria-label="Detection pipeline schematic">
+              <div class="pipe-stage"><span class="pipe-num">1</span><strong>Ingest</strong><small>GitHub API + backoff</small></div>
+              <span class="pipe-arrow" aria-hidden="true"></span>
+              <div class="pipe-stage"><span class="pipe-num">2</span><strong>Regex</strong><small>50+ patterns + custom</small></div>
+              <span class="pipe-arrow" aria-hidden="true"></span>
+              <div class="pipe-stage"><span class="pipe-num">3</span><strong>Entropy</strong><small>Shannon &ge; 3.5</small></div>
+              <span class="pipe-arrow" aria-hidden="true"></span>
+              <div class="pipe-stage"><span class="pipe-num">4</span><strong>ML</strong><small>TF-IDF + Random Forest</small></div>
+              <span class="pipe-arrow" aria-hidden="true"></span>
+              <div class="pipe-stage"><span class="pipe-num">5</span><strong>Context</strong><small>base64/hex + DLP</small></div>
+              <span class="pipe-arrow" aria-hidden="true"></span>
+              <div class="pipe-stage pipe-final"><span class="pipe-num">6</span><strong>Findings</strong><small>SHA-256 fingerprinted</small></div>
             </div>
           </div>
 
-          <div class="module-group" data-group="operations">
-            <div class="module-group-head"><span class="module-group-num">02</span><h4>Operations</h4><span class="module-group-count">13 modules · respond &amp; enforce</span></div>
-            <div class="module-grid">
-              <a class="module-link" href="#monitor/incidents" data-monitor-section="incidents" data-desc="Group related leaks into incident campaigns and assign owners."><span class="module-num">09</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-flag"/></svg></span><span class="module-text"><strong>Incident Campaigns</strong><small>Incident workflows</small></span></a>
-              <a class="module-link" href="#monitor/sla" data-monitor-section="sla" data-desc="MTTD / MTTR targets, on-call rotations and breach tracking."><span class="module-num">10</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-clock"/></svg></span><span class="module-text"><strong>SLA &amp; On-call</strong><small>MTTD / MTTR tracking</small></span></a>
-              <a class="module-link" href="#monitor/remediation" data-monitor-section="remediation" data-desc="Guided remediation actions and verification for exposed secrets."><span class="module-num">11</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-wrench"/></svg></span><span class="module-text"><strong>Remediation</strong><small>Action playbooks</small></span></a>
-              <a class="module-link" href="#monitor/integrations" data-monitor-section="integrations" data-desc="SIEM, ticketing and webhook delivery integrations."><span class="module-num">12</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-arrow-left-right"/></svg></span><span class="module-text"><strong>Integrations</strong><small>SIEM / ticketing / webhooks</small></span></a>
-              <a class="module-link" href="#monitor/rules" data-monitor-section="rules" data-desc="Detection rules, custom patterns and sensitivity tuning."><span class="module-num">13</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-sliders"/></svg></span><span class="module-text"><strong>Detection Rules</strong><small>Rule tuning</small></span></a>
-              <a class="module-link" href="#monitor/nhi" data-monitor-section="nhi" data-desc="Non-human identity governance for tokens, keys and service accounts."><span class="module-num">14</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-key"/></svg></span><span class="module-text"><strong>NHI Governance</strong><small>Machine identity controls</small></span></a>
-              <a class="module-link" href="#monitor/postincident" data-monitor-section="postincident" data-desc="Post-incident reviews, root cause and follow-up actions."><span class="module-num">15</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-clipboard-check"/></svg></span><span class="module-text"><strong>Post-Incident Review</strong><small>PIR workflows</small></span></a>
-              <a class="module-link" href="#monitor/evidence" data-monitor-section="evidence" data-desc="Compliance evidence packages and SBOM correlation."><span class="module-num">16</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-archive"/></svg></span><span class="module-text"><strong>Evidence &amp; SBOM</strong><small>Compliance evidence</small></span></a>
-              <a class="module-link" href="#monitor/coverage" data-monitor-section="coverage" data-desc="Monitored repository coverage and detection blind spots."><span class="module-num">17</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-target"/></svg></span><span class="module-text"><strong>Coverage &amp; Gaps</strong><small>Monitoring coverage</small></span></a>
-              <a class="module-link" href="#monitor/observability" data-monitor-section="observability" data-desc="Service health, throughput and pipeline observability metrics."><span class="module-num">18</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-activity"/></svg></span><span class="module-text"><strong>Observability</strong><small>Metrics &amp; health</small></span></a>
-              <a class="module-link" href="#monitor/pushprotection" data-monitor-section="pushprotection" data-desc="Pre-commit and push protection controls for developers."><span class="module-num">19</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-git-commit"/></svg></span><span class="module-text"><strong>Push Protection</strong><small>Pre-push controls</small></span></a>
-              <a class="module-link" href="#monitor/clients" data-monitor-section="clients" data-desc="Mobile app and browser extension client registrations."><span class="module-num">20</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-smartphone"/></svg></span><span class="module-text"><strong>Mobile &amp; Extension</strong><small>Client apps</small></span></a>
-              <a class="module-link" href="#monitor/devops" data-monitor-section="devops" data-desc="CI/CD pipeline, API and SOC operational tooling."><span class="module-num">21</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-cpu"/></svg></span><span class="module-text"><strong>CI/CD · API · SOC</strong><small>Pipeline &amp; ops tooling</small></span></a>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Recent Monitor Findings (Live)</h3>
+              <span class="muted">Latest findings from monitor APIs</span>
             </div>
-          </div>
-
-          <div class="module-group" data-group="administration">
-            <div class="module-group-head"><span class="module-group-num">03</span><h4>Administration</h4><span class="module-group-count">5 modules · govern &amp; report</span></div>
-            <div class="module-grid">
-              <a class="module-link" href="#monitor/users" data-monitor-section="users" data-desc="Monitored developer users and GitHub handle verification."><span class="module-num">22</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-users"/></svg></span><span class="module-text"><strong>Users</strong><small>Monitored users</small></span></a>
-              <a class="module-link" href="#monitor/offboarded" data-monitor-section="offboarded" data-desc="Offboarded identities and residual access tracking."><span class="module-num">23</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-user-minus"/></svg></span><span class="module-text"><strong>Offboarded</strong><small>Offboarding tracking</small></span></a>
-              <a class="module-link" href="#monitor/settings" data-monitor-section="settings" data-desc="Monitor alerting, scanning and integration settings."><span class="module-num">24</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-settings"/></svg></span><span class="module-text"><strong>Settings</strong><small>Monitor configuration</small></span></a>
-              <a class="module-link" href="#monitor/compliance" data-monitor-section="compliance" data-desc="Compliance report generation and control mapping."><span class="module-num">25</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-badge-check"/></svg></span><span class="module-text"><strong>Compliance</strong><small>Reports &amp; controls</small></span></a>
-              <a class="module-link" href="#monitor/pdfcoverage" data-monitor-section="pdfcoverage" data-desc="Feature cross-check and PDF coverage reporting."><span class="module-num">26</span><span class="module-icon"><svg class="icon" width="15" height="15"><use href="#i-file-check"/></svg></span><span class="module-text"><strong>Feature Cross-Check</strong><small>PDF coverage</small></span></a>
+            <div class="table-wrap">
+              <table class="monitor-table">
+                <thead>
+                  <tr><th>Severity</th><th>Rule</th><th>Repository</th><th>File</th><th>Status</th></tr>
+                </thead>
+                <tbody id="monitorFindingsBody">
+                  <tr><td colspan="5" class="empty">Loading findings…</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
-            <h3>Recent Monitor Findings (Live)</h3>
-            <span class="muted">Latest findings from monitor APIs</span>
-          </div>
-          <div class="table-wrap">
-            <table class="monitor-table">
-              <thead>
-                <tr><th>Severity</th><th>Rule</th><th>Repository</th><th>File</th><th>Status</th></tr>
-              </thead>
-              <tbody id="monitorFindingsBody">
-                <tr><td colspan="5" class="empty">Loading findings…</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <!-- Sub-category launcher grid (filled by JS from the module registry) -->
+        <div id="saGrid-monitor" class="module-group"></div>
+        <!-- Inline module sub-views (filled by JS; no iframes, no separate pages) -->
+        <div id="saModules-monitor"></div>
       </section>
+
+      <!-- ============================================================
+           VIEW: Response (incidents & remediation - merged from Monitor)
+           ============================================================ -->
+      <section id="response" class="section" data-view-title="Response" data-view-sub="Incidents &amp; remediation - campaigns, SLA/on-call, remediation, alert suppression, credential rotation, post-incident reviews. All inline.">
+        <div class="view-toolbar">
+          <p class="hint">Containment and recovery workflows merged from the Monitor workspace - every sub-category opens inline below, no separate pages.</p>
+        </div>
+        <div id="saGrid-response" class="module-group"></div>
+        <div id="saModules-response"></div>
+      </section>
+
+      <!-- ============================================================
+           VIEW: Governance (audit, evidence, compliance, NHI - merged)
+           ============================================================ -->
+      <section id="governance" class="section" data-view-title="Governance" data-view-sub="Audit trail, evidence &amp; SBOM, compliance reporting and NHI governance. All inline.">
+        <div class="view-toolbar">
+          <p class="hint">Prove-it workflows merged from the Monitor workspace - audit, evidence, compliance reports and machine-identity governance in one place.</p>
+        </div>
+        <div id="saGrid-governance" class="module-group"></div>
+        <div id="saModules-governance"></div>
+      </section>
+
 
       <!-- ============================================================
            VIEW: Features
@@ -359,6 +356,7 @@
           <button class="tab active" data-feature-tab="access">Access features</button>
           <button class="tab" data-feature-tab="product">Product catalogue</button>
           <button class="tab" data-feature-tab="roles">Roles</button>
+          <button class="tab" data-feature-tab="crosscheck">Cross-Check</button>
         </div>
         <div id="featureAccessPanel">
           <div class="table-wrap">
@@ -394,6 +392,30 @@
             <div class="empty">Loading roles…</div>
           </div>
         </div>
+        <div id="featureCrosscheckPanel" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Feature Cross-Check</h3>
+              <span class="muted">Merged from Monitor module 26 - master switch vs role defaults vs implementation, side by side</span>
+              <div class="row-actions">
+                <button class="btn small" id="refreshCrosscheckBtn" type="button">
+                  <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+                  Refresh
+                </button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Feature</th><th>Category</th><th>Master switch</th><th>Role defaults</th><th>Verdict</th></tr>
+                </thead>
+                <tbody id="crosscheckBody">
+                  <tr><td colspan="5" class="empty">Loading cross-check…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ============================================================
@@ -403,6 +425,11 @@
         <div class="view-toolbar">
           <p class="hint">Create accounts, assign a role (viewer / analyst / editor / admin / api) and grant or deny individual features. Tokens are shown once. Grants are enforced by the API — a direct port link bypasses only the dashboard-level gate.</p>
         </div>
+        <div class="tabs" id="userTabs">
+          <button class="tab active" data-user-tab="accounts">Accounts</button>
+          <button class="tab" data-user-tab="offboarded">Offboarded</button>
+        </div>
+        <div id="userAccountsTab">
         <div class="panel" id="userFormPanel">
           <div class="panel-head">
             <h3 id="userFormTitle">Create user</h3>
@@ -444,6 +471,31 @@
             </tbody>
           </table>
         </div>
+        </div><!-- /userAccountsTab -->
+        <div id="userOffboardedTab" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Offboarded Identities</h3>
+              <span class="muted">Merged from Monitor module 23 - residual-access tracking, reactivate when someone returns</span>
+              <div class="row-actions">
+                <button class="btn small" id="refreshOffboardedBtn" type="button">
+                  <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+                  Refresh
+                </button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>User</th><th>GitHub</th><th>Department</th><th>Status</th><th>Residual Access</th><th>Last Seen</th></tr>
+                </thead>
+                <tbody id="offboardedBody">
+                  <tr><td colspan="6" class="empty">Loading offboarded identities…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- ============================================================
@@ -468,12 +520,35 @@
       <!-- ============================================================
            VIEW: Settings
            ============================================================ -->
-      <section id="settings" class="section" data-view-title="Platform Settings" data-view-sub="Gateway, alerting, detection and compliance settings.">
+      <section id="settings" class="section" data-view-title="Settings" data-view-sub="Platform settings, integrations and delivery channels - merged with the Monitor workspace settings.">
         <div class="view-toolbar">
-          <p class="hint">Gateway, alerting, detection and compliance settings in one place. Saved to <code>data/dashboard_settings.json</code>.</p>
+          <p class="hint">Gateway, alerting, detection and compliance settings in one place. Saved to <code>data/dashboard_settings.json</code>. Monitor's former standalone settings/integrations live here - no separate settings in Monitor.</p>
         </div>
-        <div class="cards" id="settingsCards">
-          <div class="empty">Loading settings…</div>
+        <div class="tabs" id="settingsTabs">
+          <button class="tab active" data-settings-tab="platform">Platform</button>
+          <button class="tab" data-settings-tab="integrations">Integrations</button>
+        </div>
+        <div id="settingsPlatformTab">
+          <div class="cards" id="settingsCards">
+            <div class="empty">Loading settings…</div>
+          </div>
+        </div>
+        <div id="settingsIntegrationsTab" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Integrations</h3>
+              <span class="muted">Merged from Monitor module 12 - SIEM, ticketing, webhooks and delivery channels</span>
+              <div class="row-actions">
+                <button class="btn small" id="refreshIntegrationsBtn" type="button">
+                  <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+                  Refresh
+                </button>
+              </div>
+            </div>
+            <div class="cards" id="integrationsCards">
+              <div class="empty">Loading integrations…</div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -592,6 +667,21 @@
         </div>
         <div class="cards" id="serviceCards">
           <div class="empty">Loading services…</div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="panel-head">
+            <h3>Client &amp; Pipeline</h3>
+            <span class="muted">Merged from Monitor modules 20-21 - mobile/extension clients and CI/CD · API · SOC tooling</span>
+            <div class="row-actions">
+              <button class="btn small" id="refreshClientsBtn" type="button">
+                <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+                Refresh
+              </button>
+            </div>
+          </div>
+          <div class="cards" id="clientPipelineCards">
+            <div class="empty">Loading client &amp; pipeline status…</div>
+          </div>
         </div>
       </section>
 
