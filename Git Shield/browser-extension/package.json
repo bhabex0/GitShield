@@ -1,0 +1,13 @@
+{
+  "name": "gitshield-browser-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dependency-free GitShield browser extension build and validation scripts",
+  "scripts": {
+    "check": "node --check shared.js && node --check background.js && node --check content-script.js && node --check popup.js && node --check options.js && node --check scripts/build.js && node --check scripts/validate.js && node --check scripts/test-api.js && node scripts/validate.js",
+    "test": "node scripts/test-api.js",
+    "build:chrome": "node scripts/build.js chrome",
+    "build:firefox": "node scripts/build.js firefox",
+    "build": "npm run build:chrome && npm run build:firefox"
+  }
+}

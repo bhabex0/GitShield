@@ -1,0 +1,103 @@
+{{- if .Values.scanner.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "gitshield.fullname" . }}-scan
+  labels:
+    {{- include "gitshield.labels" . | nindent 4 }}
+    component: scan-cron
+spec:
+  schedule: {{ .Values.scanner.schedule | quote }}
+  concurrencyPolicy: {{ .Values.scanner.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.scanner.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.scanner.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      backoffLimit: {{ .Values.scanner.backoffLimit }}
+      template:
+        metadata:
+          labels:
+            {{- include "gitshield.labels" . | nindent 12 }}
+            component: scan-cron
+          {{- with .Values.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.serviceAccount.create .Values.serviceAccount.name }}
+          serviceAccountName: {{ include "gitshield.serviceAccountName" . }}
+          {{- end }}
+          automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+          restartPolicy: OnFailure
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: scan
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "src.main", "--config", "/app/src/config.example.yaml"]
+              envFrom:
+                - secretRef:
+                    name: {{ include "gitshield.fullname" . }}-secrets
+              env:
+                {{- range $key, $value := .Values.env }}
+                - name: {{ $key | quote }}
+                  valueFrom:
+                    configMapKeyRef:
+                      name: {{ include "gitshield.fullname" $ }}-config
+                      key: {{ $key }}
+                {{- end }}
+              resources:
+                {{- toYaml .Values.resources.scanner | nindent 16 }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+                - name: logs
+                  mountPath: /app/logs
+                - name: reports
+                  mountPath: /app/reports
+                - name: tmp
+                  mountPath: /tmp
+                - name: config
+                  mountPath: /app/src/config.example.yaml
+                  subPath: config.yaml
+                  readOnly: true
+          volumes:
+            - name: data
+              {{- if .Values.persistence.enabled }}
+              persistentVolumeClaim:
+                claimName: {{ include "gitshield.pvcName" . }}
+              {{- else }}
+              emptyDir: {}
+              {{- end }}
+            - name: logs
+              emptyDir: {}
+            - name: reports
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+            - name: config
+              configMap:
+                name: {{ include "gitshield.fullname" . }}-config
+                items:
+                  - key: config.yaml
+                    path: config.yaml
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

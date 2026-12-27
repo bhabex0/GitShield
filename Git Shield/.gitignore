@@ -49,3 +49,30 @@ vapt_report/
 data/vault/
 *.vault.key
 secrets/
+
+# --- Migration-era additions (2026-12-26 full-project audit) ---
+# Virtualenvs / deps / build artifacts
+.venv/
+node_modules/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+coverage/
+htmlcov/
+# Real environment files (prod.env etc). NOTE: .env.example stays tracked.
+*.env
+# Runtime state: databases, vault, quarantine, generated reports/feeds
+data/
+logs/
+backups/
+reports/
+scheduled_reports/
+policy_data/
+# Heavy binaries & downloaded demo trees at project root
+/slides/
+/*.pdf
+/s9_now.png
+github-leak-demo-main/
+*.failover_*

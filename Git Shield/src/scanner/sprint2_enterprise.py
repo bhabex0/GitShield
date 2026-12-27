@@ -500,12 +500,20 @@ class ArgoCDSync:
             cmd = [self.argocd_path, 'login', self.server]
             if self.insecure:
                 cmd.append('--insecure')
+            # H31: credentials were passed as argv (--auth-token /
+            # --username --password) - visible in every process listing.
+            # ArgoCD reads ARGOCD_AUTH_TOKEN / ARGOCD_AUTH_USERNAME from the
+            # environment; the password goes through stdin (prompt), never argv.
+            env = None
+            stdin_data = None
             if self.auth_token:
-                cmd.extend(['--auth-token', self.auth_token])
+                env = {**os.environ, 'ARGOCD_AUTH_TOKEN': self.auth_token}
             elif self.config.get('username') and self.config.get('password'):
-                cmd.extend(['--username', self.config['username'], '--password', self.config['password']])
-            
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+                env = {**os.environ, 'ARGOCD_AUTH_USERNAME': self.config['username']}
+                stdin_data = self.config['password']
+
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=30,
+                                    env=env, input=stdin_data)
             return result.returncode == 0
         except Exception as e:
             logger.error(f"ArgoCD login error: {e}")

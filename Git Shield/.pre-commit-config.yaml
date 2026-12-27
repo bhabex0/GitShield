@@ -1,0 +1,10 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gitshield-staged-secret-scan
+        name: GitShield staged secret scan (offline)
+        entry: python "Git Shield/scripts/gitshield_pre_commit.py"
+        language: system
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]

@@ -196,6 +196,25 @@ class AdvancedDetector:
 
         return round(max(0.0, min(1.0, confidence)), 2)
 
+    # Review item H25: the auxiliary pattern [A-Za-z0-9/+=]{20,} also matches
+    # 40-char git commit SHAs (hex is a subset of the class), so any SHA near
+    # the words "token"/"secret"/"aws key" fired ADV-COMP-010/011 at
+    # high/critical confidence. Auxiliary candidates must now be whole tokens
+    # (not word-internal fragments) and must not be hash-shaped pure-hex
+    # strings of 32-63 chars (SHA-1, bare UUIDs, checksums). 64+ hex chars
+    # stay eligible - SHA-256-style values are plausible secrets.
+    _AUX_HEX_RE = re.compile(r"[0-9a-fA-F]+")
+
+    @classmethod
+    def _aux_candidate_ok(cls, value: str, text: str, start: int, end: int) -> bool:
+        if start > 0 and text[start - 1].isalnum():
+            return False  # word-internal fragment
+        if end < len(text) and text[end].isalnum():
+            return False  # word-internal fragment
+        if 32 <= len(value) <= 63 and cls._AUX_HEX_RE.fullmatch(value):
+            return False  # hash-shaped, not credential-shaped
+        return True
+
     def _run_composite_rules(self, text: str, file_path: str) -> list[AdvancedFinding]:
         """Run composite rules (primary + auxiliary within proximity)."""
         findings: list[AdvancedFinding] = []
@@ -210,7 +229,10 @@ class AdvancedDetector:
                 # Look for auxiliary pattern within proximity
                 search_start = max(0, primary_match.start() - rule.proximity)
                 search_end = min(len(text), primary_match.end() + rule.proximity)
-                aux_matches = list(aux_re.finditer(text, search_start, search_end))
+                aux_matches = [
+                    m for m in aux_re.finditer(text, search_start, search_end)
+                    if self._aux_candidate_ok(m.group(0), text, m.start(), m.end())
+                ]
 
                 if aux_matches:
                     evidence = primary_match.group(0)

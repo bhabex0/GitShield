@@ -1,0 +1,462 @@
+# Security Audit Service Configuration
+# All secrets should be provided via environment variables or secret manager
+
+app:
+  name: "security-audit-service"
+  version: "1.0.0"
+  environment: "production"  # development, staging, production
+  host: "0.0.0.0"
+  port: 8080
+  log_level: "info"
+  log_format: "json"
+
+# GitHub/GitLab API Configuration
+github:
+  app_id: "${GITHUB_APP_ID}"
+  private_key_path: "${GITHUB_PRIVATE_KEY_PATH}"
+  webhook_secret: "${GITHUB_WEBHOOK_SECRET}"
+  api_base_url: "https://api.github.com"
+  webhook_endpoint: "/webhooks/github"
+  # Events to subscribe to (only first-party authenticated events)
+  events:
+    - "repository"
+    - "organization"
+    - "member"
+    - "team"
+    - "deployment"
+    - "deployment_status"
+    - "secret_scanning_alert"
+    - "secret_scanning_alert_location"
+    - "dependabot_alert"
+    - "code_scanning_alert"
+    - "branch_protection_rule"
+    - "workflow_job"
+    - "workflow_run"
+    - "audit_log"  # GitHub Enterprise only
+
+gitlab:
+  app_id: "${GITLAB_APP_ID}"
+  secret: "${GITLAB_SECRET}"
+  webhook_secret: "${GITLAB_WEBHOOK_SECRET}"
+  api_base_url: "https://gitlab.com/api/v4"
+  webhook_endpoint: "/webhooks/gitlab"
+  events:
+    - "push_events"
+    - "tag_push_events"
+    - "merge_requests_events"
+    - "repository_update_events"
+    - "member_events"
+    - "pipeline_events"
+    - "deployment_events"
+
+# Identity Provider Configuration (OIDC/SAML)
+identity_provider:
+  type: "oidc"  # oidc, saml, ldap
+  issuer: "${IDP_ISSUER}"
+  client_id: "${IDP_CLIENT_ID}"
+  client_secret: "${IDP_CLIENT_SECRET}"
+  redirect_uri: "${IDP_REDIRECT_URI}"
+  scopes:
+    - "openid"
+    - "profile"
+    - "email"
+    - "groups"
+  roles_claim: "groups"
+  admin_groups:
+    - "security-audit-admins"
+  auditor_groups:
+    - "security-audit-auditors"
+
+# Webhook Security
+webhook_security:
+  # HMAC-SHA256 signature verification (GitHub/GitLab)
+  verify_signatures: true
+  signature_header_github: "X-Hub-Signature-256"
+  signature_header_gitlab: "X-Gitlab-Token"
+  # Timestamp validation (prevent replay attacks)
+  max_timestamp_drift_seconds: 300
+  # Rate limiting per IP/source
+  rate_limit:
+    enabled: true
+    requests_per_minute: 100
+    burst: 20
+  # IP processing (ephemeral, privacy-preserving)
+  ip_handling:
+    enabled: true
+    mode: "rotating_salt_hash"  # "truncate", "rotating_salt_hash", "none"
+    salt_rotation_hours: 24
+    truncation_bits: 16  # For IPv4: keep first 16 bits, for IPv6: first 64 bits
+
+# Threat Detection Configuration
+detection:
+  # High-volume download detection
+  high_volume_download:
+    enabled: true
+    threshold_mb_per_minute: 100
+    window_minutes: 5
+    alert_on_threshold: true
+  
+  # Repeated authentication failures
+  repeated_auth_failures:
+    enabled: true
+    threshold: 5
+    window_minutes: 15
+    lockout_minutes: 30
+  
+  # Unauthorized access attempts
+  unauthorized_access:
+    enabled: true
+    threshold: 3
+    window_minutes: 10
+  
+  # Suspicious token usage
+  suspicious_token_usage:
+    enabled: true
+    # Detect tokens used from unusual locations/IPs
+    geo_anomaly_detection: false  # Disabled per privacy requirements
+    # Detect tokens used at unusual times
+    time_anomaly_detection: true
+    # Detect token reuse across multiple repos
+    cross_repo_token_reuse: true
+  
+  # Secret exposure detection
+  secret_exposure:
+    enabled: true
+    # Patterns for common secret types
+    patterns:
+      - name: "aws_access_key"
+        regex: "AKIA[0-9A-Z]{16}"
+      - name: "aws_secret_key"
+        regex: "(?i)aws(.{0,20})?(secret|access).{0,5}['\"][0-9a-zA-Z/+]{40}['\"]"
+      - name: "github_token"
+        regex: "gh[ps]_[a-zA-Z0-9]{36}"
+      - name: "generic_api_key"
+        regex: "(?i)(api|secret|key|token).{0,10}['\"][a-zA-Z0-9_-]{20,}['\"]"
+      - name: "private_key"
+        regex: "-----BEGIN (RSA|EC|DSA|OPENSSH) PRIVATE KEY-----"
+      - name: "slack_token"
+        regex: "xox[baprs]-[0-9a-zA-Z]{10,48}"
+      - name: "generic_secret"
+        regex: "(?i)(password|secret|key|token).{0,10}[:=][\"']?[a-zA-Z0-9+/=]{20,}"
+
+# Alerting Configuration
+alerts:
+  slack:
+    enabled: true
+    webhook_url: "${SLACK_WEBHOOK_URL}"
+    channel: "#security-alerts"
+    username: "Security Audit Bot"
+    icon_emoji: ":shield:"
+    # Alert severity routing
+    critical_channel: "#security-critical"
+    warning_channel: "#security-warnings"
+  
+  teams:
+    enabled: true
+    webhook_url: "${TEAMS_WEBHOOK_URL}"
+    # Adaptive card template
+  
+  email:
+    enabled: true
+    smtp_host: "${SMTP_HOST}"
+    smtp_port: 587
+    smtp_username: "${SMTP_USERNAME}"
+    smtp_password: "${SMTP_PASSWORD}"
+    from_address: "security-audit@company.com"
+    from_name: "Security Audit Service"
+    recipients:
+      - "security-team@company.com"
+    # TLS required
+    use_tls: true
+  
+  # Alert deduplication
+  deduplication:
+    enabled: true
+    window_minutes: 60
+    # Group similar alerts
+    group_by: ["event_type", "repository", "actor"]
+
+# Storage Configuration
+storage:
+  # Primary database (PostgreSQL recommended)
+  database:
+    type: "postgresql"
+    host: "${DB_HOST}"
+    port: 5432
+    database: "${DB_NAME}"
+    username: "${DB_USER}"
+    password: "${DB_PASSWORD}"
+    ssl_mode: "require"
+    pool_size: 20
+    max_overflow: 10
+  
+  # Encryption at rest
+  encryption:
+    enabled: true
+    # Use AES-256-GCM for field-level encryption
+    algorithm: "AES-256-GCM"
+    # Key rotation
+    key_rotation_days: 90
+    # Master key from KMS/HSM
+    master_key_id: "${KMS_MASTER_KEY_ID}"
+  
+  # Audit log storage (append-only)
+  audit_log:
+    table: "audit_logs"
+    # Immutable after write
+    immutable: true
+    # Retention
+    retention_days: 30
+    # Partition by month for performance
+    partitioning: "monthly"
+  
+  # Backup configuration
+  backup:
+    enabled: true
+    schedule: "0 2 * * *"  # Daily at 2 AM
+    retention_days: 90
+    encryption: true
+    destination: "s3://${BACKUP_BUCKET}/security-audit/"
+
+# RBAC Configuration
+rbac:
+  # Roles
+  roles:
+    admin:
+      description: "Full administrative access"
+      permissions:
+        - "audit:read"
+        - "audit:write"
+        - "audit:delete"
+        - "config:read"
+        - "config:write"
+        - "alerts:read"
+        - "alerts:write"
+        - "users:read"
+        - "users:write"
+        - "audit_logs:read"
+        - "config:audit"
+    
+    auditor:
+      description: "Read-only audit access"
+      permissions:
+        - "audit:read"
+        - "alerts:read"
+        - "audit_logs:read"
+    
+    viewer:
+      description: "Limited read access"
+      permissions:
+        - "audit:read"
+        - "alerts:read"
+    
+    webhook_processor:
+      description: "Webhook ingestion only"
+      permissions:
+        - "audit:write"
+  
+  # Default role for new users
+  default_role: "viewer"
+  
+  # Session management
+  session:
+    timeout_minutes: 60
+    idle_timeout_minutes: 15
+    max_concurrent_sessions: 3
+
+# Privacy & Data Protection
+privacy:
+  # Data minimization - only collect required fields
+  data_minimization: true
+  
+  # Fields explicitly prohibited from collection
+  prohibited_fields:
+    - "device_fingerprint"
+    - "browser_fingerprint"
+    - "canvas_fingerprint"
+    - "audio_fingerprint"
+    - "geolocation_latitude"
+    - "geolocation_longitude"
+    - "geolocation_accuracy"
+    - "isp"
+    - "asn"
+    - "organization"
+    - "connection_type"
+    - "vpn_detected"
+    - "tor_detected"
+    - "proxy_detected"
+    - "user_agent_string"  # Only store parsed components if needed
+    - "screen_resolution"
+    - "timezone_offset"
+    - "language"
+    - "platform"
+    - "cookie_enabled"
+    - "dnt_header"
+    - "battery_status"
+    - "memory_info"
+    - "cpu_cores"
+  
+  # IP address handling
+  ip_handling:
+    mode: "rotating_salt_hash"  # "truncate", "rotating_salt_hash", "none"
+    salt_rotation_hours: 24
+    truncation:
+      ipv4_prefix_bits: 16  # Store only first 16 bits (e.g., 192.168.x.x)
+      ipv6_prefix_bits: 64  # Store only first 64 bits
+    salt_storage:
+      type: "ephemeral"  # In-memory only, rotated
+      rotation_hours: 24
+  
+  # Data subject rights
+  data_subject_rights:
+    access_request: true
+    deletion_request: true
+    portability: true
+    restriction: true
+    objection: true
+  
+  # Employee/user notices
+  notices:
+    enabled: true
+    template: "privacy_notice.md"
+    languages:
+      - "en"
+  
+  # Retention and deletion
+  retention:
+    default_days: 30
+    configurable: true
+    max_retention_days: 365
+    # Automated deletion
+    auto_delete_enabled: true
+    deletion_schedule: "0 3 * * *"  # Daily at 3 AM
+    # Verification before deletion
+    deletion_verification: true
+
+# Encryption Configuration
+encryption:
+  # In-transit
+  tls:
+    min_version: "1.3"
+    cipher_suites:
+      - "TLS_AES_256_GCM_SHA384"
+      - "TLS_CHACHA20_POLY1305_SHA256"
+    cert_file: "${TLS_CERT_FILE}"
+    key_file: "${TLS_KEY_FILE}"
+  
+  # At-rest (field-level)
+  field_encryption:
+    enabled: true
+    algorithm: "AES-256-GCM"
+    key_derivation: "PBKDF2"
+    iterations: 100000
+    # Fields to encrypt
+    encrypted_fields:
+      - "request_body"
+      - "response_body"
+      - "headers"
+      - "ip_hash"
+      - "user_agent_hash"
+
+# Rate Limiting
+rate_limiting:
+  # Global rate limits
+  global:
+    requests_per_second: 1000
+    burst: 200
+  
+  # Per-endpoint limits
+  endpoints:
+    "/webhooks/github":
+      requests_per_minute: 500
+      burst: 100
+    "/webhooks/gitlab":
+      requests_per_minute: 500
+      burst: 100
+    "/api/v1/audit":
+      requests_per_minute: 200
+      burst: 50
+    "/api/v1/alerts":
+      requests_per_minute: 100
+      burst: 20
+  
+  # Per-user limits (authenticated)
+  per_user:
+    requests_per_minute: 100
+    burst: 20
+
+# Monitoring & Observability
+monitoring:
+  metrics:
+    enabled: true
+    endpoint: "/metrics"
+    port: 9090
+  
+  health_check:
+    enabled: true
+    endpoint: "/health"
+    # Deep checks
+    checks:
+      - database
+      - redis
+      - kms
+      - webhook_endpoints
+  
+  tracing:
+    enabled: true
+    sampler: "probabilistic"
+    rate: 0.1
+    exporter: "jaeger"
+    endpoint: "${JAEGER_ENDPOINT}"
+
+# Testing Configuration
+testing:
+  # Test database
+  test_database:
+    type: "sqlite"
+    path: ":memory:"
+  
+  # Mock external services
+  mock_external_services: true
+  
+  # Test data
+  fixtures_path: "tests/fixtures"
+  
+  # Coverage requirements
+  coverage:
+    minimum: 80
+    exclude:
+      - "tests/*"
+      - "*/migrations/*"
+
+# Deployment
+deployment:
+  docker:
+    base_image: "python:3.12-slim"
+    port: 8080
+    health_check:
+      path: "/health"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  
+  kubernetes:
+    namespace: "security-audit"
+    replicas: 3
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+      limits:
+        cpu: "1000m"
+        memory: "1Gi"
+    autoscaling:
+      enabled: true
+      min_replicas: 3
+      max_replicas: 10
+      target_cpu_utilization: 70
+  
+  # Secrets management
+  secrets:
+    backend: "kubernetes"  # vault, kubernetes, aws-secrets-manager
+    auto_reload: true

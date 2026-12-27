@@ -1,0 +1,45 @@
+# git-shield-audit anomaly rules.
+# Editable without code changes. Restart the service after editing.
+#
+# Supported condition tokens (matched as substrings):
+#   forced == true        -> push webhook forced field is true
+#   files_changed > 100   -> pull_request files_changed > 100
+#   new_account           -> account_age_days < 7 (set by client agent / enricher)
+#   missing_fields        -> payload missing actor / repo / ref
+#
+# Severity routing:
+#   LOW  -> log only
+#   MED  -> Slack
+#   HIGH -> Slack + Teams + Email
+#   CRIT -> Slack + Teams + Email + SMS (Twilio)
+
+rules:
+  - name: force-push to protected branch
+    event: push
+    condition: forced == true
+    severity: HIGH
+
+  - name: pull request with > 100 files changed
+    event: pull_request
+    condition: files_changed > 100
+    severity: MED
+
+  - name: new account (< 7 days) pushing to repo
+    event: push
+    condition: new_account
+    severity: HIGH
+
+  - name: repository made public (exposure)
+    event: public
+    condition: missing_fields
+    severity: CRIT
+
+  - name: branch protection bypass (force push)
+    event: push
+    condition: forced == true
+    severity: CRIT
+
+  - name: webhook payload missing expected fields
+    event: push
+    condition: missing_fields
+    severity: MED

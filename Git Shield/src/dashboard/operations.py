@@ -1299,6 +1299,28 @@ def register_operations(app, get_db_connection) -> None:
         username = str(body.get("github_username") or "").strip().lower()
         if not username:
             raise HTTPException(status_code=400, detail="github_username is required")
+        # Review item H19: enforce the consent model the docstring promises.
+        # Previously ANY analyst could track ANY GitHub username - only
+        # approved, active monitored users may be collected.
+        _conn_check = conn_ops()
+        try:
+            _approved = _conn_check.execute(
+                """SELECT 1 FROM monitored_users
+                   WHERE lower(github_username) = ?
+                     AND lower(COALESCE(status, '')) IN ('active', 'approved')
+                   LIMIT 1""",
+                (username,),
+            ).fetchone()
+        finally:
+            _conn_check.close()
+        if not _approved:
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    f"'{username}' is not an approved active monitored user - "
+                    "add and approve them under Users before collecting activity"
+                ),
+            )
         token = os.getenv("GITHUB_TOKEN") or os.getenv("GITHUB_API_TOKEN") or ""
         from ..scanner.github_client import GitHubClient
         client = GitHubClient(token=token or None)

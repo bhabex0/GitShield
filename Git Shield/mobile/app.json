@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "GitShield Mobile",
+    "slug": "gitshield-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f1f5f9",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gitshield.mobile"
+    },
+    "android": {
+      "package": "com.gitshield.mobile"
+    },
+    "extra": {
+      "apiBaseUrl": "http://127.0.0.1:8080"
+    }
+  }
+}

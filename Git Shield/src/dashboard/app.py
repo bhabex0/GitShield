@@ -156,7 +156,12 @@ async def csrf_protect_middleware(request, call_next):
     return await call_next(request)
 
 
-app = FastAPI(title="GitShield - Data Leakage Monitor", version="0.2.0")
+try:  # single source of truth: src/__init__.__version__
+    from .. import __version__ as _GITSHIELD_VERSION
+except ImportError:  # pragma: no cover - flat-import fallbacks
+    _GITSHIELD_VERSION = "0.2.0"
+
+app = FastAPI(title="GitShield - Data Leakage Monitor", version=_GITSHIELD_VERSION)
 
 
 # The Super Admin decides which features an account may use; this middleware
@@ -2395,19 +2400,33 @@ def correlate_dark_web_alerts(body: dict | None = None, current_user: dict = Dep
                 metadata = {}
             if not isinstance(metadata, dict):
                 metadata = {}
-            candidates: list[str] = []
+            # Review item H5: correlation reasons used to persist the raw
+            # matched value (up to 80 chars - including api_key/password
+            # metadata) into dark_web_correlations.reason, which
+            # /api/dark-web/alerts exposes to any viewer. Reasons now carry
+            # the SOURCE FIELD NAME + a short one-way digest instead of the
+            # value itself; the raw value is only used in-memory for matching.
+            candidates: list[tuple[str, str]] = []
             for key in ("email", "github_username", "username", "domain", "file_hash",
                         "sha256", "indicator_value", "indicator", "api_key", "password"):
                 value = metadata.get(key)
                 if isinstance(value, str) and len(value.strip()) >= 4:
-                    candidates.append(value.strip())
+                    candidates.append((key, value.strip()))
             if alert_dict.get("indicator_value_redacted"):
                 redacted = str(alert_dict["indicator_value_redacted"]).replace("*", "").strip()
                 if len(redacted) >= 6:
-                    candidates.append(redacted)
-            candidates = list(dict.fromkeys(candidates))
+                    candidates.append(("indicator_value_redacted", redacted))
+            _seen_values: set[str] = set()
+            candidates = [(k, v) for k, v in candidates
+                          if v not in _seen_values and not _seen_values.add(v)]
+
+            def _correlation_reason(kind: str, key: str, value: str) -> str:
+                digest = hashlib.sha256(
+                    value.encode("utf-8", errors="replace")).hexdigest()[:12]
+                return f"{kind}:{key}:sha256:{digest}"
+
             alert_created = 0
-            for value in candidates[:10]:
+            for key, value in candidates[:10]:
                 like = f"%{value}%"
                 monitor_rows = conn.execute(
                     """SELECT id FROM monitored_users
@@ -2426,7 +2445,7 @@ def correlate_dark_web_alerts(body: dict | None = None, current_user: dict = Dep
                             dark_web_alert_id=alert_dict["id"],
                             finding_id=None,
                             monitored_user_id=user_row["id"],
-                            reason=f"identity_match:{value[:80]}",
+                            reason=_correlation_reason("identity_match", key, value),
                         ):
                             alert_created += 1
                     for finding_row in finding_rows:
@@ -2435,7 +2454,7 @@ def correlate_dark_web_alerts(body: dict | None = None, current_user: dict = Dep
                             dark_web_alert_id=alert_dict["id"],
                             finding_id=finding_row["id"],
                             monitored_user_id=user_row["id"],
-                            reason=f"identity_match:{value[:80]}",
+                            reason=_correlation_reason("identity_match", key, value),
                         ):
                             alert_created += 1
                 finding_rows = conn.execute(
@@ -2451,7 +2470,7 @@ def correlate_dark_web_alerts(body: dict | None = None, current_user: dict = Dep
                         dark_web_alert_id=alert_dict["id"],
                         finding_id=finding_row["id"],
                         monitored_user_id=finding_row["monitored_user_id"],
-                        reason=f"indicator_match:{value[:80]}",
+                        reason=_correlation_reason("indicator_match", key, value),
                     ):
                         alert_created += 1
             if alert_created:
@@ -5242,6 +5261,20 @@ async def enterprise_sprint3_fips_decrypt(
         raise HTTPException(status_code=500, detail=f"FIPS decrypt failed: {str(e)}")
 
 
+def _mask_tenant_keys(keys) -> dict:
+    """Review item H10: tenant API keys are served in full ONCE (creation);
+    every later read returns masked identifiers only."""
+    if isinstance(keys, dict):
+        items = list(keys.items())
+    else:
+        items = [(str(i), k) for i, k in enumerate(keys or [])]
+    out = {}
+    for name, key in items:
+        key = str(key or "")
+        out[str(name)] = (key[:4] + "\u2026" + key[-4:]) if len(key) > 8 else "\u2022\u2022\u2022\u2022"
+    return out
+
+
 @app.post("/api/enterprise/sprint3/tenants")
 async def enterprise_sprint3_create_tenant(
     body: dict,
@@ -5264,18 +5297,22 @@ async def enterprise_sprint3_create_tenant(
         
         orchestrator = create_sprint3_enterprise_orchestrator({})
         tenant = orchestrator.create_tenant(tenant_id, name, domain, settings)
-        
+
         return {
             "status": "ok",
             "tenant": {
                 "tenant_id": tenant.tenant_id,
                 "name": tenant.name,
                 "domain": tenant.domain,
+                # Review item H10: full keys are served ONCE, at creation.
+                # List/Get responses mask them.
                 "api_keys": tenant.api_keys,
                 "settings": tenant.settings,
                 "created_at": tenant.created_at,
                 "status": tenant.status
-            }
+            },
+            "note": "API keys are shown only in this creation response; "
+                    "later reads return masked identifiers."
         }
     except HTTPException:
         raise
@@ -5292,7 +5329,7 @@ async def enterprise_sprint3_list_tenants(current_user: dict = Depends(require_a
         
         orchestrator = create_sprint3_enterprise_orchestrator({})
         tenants = orchestrator.list_tenants()
-        
+
         return {
             "status": "ok",
             "tenants": [
@@ -5300,7 +5337,7 @@ async def enterprise_sprint3_list_tenants(current_user: dict = Depends(require_a
                     "tenant_id": t.tenant_id,
                     "name": t.name,
                     "domain": t.domain,
-                    "api_keys": t.api_keys,
+                    "api_keys": _mask_tenant_keys(t.api_keys),
                     "settings": t.settings,
                     "created_at": t.created_at,
                     "status": t.status
@@ -5336,7 +5373,7 @@ async def enterprise_sprint3_get_tenant(
                 "tenant_id": tenant.tenant_id,
                 "name": tenant.name,
                 "domain": tenant.domain,
-                "api_keys": tenant.api_keys,
+                "api_keys": _mask_tenant_keys(tenant.api_keys),
                 "settings": tenant.settings,
                 "created_at": tenant.created_at,
                 "status": tenant.status
@@ -6319,15 +6356,30 @@ def register_user(body: dict, current_user: dict = Depends(require_feature("rbac
 @app.post("/api/findings/{finding_id}/triage")
 def triage_finding(finding_id: int, body: dict, current_user: dict = Depends(require_feature("findings.manage"))):
     """Triage a finding - update status."""
+    # Review item H1: the old code accepted ANY status string (no allowlist,
+    # no audit record, silent no-op for unknown ids). Align with the bulk
+    # endpoint's contract.
+    body = body or {}
+    status = str(body.get("status") or "triaged").strip().lower()
+    allowed = {"new", "triaged", "notified", "remediated", "false_positive", "reopened", "accepted_risk"}
+    if status not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid status. Use one of: {', '.join(sorted(allowed))}",
+        )
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        status = body.get("status", "triaged")
+        cursor.execute("SELECT id FROM findings WHERE id=?", (finding_id,))
+        if cursor.fetchone() is None:
+            raise HTTPException(status_code=404, detail="Finding not found")
         cursor.execute(
             "UPDATE findings SET status=?, updated_at=datetime('now') WHERE id=?",
             (status, finding_id),
         )
         conn.commit()
+        write_audit(conn, current_user.get("id", "system"), "finding_triaged",
+                    "finding", str(finding_id), {"new_status": status})
         return {"status": "ok", "finding_id": finding_id, "new_status": status}
     finally:
         conn.close()

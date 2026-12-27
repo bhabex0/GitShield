@@ -9,7 +9,7 @@ import json
 import logging
 import uuid
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Any, Optional
 from pathlib import Path
 
@@ -464,6 +464,27 @@ async def disable_custom_rule(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# Review item H16: user-supplied regexes are compiled and executed against
+# user-supplied content. A pathological pattern ((a+)+$) blocks the event
+# loop forever inside an async def. Runs are therefore isolated in a small
+# worker pool with a hard timeout, input sizes are capped, and match output
+# is bounded. (A timed-out worker thread cannot be killed mid-backtrack; the
+# pool degrades to queued-but-timed-out requests rather than hanging anyone.)
+_REGEX_TEST_POOL = None
+_REGEX_TEST_TIMEOUT_S = 5.0
+_REGEX_TEST_MAX_CONTENT = 200_000
+_REGEX_TEST_MAX_PATTERN = 2_000
+_REGEX_TEST_MAX_MATCHES = 1_000
+
+
+def _regex_test_pool():
+    global _REGEX_TEST_POOL
+    if _REGEX_TEST_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _REGEX_TEST_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="regex-test")
+    return _REGEX_TEST_POOL
+
+
 @router.post("/custom-rules/test")
 async def test_custom_rule(
     pattern: str = Body(..., embed=True),
@@ -471,15 +492,36 @@ async def test_custom_rule(
     current_user: dict = Depends(require_analyst)
 ):
     """Test a custom rule pattern against content."""
-    try:
-        import re
+    import asyncio
+    import re
+    from itertools import islice
+
+    if len(pattern or "") > _REGEX_TEST_MAX_PATTERN:
+        raise HTTPException(status_code=400,
+                            detail=f"pattern too large (max {_REGEX_TEST_MAX_PATTERN} chars)")
+    if len(content or "") > _REGEX_TEST_MAX_CONTENT:
+        raise HTTPException(status_code=413,
+                            detail=f"content too large (max {_REGEX_TEST_MAX_CONTENT} chars)")
+
+    def _run():
         compiled = re.compile(pattern, re.IGNORECASE | re.MULTILINE)
-        matches = compiled.findall(content)
+        return [m.group(0) for m in islice(compiled.finditer(content), _REGEX_TEST_MAX_MATCHES)]
+
+    try:
+        loop = asyncio.get_event_loop()
+        fut = loop.run_in_executor(_regex_test_pool(), _run)
+        matches = await asyncio.wait_for(fut, timeout=_REGEX_TEST_TIMEOUT_S)
         return {
             "matches": matches,
             "match_count": len(matches),
+            "truncated": len(matches) >= _REGEX_TEST_MAX_MATCHES,
             "valid_pattern": True
         }
+    except asyncio.TimeoutError:
+        raise HTTPException(
+            status_code=408,
+            detail=f"Pattern execution exceeded {_REGEX_TEST_TIMEOUT_S:.0f}s - "
+                   "it likely backtracks catastrophically (ReDoS). Simplify it.")
     except re.error as e:
         return {
             "matches": [],
@@ -494,14 +536,28 @@ async def export_custom_rules(
     file_path: Optional[str] = Body(None, embed=True),
     current_user: dict = Depends(require_admin)
 ):
-    """Export custom rules to file."""
+    """Export custom rules - streamed back as a download.
+
+    Review item H16: the old code wrote to a CLIENT-SUPPLIED file_path
+    (arbitrary write pivot). The parameter is now ignored for writing:
+    exports always land under ./data/custom_rules/ and are returned to the
+    caller as a file download.
+    """
     try:
         engine = get_custom_rules_engine()
-        path = file_path or f"./data/custom_rules_export_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
-        success = engine.export_rules(path)
+        export_dir = Path("./data/custom_rules")
+        export_dir.mkdir(parents=True, exist_ok=True)
+        name = f"custom_rules_export_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.json"
+        path = export_dir / name
+        success = engine.export_rules(str(path))
         if not success:
             raise HTTPException(status_code=500, detail="Export failed")
-        return {"success": True, "file_path": path}
+        from fastapi.responses import FileResponse
+        return FileResponse(
+            path,
+            media_type="application/json",
+            filename=name,
+        )
     except HTTPException:
         raise
     except Exception as e:
@@ -517,17 +573,34 @@ async def import_custom_rules(
     """Import custom rules from file."""
     try:
         engine = get_custom_rules_engine()
-        content = await file.read()
-        import_path = f"./data/custom_rules_import_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
-        
+        # Review item H16: uploads were read unbounded (memory exhaustion).
+        # 10 MB cap, streamed in chunks.
+        max_upload = 10 * 1024 * 1024
+        chunks = []
+        total = 0
+        while True:
+            chunk = await file.read(256 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_upload:
+                raise HTTPException(status_code=413,
+                                    detail=f"upload too large (max {max_upload // (1024 * 1024)} MB)")
+            chunks.append(chunk)
+        content = b"".join(chunks)
+        import_dir = Path("./data")
+        import_dir.mkdir(parents=True, exist_ok=True)
+        import_path = import_dir / f"custom_rules_import_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.json"
+
         with open(import_path, 'wb') as f:
             f.write(content)
-        
-        success = engine.import_rules(import_path)
+
+        success = engine.import_rules(str(import_path))
         if not success:
             raise HTTPException(status_code=500, detail="Import failed")
-        
-        return {"success": True, "message": "Rules imported successfully"}
+
+        return {"success": True, "message": "Rules imported successfully",
+                "bytes_received": total}
     except HTTPException:
         raise
     except Exception as e:
@@ -690,7 +763,7 @@ async def scan_secrets(
         return {
             "findings": findings,
             "total": len(findings),
-            "scan_time": datetime.utcnow().isoformat(),
+            "scan_time": datetime.now(timezone.utc).isoformat(),
         }
     except HTTPException:
         raise
@@ -781,7 +854,7 @@ async def analyze_git_history(
             "contributors": contributors,
             "file_changes": file_changes,
             "risk_score": round(risk_score, 2),
-            "scan_time": datetime.utcnow().isoformat(),
+            "scan_time": datetime.now(timezone.utc).isoformat(),
         }
     except HTTPException:
         raise
@@ -845,7 +918,7 @@ async def scan_staged_files(
             "findings": results.get("findings", []),
             "total_findings": len(results.get("findings", [])),
             "blocked": len(results.get("findings", [])) > 0,
-            "scan_time": datetime.utcnow().isoformat(),
+            "scan_time": datetime.now(timezone.utc).isoformat(),
         }
     except HTTPException:
         raise
@@ -928,37 +1001,87 @@ async def generate_compliance_report(
     request: ComplianceReportRequest,
     current_user: dict = Depends(require_admin)
 ):
-    """Generate a compliance report."""
+    """Generate a compliance report from REAL findings data.
+
+    Review item H20: this endpoint used to write a fake status:"completed"
+    report with empty findings/evidence/recommendations, polluting the
+    reports listing with paperwork that never assessed anything. It now runs
+    the real ComplianceReporter engine over the database (same engine as
+    /api/reports/generate/{framework}) and stores the genuine result.
+    """
     try:
-        # Generate report
-        report = {
-            "id": f"compliance_{request.framework}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",
-            "framework": request.framework,
-            "period_start": request.period_start,
-            "period_end": request.period_end,
-            "generated_at": datetime.utcnow().isoformat(),
-            "generated_by": current_user.get("id", "unknown"),
-            "status": "completed",
-            "summary": {
-                "total_findings": 0,
-                "critical": 0,
-                "high": 0,
-                "medium": 0,
-                "low": 0,
-            },
-            "findings": [],
-            "evidence": [],
-            "recommendations": [],
+        import sqlite3
+        from dataclasses import asdict
+        from ..scanner.compliance import ComplianceReporter
+
+        fw = str(getattr(request, "framework", "") or "gdpr").strip().lower()
+        if fw not in {"gdpr", "soc2", "hipaa"}:
+            raise HTTPException(
+                status_code=400, detail="Invalid framework. Use: gdpr, soc2, hipaa")
+
+        db_url = os.getenv("DATABASE_URL", "sqlite:///./data/gitshield.db")
+        if not db_url.startswith("sqlite:///"):
+            raise HTTPException(status_code=501,
+                                detail="Report generation requires the SQLite backend")
+        db_path = Path(db_url[len("sqlite:///"):])
+        if not db_path.is_absolute():
+            db_path = Path(__file__).resolve().parent.parent.parent / db_path
+        if not db_path.exists():
+            raise HTTPException(status_code=503,
+                                detail="Database not initialized - run DB init/migrations first")
+
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        try:
+            findings = [dict(r) for r in conn.execute("""
+                SELECT f.id, f.severity, f.status, f.rule_id, f.rule_name, f.category,
+                       f.file_path, f.file_hash_sha256, f.first_seen_at, f.last_seen_at,
+                       f.remediated_at, u.company_user_id, u.github_username, r.repo_full_name
+                FROM findings f
+                JOIN monitored_users u ON u.id = f.monitored_user_id
+                JOIN repositories r ON r.id = f.repository_id
+            """).fetchall()]
+            audit_rows = [dict(r) for r in conn.execute(
+                "SELECT event_time, actor, event_type, entity_type, entity_id, details_json "
+                "FROM audit_log ORDER BY id DESC LIMIT 500"
+            ).fetchall()]
+        finally:
+            conn.close()
+
+        period_end_dt = datetime.now(timezone.utc)
+        generators = {
+            "gdpr": "generate_gdpr_report",
+            "soc2": "generate_soc2_report",
+            "hipaa": "generate_hipaa_report",
         }
-        
-        # Save report
+        period_start = str(getattr(request, "period_start", "") or "").strip() or \
+            (period_end_dt - timedelta(days=90)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        period_end = str(getattr(request, "period_end", "") or "").strip() or \
+            period_end_dt.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+        reporter = ComplianceReporter(findings, audit_rows)
+        report = getattr(reporter, generators[fw])(period_start, period_end)
+        payload = asdict(report)
+
+        report_id = f"compliance_{fw}_{period_end_dt.strftime('%Y%m%d_%H%M%S')}"
+        payload["id"] = report_id
+        payload["framework"] = fw
+        payload["generated_by"] = current_user.get("id", "unknown")
+        payload["status"] = "completed"
+        payload["summary"] = {
+            "total_findings": payload.get("total_findings", 0),
+            "critical": payload.get("critical_findings", 0),
+            "high": payload.get("high_findings", 0),
+        }
+
         reports_dir = Path("./data/compliance_reports")
         reports_dir.mkdir(parents=True, exist_ok=True)
-        
-        report_path = reports_dir / f"{report['id']}.json"
-        report_path.write_text(json.dumps(report, indent=2))
-        
-        return report
+        report_path = reports_dir / f"{_safe_id(report_id)}.json"
+        report_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+        return payload
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Failed to generate compliance report: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1031,7 +1154,7 @@ async def create_download_tracking(
             "honeytoken": honeytoken,
             "track_anonymous": request.track_anonymous,
             "alert_on_download": request.alert_on_download,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
             "created_by": current_user.get("id", "unknown"),
             "downloads": [],
         }
@@ -1087,7 +1210,7 @@ async def record_download(
         data = json.loads(config_path.read_text())
         
         download = {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "ip": ip,
             "user_agent": user_agent,
             "referrer": referrer,
@@ -1256,7 +1379,7 @@ async def scan_enterprise_secrets(
             "total_findings": len(findings),
             "by_category": by_category,
             "by_severity": by_severity,
-            "scan_time": datetime.utcnow().isoformat(),
+            "scan_time": datetime.now(timezone.utc).isoformat(),
         }
     except HTTPException:
         raise

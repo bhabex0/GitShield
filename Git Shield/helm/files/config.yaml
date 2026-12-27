@@ -1,0 +1,333 @@
+# Safe deployment defaults. Add approved users and enable alert channels for your environment.
+monitoring:
+  org_name: Example Company
+  scan_interval_hours: 6
+  max_file_size_kb: 512
+  ignore_extensions:
+  - .png
+  - .jpg
+  - .jpeg
+  - .gif
+  - .pdf
+  - .zip
+  - .exe
+  - .dll
+  ignore_paths:
+  - node_modules/
+  - vendor/
+  - dist/
+  - build/
+  - .git/
+  users: []
+detection:
+  enable_external_scanners: false
+  enable_entropy: true
+  entropy_threshold: 3.5
+  verify_credentials: false
+  external_scanners:
+    gitleaks:
+      enabled: false
+      binary_path: gitleaks
+      config_path: ''
+    trufflehog:
+      enabled: false
+      binary_path: trufflehog
+      only_verified: false
+    semgrep:
+      enabled: false
+      binary_path: semgrep
+      config: auto
+    detect_secrets:
+      enabled: false
+      binary_path: detect-secrets
+    bandit:
+      enabled: false
+      binary_path: bandit
+    safety:
+      enabled: false
+      binary_path: safety
+    pip_audit:
+      enabled: false
+      binary_path: pip-audit
+    reposilint:
+      enabled: false
+      binary_path: reposilint
+    hadolint:
+      enabled: false
+      binary_path: hadolint
+    git_secret:
+      enabled: false
+      binary_path: git-secret
+  rules:
+  - id: SEC-001
+    name: AWS Access Key
+    category: secret
+    severity: critical
+    pattern: AKIA[0-9A-Z]{16}
+  - id: SEC-002
+    name: AWS Secret Key
+    category: secret
+    severity: critical
+    pattern: (?i)aws[_-]?secret[_-]?access[_-]?key[\s\w]*[=:][\s\w]*[A-Za-z0-9/+=]{40}
+  - id: SEC-003
+    name: Generic Private Key
+    category: secret
+    severity: critical
+    pattern: '-----BEGIN (RSA|EC|OPENSSH|DSA) PRIVATE KEY-----'
+  - id: SEC-004
+    name: GitHub Token
+    category: secret
+    severity: high
+    pattern: gh[pousr]_[A-Za-z0-9_]{36,}
+  - id: SEC-005
+    name: GitLab Token
+    category: secret
+    severity: high
+    pattern: glpat-[A-Za-z0-9_-]{20,}
+  - id: SEC-006
+    name: JWT Token
+    category: secret
+    severity: high
+    pattern: eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
+  - id: SEC-007
+    name: Slack Webhook
+    category: secret
+    severity: high
+    pattern: https://hooks\.slack\.com/services/T[A-Za-z0-9_]{8,}/B[A-Za-z0-9_]{8,}/[A-Za-z0-9_]{24,}
+  - id: SEC-008
+    name: Slack Token
+    category: secret
+    severity: high
+    pattern: xox[baprs]-[A-Za-z0-9-]{10,}
+  - id: SEC-009
+    name: Stripe Key
+    category: secret
+    severity: critical
+    pattern: sk_(live|test)_[A-Za-z0-9]{24,}
+  - id: SEC-010
+    name: SendGrid Key
+    category: secret
+    severity: high
+    pattern: SG\.[A-Za-z0-9_-]{22,}\.[A-Za-z0-9_-]{22,}
+  - id: SEC-011
+    name: Twilio Key
+    category: secret
+    severity: high
+    pattern: SK[a-f0-9]{32}
+  - id: SEC-012
+    name: Azure Storage Key
+    category: secret
+    severity: critical
+    pattern: (?i)DefaultEndpointsProtocol=https;AccountName=[\w-]+;AccountKey=[A-Za-z0-9+/=]{40,}
+  - id: SEC-013
+    name: GCP API Key
+    category: secret
+    severity: high
+    pattern: AIza[0-9A-Za-z\-_]{35}
+  - id: SEC-014
+    name: Heroku API Key
+    category: secret
+    severity: high
+    pattern: h[e0][r0][k1][u5][^a-zA-Z0-9][0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+  - id: SEC-015
+    name: Mailchimp Key
+    category: secret
+    severity: medium
+    pattern: '[a-f0-9]{32}-us[0-9]{1,2}'
+  - id: SEC-016
+    name: PayPal Key
+    category: secret
+    severity: high
+    pattern: (?i)paypal[_-]?(access[_-]?token|client[_-]?secret)[\s\w]*[=:][\s\w]*[A-Za-z0-9+/=]{20,}
+  - id: SEC-017
+    name: Facebook Token
+    category: secret
+    severity: high
+    pattern: EAAG[A-Za-z0-9]{20,}
+  - id: SEC-018
+    name: Twitter Token
+    category: secret
+    severity: high
+    pattern: '[0-9]+-[A-Za-z0-9]{25,45}'
+  - id: SEC-019
+    name: Dropbox Token
+    category: secret
+    severity: high
+    pattern: sl\.[A-Za-z0-9_-]{20,}
+  - id: SEC-020
+    name: LinkedIn Token
+    category: secret
+    severity: medium
+    pattern: AQAA[A-Za-z0-9_-]{20,}
+  - id: SEC-021
+    name: Database Connection String
+    category: secret
+    severity: high
+    pattern: (?i)(mongodb|postgres|postgresql|mysql|redis|mysql2)://[^\s'"<>]+
+  - id: SEC-022
+    name: SSH Private Key
+    category: secret
+    severity: critical
+    pattern: '-----BEGIN (RSA|EC|OPENSSH|DSA) PRIVATE KEY-----'
+  - id: SEC-023
+    name: PEM Certificate
+    category: secret
+    severity: medium
+    pattern: '-----BEGIN CERTIFICATE-----'
+  - id: SEC-024
+    name: Docker Hub Credentials
+    category: secret
+    severity: medium
+    pattern: (?i)docker[_-]?(hub|registry|password|token)[\s\w]*[=:][\s\w]*[A-Za-z0-9+/=]{10,}
+  - id: SEC-025
+    name: Kubernetes Secret
+    category: secret
+    severity: high
+    pattern: (?i)k8s[_-]?(secret|token|ca[_-]?cert|service[_-]?account[_-]?token)[\s\w]*[=:][\s\w]*[A-Za-z0-9+/=]{10,}
+  - id: SEC-026
+    name: OpenAI API Key
+    category: secret
+    severity: critical
+    pattern: sk-(?:proj-)?[A-Za-z0-9_-]{32,}
+  - id: SEC-027
+    name: Anthropic API Key
+    category: secret
+    severity: critical
+    pattern: sk-ant-(?:api\d{2}-)?[A-Za-z0-9_-]{32,}
+  - id: SEC-028
+    name: Google Gemini / AI Studio API Key
+    category: secret
+    severity: critical
+    pattern: AIza[0-9A-Za-z_-]{35}
+  - id: SEC-029
+    name: Supabase Service Role / anon Key
+    category: secret
+    severity: critical
+    pattern: (?i)supa(base)?_(?:service_role|anon|secret)[\s\w]*[=:][\s\w]*["']?(?:eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|[A-Za-z0-9_-]{40,})
+  - id: SEC-030
+    name: Supabase Database URL / JWT Secret
+    category: secret
+    severity: high
+    pattern: (?i)supabase[\s\w]*(?:url|jwt_secret|db_url)[\s\w]*[=:][\s\w]*["']?(?:postgres(?:ql)?://[^\s'"<>]+|eyJ[A-Za-z0-9_-]{20,})
+  - id: SEC-031
+    name: Lovable / Bolt / Replit AI Project Secret
+    category: secret
+    severity: high
+    pattern: (?i)(?:lovable|bolt|replit|v0)[\s\w-]*(?:api[_-]?key|secret|token)[\s\w]*[=:][\s\w]*["']?[A-Za-z0-9_-]{20,}
+  - id: SEC-032
+    name: Pydantic / LangChain Secret Key
+    category: secret
+    severity: high
+    pattern: (?i)(?:pydantic|langchain|langsmith|llamaindex)[\s\w-]*(?:api[_-]?key|secret|token)[\s\w]*[=:][\s\w]*["']?(?:lsv2_(?:pt|sk)_[A-Za-z0-9_-]{20,}|pk-[A-Za-z0-9_-]{20,}|[A-Za-z0-9_-]{32,})
+  - id: SEC-033
+    name: Cloudflare API Token / Global API Key
+    category: secret
+    severity: critical
+    pattern: (?i)cloudflare[\s\w-]*(?:api[_-]?token|global[_-]?api[_-]?key|api[_-]?key)[\s\w]*[=:][\s\w]*["']?(?:[A-Za-z0-9_-]{37,40}|[A-Za-z0-9_-]{20,})
+  - id: SEC-034
+    name: Figma Personal Access Token
+    category: secret
+    severity: high
+    pattern: (?i)figma[\s\w-]*(?:personal[_-]?access[_-]?token|api[_-]?key|token|secret|pat)[\s\w]*[=:][\s\w]*["']?figd_[A-Za-z0-9_-]{20,}
+  - id: SEC-035
+    name: Google Cloud OAuth Client Secret
+    category: secret
+    severity: high
+    pattern: (?i)client[_-]?secret["']?\s*[=:]\s*["']?GOCSPX-[A-Za-z0-9_-]{20,}
+  - id: SEC-036
+    name: GCP Service Account Private Key (JSON blob)
+    category: secret
+    severity: critical
+    pattern: (?i)["']private_key["']\s*:\s*["']-----BEGIN PRIVATE KEY-----
+  - id: SEC-037
+    name: Hugging Face Access Token
+    category: secret
+    severity: high
+    pattern: (?i)hf_[A-Za-z0-9]{30,}
+  - id: SEC-038
+    name: npm / PyPI Registry Token
+    category: secret
+    severity: medium
+    pattern: (?i)(?:npm_[A-Za-z0-9]{36}|pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,})
+  - id: SEC-039
+    name: Vercel / Netlify / Railway Deploy Token
+    category: secret
+    severity: high
+    pattern: (?i)(?:vercel|netlify|railway)[\s\w-]*(?:token|api[_-]?key)[\s\w]*[=:][\s\w]*["']?[A-Za-z0-9_-]{20,}
+  - id: SEC-040
+    name: MCP Server / Agent Tool Bearer Token
+    category: secret
+    severity: high
+    pattern: (?i)(?:mcp[_-]?(?:server|token|key)|agent[_-]?token)[\s\w]*[=:][\s\w]*["']?[A-Za-z0-9_-]{24,}
+  - id: SEC-041
+    name: OAuth Client Secret (generic)
+    category: secret
+    severity: high
+    pattern: (?i)(?:oauth[_-]?client|client[_-]?secret)[\s\w]*[=:][\s\w]*["']?[A-Za-z0-9/+=_-]{24,}
+  - id: SEC-042
+    name: Private AI / Model Endpoint with Embedded Key
+    category: company_confidential
+    severity: high
+    pattern: (?i)https?://[^\s'"<>]*\.(?:openai\.azure\.com|anthropic\.com|generativelanguage\.googleapis\.com|api\.mistral\.ai|api\.cohere\.com|api\.groq\.com)[^\s'"<>]*\?[^\s'"<>]*(?:key|token|api_key)=[A-Za-z0-9_-]{16,}
+  - id: CUS-003
+    name: Credit Card Number (Luhn candidate)
+    category: customer_data
+    severity: critical
+    pattern: (?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|6(?:011|5[0-9]{2})[0-9]{12})
+  - id: CUS-004
+    name: US Social Security Number
+    category: pii
+    severity: critical
+    pattern: \b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b
+  - id: CUS-005
+    name: IBAN
+    category: customer_data
+    severity: high
+    pattern: \b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b
+  - id: COMP-002
+    name: Internal Hostname / Private Service Reference
+    category: company_confidential
+    severity: medium
+    pattern: (?i)\b(?:[a-z0-9-]+\.)+(?:internal|corp|intra|private|local)\b
+  - id: COMP-003
+    name: Confidential / Internal Data Label
+    category: company_confidential
+    severity: medium
+    pattern: (?i)\b(?:INTERNAL[_-]?ONLY|CONFIDENTIAL|RESTRICTED|NOT[_-]?FOR[_-]?DISTRIBUTION|COMPANY[_-]?PRIVATE)\b
+  - id: CUS-001
+    name: Customer ID Pattern
+    category: customer_data
+    severity: high
+    pattern: CUST-[0-9]{6,}
+  - id: CUS-002
+    name: Email Address
+    category: pii
+    severity: medium
+    pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+  - id: COMP-001
+    name: Internal Domain
+    category: company_confidential
+    severity: medium
+    pattern: ([a-z0-9-]+\.)*internal\.company\.example
+  allowlist:
+  - rule_id: CUS-002
+    file_path_contains: test
+    reason: Test fixture emails
+    expires_at: '2027-01-01'
+alerting:
+  enabled: false
+  min_severity: low
+  channels:
+    email:
+      enabled: false
+      to: []
+    slack:
+      enabled: false
+      webhook_env: SLACK_WEBHOOK_URL
+    teams:
+      enabled: false
+      webhook_env: TEAMS_WEBHOOK_URL
+dark_web:
+  enabled: false
+  provider: ''
+  notes: Use approved threat-intel provider only. No unauthorized crawling.

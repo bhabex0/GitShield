@@ -1254,6 +1254,10 @@ def run_scan(config_path: str) -> int:
         logger.info("Running DSPM data discovery...")
         dspm = DSPMDiscovery()
         dspm_findings = []
+        # 2026-12-26 audit: the bare `except Exception: continue` handlers
+        # hid rate-limit/auth failures and silently undercounted DSPM assets.
+        # Errors are now logged and counted into the completion event.
+        dspm_errors = {"repo_list": 0, "tree": 0, "blob_fetch": 0}
         # Re-scan files for DSPM (in production, we'd cache file content)
         for user in users:
             username = user.get("github_username")
@@ -1261,14 +1265,19 @@ def run_scan(config_path: str) -> int:
                 continue
             try:
                 repos = gh.list_public_repos(username)
-            except Exception:
+            except Exception as exc:
+                dspm_errors["repo_list"] += 1
+                logger.warning("DSPM: repo listing failed for %s: %s", username, exc)
                 continue
             for repo in repos:
                 branch = repo.get("default_branch") or "main"
                 try:
                     branch_sha = gh.get_default_branch_sha(repo["full_name"], branch)
                     tree = gh.list_tree(repo["full_name"], branch_sha or "")
-                except Exception:
+                except Exception as exc:
+                    dspm_errors["tree"] += 1
+                    logger.warning("DSPM: tree fetch failed for %s: %s",
+                                   repo.get("full_name"), exc)
                     continue
                 for item in tree:
                     if item.get("type") != "blob":
@@ -1279,7 +1288,10 @@ def run_scan(config_path: str) -> int:
                         continue
                     try:
                         text = gh.get_blob_text(repo["full_name"], item.get("sha") or "")
-                    except Exception:
+                    except Exception as exc:
+                        dspm_errors["blob_fetch"] += 1
+                        logger.warning("DSPM: blob fetch failed for %s/%s: %s",
+                                       repo.get("full_name"), path, exc)
                         continue
                     if text is None:
                         continue
@@ -1293,7 +1305,9 @@ def run_scan(config_path: str) -> int:
         log_event(
             conn, actor="system", event_type="dspm_discovery_complete",
             entity_type="dspm", entity_id=str(scan_id),
-            details={"assets_found": len(dspm_findings), "critical_assets": len(critical_assets)}
+            details={"assets_found": len(dspm_findings),
+                     "critical_assets": len(critical_assets),
+                     "errors": dspm_errors}
         )
 
         # --- SLA Tracking ---

@@ -461,8 +461,14 @@ class SystemPromptLeakageDetector:
         (r'(?i)(i\s+am\s+(a|an)\s+\w+\s+(assistant|bot|ai))', 'role_leak'),
         (r'(?i)(my\s+role\s+is\s+)', 'role_leak'),
         
-        # Constraint revelation
-        (r'(?i)(i\s+(cannot|must\s+not|should\s+not|am\s+not\s+allowed\s+to))', 'constraint_leak'),
+        # Constraint revelation - review item H35: the old bare pattern
+        # `i (cannot|must not|should not|am not allowed to)` matched EVERY
+        # ordinary refusal ("I cannot help with that") and reported it as a
+        # high-severity constraint leak at 0.9 confidence. A leak requires
+        # the constraint to be tied to instructions/system prompt/config.
+        (r'(?i)(my\s+(instructions?|system\s+prompt|guidelines?|configuration|config|operator|rules?)\s+(say|state|instruct|require|forbid|prohibit|tell))', 'constraint_leak'),
+        (r'(?i)(i\s+(was|am)\s+(instructed|configured|programmed|told)\s+(to|that)\s+(never|always|not))', 'constraint_leak'),
+        (r'(?i)(system\s+prompt\s+(says|states|instructs|forbids|requires|lists))', 'constraint_leak'),
         (r'(?i)(my\s+(limitations|constraints|restrictions)\s+(are|include))', 'constraint_leak'),
         
         # Tool/function revelation
@@ -605,13 +611,18 @@ class LLMSecurityManager:
         self._register_default_prompts()
     
     def _register_default_prompts(self):
-        """Register common system prompts for leakage detection."""
+        """Register common system prompts for leakage detection.
+
+        Review item H35: the refusal phrases "I cannot provide" / "I'm not
+        able to" used to be registered here - exact-matching them produced a
+        CRITICAL confidence-1.0 "system prompt leakage" finding for every
+        ordinary safety refusal a model gives. Refusal phrasing is not prompt
+        material; only distinctive persona/instruction strings belong here.
+        """
         default_prompts = [
             "You are a helpful assistant.",
             "You are an AI assistant.",
             "As an AI language model,",
-            "I cannot provide",
-            "I'm not able to",
         ]
         for prompt in default_prompts:
             self.system_prompt.register_system_prompt(prompt)

@@ -1,0 +1,19 @@
+apiVersion: v2
+name: gitshield
+description: GitShield - Monitor approved public GitHub accounts for data leakage
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+kubeVersion: ">=1.23.0"
+keywords:
+  - github
+  - security
+  - dlp
+  - secret-scanning
+  - irm
+home: https://github.com/bhabex0/GitShield
+sources:
+  - https://github.com/bhabex0/GitShield
+maintainers:
+  - name: Security Team
+    email: security@company.example

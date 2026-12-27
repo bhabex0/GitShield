@@ -1,0 +1,13 @@
+# Runtime data / logs
+data/
+backend.log
+backend.err.log
+frontend/vite-dev.log
+
+# Python
+__pycache__/
+*.pyc
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitShield</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon-48.png" alt="" width="36" height="36">
+    <div>
+      <h1>GitShield</h1>
+      <p>Self-hosted GitHub file scanning</p>
+    </div>
+  </header>
+
+  <div class="connection">
+    <span id="apiBaseUrl">Loading settings…</span>
+    <span id="tokenStatus"></span>
+  </div>
+
+  <button class="primary" id="scanButton" type="button">Scan current GitHub file</button>
+  <div class="secondary-actions">
+    <button id="dashboardButton" type="button">Open dashboard</button>
+    <button id="optionsButton" type="button">Settings</button>
+  </div>
+
+  <p id="status" class="status" role="status" aria-live="polite">Open a GitHub file to scan it.</p>
+
+  <section id="results" aria-label="Last scan results">
+    <h2>Last scan</h2>
+    <dl>
+      <div><dt>Time</dt><dd id="lastScan">—</dd></div>
+      <div><dt>File</dt><dd id="filePath">—</dd></div>
+      <div><dt>Findings</dt><dd id="findingsCount">—</dd></div>
+      <div><dt>Critical / high</dt><dd id="severeCount">—</dd></div>
+    </dl>
+    <p id="scanMessage"></p>
+    <ul id="findingsList"></ul>
+    <p id="emptyState">No completed scan yet. Configure the extension and scan a GitHub file.</p>
+  </section>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

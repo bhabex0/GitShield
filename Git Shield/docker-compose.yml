@@ -1,0 +1,65 @@
+name: gitshield
+
+x-app-environment: &app-environment
+  DATABASE_URL: sqlite:////app/data/gitshield.db
+  DATA_DIR: /app/data
+  LOG_DIR: /app/logs
+  REPORTS_DIR: /app/reports
+  GITSHIELD_CONFIG: /app/src/config.example.yaml
+  DEMO_MODE: ${DEMO_MODE:-false}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  JSON_LOGS: ${JSON_LOGS:-false}
+  SECRET_KEY: ${SECRET_KEY:?Set a strong SECRET_KEY before starting GitShield}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+  GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+  GITHUB_APP_INSTALLATION_ID: ${GITHUB_APP_INSTALLATION_ID:-}
+  GITHUB_APP_PRIVATE_KEY_PATH: ${GITHUB_APP_PRIVATE_KEY_PATH:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+  TEAMS_WEBHOOK_URL: ${TEAMS_WEBHOOK_URL:-}
+  SIEM_ENDPOINT: ${SIEM_ENDPOINT:-}
+
+x-app-volumes: &app-volumes
+  - gitshield_data:/app/data
+  - gitshield_logs:/app/logs
+  - gitshield_reports:/app/reports
+  - ./src/config.example.yaml:/app/src/config.example.yaml:ro
+
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gitshield:0.2.0
+    user: "10001:10001"
+    ports:
+      - "${DASHBOARD_PORT:-8080}:8080"
+    environment: *app-environment
+    volumes: *app-volumes
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+    restart: unless-stopped
+
+  # One-shot scanner. Run with:
+  #   docker compose --profile scan run --rm scanner
+  # It shares the SQLite database and read-only YAML config with the dashboard.
+  scanner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gitshield:0.2.0
+    profiles: ["scan"]
+    user: "10001:10001"
+    command: ["python", "-m", "src.main", "--config", "/app/src/config.example.yaml"]
+    environment: *app-environment
+    volumes: *app-volumes
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777
+    restart: "no"
+
+volumes:
+  gitshield_data:
+  gitshield_logs:
+  gitshield_reports:

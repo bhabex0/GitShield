@@ -1,0 +1,1 @@
+"""git-shield backend package."""

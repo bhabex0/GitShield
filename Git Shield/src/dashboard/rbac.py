@@ -41,6 +41,12 @@ ROLE_ALIASES = {
     "reader": "viewer",
     "readonly": "viewer",
     "read-only": "viewer",
+    # Review item H4: the underscore variant was missing, so a raw
+    # "super_admin" role fell through normalize_role() to "viewer" - the
+    # privilege depended on which code path resolved it. All super-admin
+    # spellings now canonicalize to "admin" (RBAC's four-role model);
+    # ADMIN_ROLES/is_admin_role keep raw-value checks working too.
+    "super_admin": "admin",
     "superadmin": "admin",
     "super-admin": "admin",
     "administrator": "admin",
