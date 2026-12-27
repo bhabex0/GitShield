@@ -1415,31 +1415,31 @@
   }
 
   // ---------------------------------------------------------------------------
-  // ShellAI Assistant (global: invoked by inline handlers in the HTML)
+  // gsAI Assistant (global: invoked by inline handlers in the HTML)
   // ---------------------------------------------------------------------------
-  window.toggleShellAI = function toggleShellAI() {
-    var panel = byId('shellaiPanel');
+  window.toggleGsAI = function toggleGsAI() {
+    var panel = byId('gsaiPanel');
     if (!panel) return;
     var willOpen = panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !willOpen);
-    var toggleBtn = $$('.shellai-toggle')[0];
+    var toggleBtn = $$('.gsai-toggle')[0];
     if (toggleBtn) toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     if (willOpen) {
-      var input = byId('shellaiInput');
+      var input = byId('gsaiInput');
       if (input) input.focus();
     }
   };
 
-  function appendShellAIMessage(text, kind) {
-    var messages = byId('shellaiMessages');
+  function appendGsAIMessage(text, kind) {
+    var messages = byId('gsaiMessages');
     if (!messages) return;
     var row = document.createElement('div');
-    row.className = 'shellai-message ' + (kind === 'user' ? 'shellai-user' : 'shellai-bot');
+    row.className = 'gsai-message ' + (kind === 'user' ? 'gsai-user' : 'gsai-bot');
     var avatar = document.createElement('div');
-    avatar.className = 'shellai-avatar';
+    avatar.className = 'gsai-avatar';
     avatar.textContent = kind === 'user' ? '👤' : '🤖';
     var body = document.createElement('div');
-    body.className = 'shellai-text';
+    body.className = 'gsai-text';
     body.textContent = text;
     row.appendChild(avatar);
     row.appendChild(body);
@@ -1447,18 +1447,18 @@
     messages.scrollTop = messages.scrollHeight;
   }
 
-  window.sendShellAI = function sendShellAI() {
-    var input = byId('shellaiInput');
+  window.sendGsAI = function sendGsAI() {
+    var input = byId('gsaiInput');
     if (!input) return;
     var question = (input.value || '').trim();
     if (!question) return;
     input.value = '';
-    appendShellAIMessage(question, 'user');
+    appendGsAIMessage(question, 'user');
     var q = question.toLowerCase();
     var wantsFindings = /finding|leak|secret|credential|critical|high|risk/.test(q);
     var wantsScans = /scan|repo|repositor|file/.test(q);
     if (!State.token) {
-      appendShellAIMessage('Sign in first so I can read live GitShield data.', 'bot');
+      appendGsAIMessage('Sign in first so I can read live GitShield data.', 'bot');
       return;
     }
     Promise.all([
@@ -1491,9 +1491,9 @@
           (stats.critical_count || 0) + ' critical, ' + (stats.high_count || 0) + ' high across ' +
           (stats.total_repos || 0) + ' repositories. Ask about findings or scans for details.';
       }
-      appendShellAIMessage(answer, 'bot');
+      appendGsAIMessage(answer, 'bot');
     }).catch(function (err) {
-      appendShellAIMessage('Request failed: ' + err.message, 'bot');
+      appendGsAIMessage('Request failed: ' + err.message, 'bot');
     });
   };
 
@@ -1602,21 +1602,21 @@
       }
       if (e.key === 'Escape') {
         closeModal();
-        var ai = byId('shellaiPanel');
-        if (ai && !ai.classList.contains('hidden')) toggleShellAI();
+        var ai = byId('gsaiPanel');
+        if (ai && !ai.classList.contains('hidden')) toggleGsAI();
       }
     });
 
-    // ShellAI toggle is wired via the inline onclick handlers in the HTML,
-    // which call window.toggleShellAI(); avoid double-binding here.
+    // gsAI toggle is wired via the inline onclick handlers in the HTML,
+    // which call window.toggleGsAI(); avoid double-binding here.
 
-    // ShellAI input
-    var shellaiInput = byId('shellaiInput');
-    if (shellaiInput) {
-      shellaiInput.addEventListener('keydown', function(e) {
+    // gsAI input
+    var gsaiInput = byId('gsaiInput');
+    if (gsaiInput) {
+      gsaiInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
-          sendShellAI();
+          sendGsAI();
         }
       });
     }

@@ -5654,10 +5654,10 @@ function showSection(section, el) {
 
 
 // ============================================================================
-// ShellAI - Intelligent Shell Assistant
+// gsAI - Intelligent Shell Assistant
 // ============================================================================
 
-var ShellAI = (function () {
+var gsAI = (function () {
   var widget = null;
   var body = null;
   var notifications = null;
@@ -5677,16 +5677,16 @@ var ShellAI = (function () {
   }
 
   function init() {
-    widget = document.getElementById('shellai');
-    body = document.getElementById('shellaiBody');
-    notifications = document.getElementById('shellaiNotifications');
-    input = document.getElementById('shellaiInput');
+    widget = document.getElementById('gsai');
+    body = document.getElementById('gsaiBody');
+    notifications = document.getElementById('gsaiNotifications');
+    input = document.getElementById('gsaiInput');
 
     if (!widget) return;
 
     // Load saved state
     try {
-      hidden = localStorage.getItem('shellaiHidden') === 'true';
+      hidden = localStorage.getItem('gsaiHidden') === 'true';
       if (hidden) widget.classList.add('hidden');
     } catch (e) {}
 
@@ -5732,7 +5732,7 @@ var ShellAI = (function () {
       scheduleAutoHide();
     }
 
-    console.log('ShellAI initialized');
+    console.log('gsAI initialized');
   }
 
   function cancelAutoHide() {
@@ -5751,9 +5751,9 @@ var ShellAI = (function () {
   }
 
   function hideWithAnimation() {
-    widget.classList.add('shellai-hiding');
+    widget.classList.add('gsai-hiding');
     setTimeout(function () {
-      widget.classList.remove('shellai-hiding');
+      widget.classList.remove('gsai-hiding');
       hide();
     }, 350);
   }
@@ -5761,7 +5761,7 @@ var ShellAI = (function () {
   function toggle() {
     hidden = !hidden;
     widget.classList.toggle('hidden', hidden);
-    try { localStorage.setItem('shellaiHidden', hidden); } catch (e) {}
+    try { localStorage.setItem('gsaiHidden', hidden); } catch (e) {}
 
     if (!hidden) {
       cancelAutoHide();
@@ -5777,7 +5777,7 @@ var ShellAI = (function () {
       hidden = true;
       widget.classList.add('hidden');
       cancelAutoHide();
-      try { localStorage.setItem('shellaiHidden', 'true'); } catch (e) {}
+      try { localStorage.setItem('gsaiHidden', 'true'); } catch (e) {}
     }
   }
 
@@ -5786,7 +5786,7 @@ var ShellAI = (function () {
       hidden = false;
       widget.classList.remove('hidden');
       cancelAutoHide();
-      try { localStorage.setItem('shellaiHidden', 'false'); } catch (e) {}
+      try { localStorage.setItem('gsaiHidden', 'false'); } catch (e) {}
       if (input) {
         setTimeout(function () { input.focus(); }, 400);
       }
@@ -5797,7 +5797,7 @@ var ShellAI = (function () {
   function addNotification(options) {
     if (!notifications) return;
 
-    var id = 'shellai-notif-' + (++notificationId);
+    var id = 'gsai-notif-' + (++notificationId);
     var type = options.type || 'info';
     var title = options.title || 'Notification';
     var message = options.message || '';
@@ -5806,13 +5806,13 @@ var ShellAI = (function () {
 
     var notif = document.createElement('div');
     notif.id = id;
-    notif.className = 'shellai-notification';
+    notif.className = 'gsai-notification';
     notif.innerHTML =
-      '<div class="shellai-notification-icon ' + type + '" aria-hidden="true">' + icon + '</div>' +
-      '<div class="shellai-notification-content">' +
-        '<div class="shellai-notification-title">' + escapeHtml(title) + '</div>' +
-        '<div class="shellai-notification-message">' + escapeHtml(message) + '</div>' +
-        '<div class="shellai-notification-time" data-ts="' + Date.now() + '">Just now</div>' +
+      '<div class="gsai-notification-icon ' + type + '" aria-hidden="true">' + icon + '</div>' +
+      '<div class="gsai-notification-content">' +
+        '<div class="gsai-notification-title">' + escapeHtml(title) + '</div>' +
+        '<div class="gsai-notification-message">' + escapeHtml(message) + '</div>' +
+        '<div class="gsai-notification-time" data-ts="' + Date.now() + '">Just now</div>' +
       '</div>';
 
     notifications.insertBefore(notif, notifications.firstChild);
@@ -5865,7 +5865,7 @@ var ShellAI = (function () {
 
     addNotification({
       type: 'info',
-      title: 'ShellAI',
+      title: 'gsAI',
       message: 'Processing: ' + escapeHtml(message.substring(0, 60)) + (message.length > 60 ? '...' : ''),
       duration: 5000
     });
@@ -5890,17 +5890,17 @@ var ShellAI = (function () {
 
 // Auto-init on DOM ready
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', ShellAI.init);
+  document.addEventListener('DOMContentLoaded', gsAI.init);
 } else {
-  ShellAI.init();
+  gsAI.init();
 }
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', ShellAI.init);
+  document.addEventListener('DOMContentLoaded', gsAI.init);
 } else {
-  ShellAI.init();
+  gsAI.init();
 }
 
 // Expose globally
-window.ShellAI = ShellAI;
-window.shellai = ShellAI;
+window.gsAI = gsAI;
+window.gsai = gsAI;
 

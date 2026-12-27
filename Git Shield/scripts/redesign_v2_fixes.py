@@ -35,12 +35,12 @@ def main() -> int:
         html = html.replace(old, new)
         report[old[30:44]] = n
 
-    # 2) Move <footer class="sa-footer">...</footer> inside <main> (before ShellAI widget)
+    # 2) Move <footer class="sa-footer">...</footer> inside <main> (before gsAI widget)
     fm = re.search(r'[ \t]*<footer class="sa-footer">.*?</footer>\n?', html, re.DOTALL)
     if fm:
         footer = fm.group(0).strip()
         html = html[: fm.start()] + html[fm.end():]
-        anchor = "<!-- ShellAI Assistant Widget -->"
+        anchor = "<!-- gsAI Assistant Widget -->"
         if anchor in html:
             html = html.replace(anchor, footer + "\n\n        " + anchor, 1)
             report["footer_moved"] = True

@@ -1756,23 +1756,23 @@
 
 <script src="/static/dashboard_enhanced.js"></script>
 
-    <!-- ShellAI - Intelligent Shell Assistant -->
-    <div id="shellai" class="shellai" role="region" aria-label="ShellAI Assistant" aria-live="polite">
-        <div class="shellai-header" onclick="shellai.toggle()">
-            <div class="shellai-avatar" aria-hidden="true">
+    <!-- gsAI - Intelligent Shell Assistant -->
+    <div id="gsai" class="gsai" role="region" aria-label="gsAI Assistant" aria-live="polite">
+        <div class="gsai-header" onclick="gsai.toggle()">
+            <div class="gsai-avatar" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path>
                     <path d="M12 6v6l4 2"></path>
                 </svg>
             </div>
-            <span class="shellai-title">ShellAI</span>
-            <button class="shellai-close" onclick="shellai.hide()" aria-label="Hide ShellAI">&times;</button>
+            <span class="gsai-title">gsAI</span>
+            <button class="gsai-close" onclick="gsai.hide()" aria-label="Hide gsAI">&times;</button>
         </div>
-        <div class="shellai-body" id="shellaiBody">
-            <div class="shellai-notifications" id="shellaiNotifications"></div>
-            <div class="shellai-input-area">
-                <input type="text" id="shellaiInput" class="shellai-input" placeholder="Ask ShellAI..." aria-label="ShellAI input">
-                <button class="shellai-send" onclick="shellai.send()" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button>
+        <div class="gsai-body" id="gsaiBody">
+            <div class="gsai-notifications" id="gsaiNotifications"></div>
+            <div class="gsai-input-area">
+                <input type="text" id="gsaiInput" class="gsai-input" placeholder="Ask gsAI..." aria-label="gsAI input">
+                <button class="gsai-send" onclick="gsai.send()" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button>
             </div>
         </div>
     </div>

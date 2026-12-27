@@ -1719,25 +1719,25 @@
     </div>
   </footer>
 
-        <!-- ShellAI Assistant Widget -->
-        <div id="shellai-widget" class="shellai-widget" role="dialog" aria-label="ShellAI Assistant">
-            <button class="shellai-toggle" onclick="toggleShellAI()" aria-label="Toggle ShellAI" aria-expanded="false">
+        <!-- gsAI Assistant Widget -->
+        <div id="gsai-widget" class="gsai-widget" role="dialog" aria-label="gsAI Assistant">
+            <button class="gsai-toggle" onclick="toggleGsAI()" aria-label="Toggle gsAI" aria-expanded="false">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 12.5l5.18-6.38L12 2z"></path></svg>
             </button>
-            <div class="shellai-panel hidden" id="shellaiPanel" role="document">
-                <div class="shellai-header">
-                    <h3>ShellAI Assistant</h3>
-                    <button class="shellai-close" onclick="toggleShellAI()" aria-label="Close">×</button>
+            <div class="gsai-panel hidden" id="gsaiPanel" role="document">
+                <div class="gsai-header">
+                    <h3>gsAI Assistant</h3>
+                    <button class="gsai-close" onclick="toggleGsAI()" aria-label="Close">×</button>
                 </div>
-                <div class="shellai-messages" id="shellaiMessages" role="log" aria-live="polite">
-                    <div class="shellai-message shellai-bot">
-                        <div class="shellai-avatar">🤖</div>
-                        <div class="shellai-text">Hi! I'm ShellAI. Ask me anything about findings, scans, remediation, or security posture.</div>
+                <div class="gsai-messages" id="gsaiMessages" role="log" aria-live="polite">
+                    <div class="gsai-message gsai-bot">
+                        <div class="gsai-avatar">🤖</div>
+                        <div class="gsai-text">Hi! I'm gsAI. Ask me anything about findings, scans, remediation, or security posture.</div>
                     </div>
                 </div>
-                <div class="shellai-input-area">
-                    <input type="text" id="shellaiInput" placeholder="Ask ShellAI..." aria-label="Ask ShellAI" autocomplete="off">
-                    <button class="btn btn-primary" onclick="sendShellAI()">Send</button>
+                <div class="gsai-input-area">
+                    <input type="text" id="gsaiInput" placeholder="Ask gsAI..." aria-label="Ask gsAI" autocomplete="off">
+                    <button class="btn btn-primary" onclick="sendGsAI()">Send</button>
                 </div>
             </div>
         </div>
