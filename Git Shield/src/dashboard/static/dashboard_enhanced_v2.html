@@ -1732,9 +1732,10 @@
                 <div class="gsai-messages" id="gsaiMessages" role="log" aria-live="polite">
                     <div class="gsai-message gsai-bot">
                         <div class="gsai-avatar">🤖</div>
-                        <div class="gsai-text">Hi! I'm gsAI. Ask me anything about findings, scans, remediation, or security posture.</div>
+                        <div class="gsai-text">Hi! I'm gsAI — I know the GitShield platform inside out (architecture, code, detection, integrations, config, deployment) <b>and</b> your live data (findings, scans, posture). Ask me anything.</div>
                     </div>
                 </div>
+                <div class="gsai-suggests" id="gsaiSuggests" aria-label="Suggested questions"></div>
                 <div class="gsai-input-area">
                     <input type="text" id="gsaiInput" placeholder="Ask gsAI..." aria-label="Ask gsAI" autocomplete="off">
                     <button class="btn btn-primary" onclick="sendGsAI()">Send</button>
@@ -1752,6 +1753,7 @@
       } catch (e) {}
     })();
 </script>
+<script src="/static/gsai_kb.js"></script>
 <script src="/static/dashboard_enhanced_v2.js"></script>
 
 </body>

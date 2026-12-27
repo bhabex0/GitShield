@@ -5802,7 +5802,8 @@ var gsAI = (function () {
     var title = options.title || 'Notification';
     var message = options.message || '';
     var icon = options.icon || getDefaultIcon(type);
-    var duration = options.duration || 8000;
+    // 0 now means "persistent" (was falsy-collapsed to the 8s default)
+    var duration = (options.duration === undefined || options.duration === null) ? 8000 : options.duration;
 
     var notif = document.createElement('div');
     notif.id = id;
@@ -5863,11 +5864,30 @@ var gsAI = (function () {
     var message = input ? input.value : '';
     if (!message.trim()) return;
 
+    // Platform knowledge base first: instant answers, no network round-trip.
+    // (The v2 dashboard renders these as a chat panel; this legacy widget
+    // surfaces them as a persistent notification card.)
+    if (window.GSAI_KB && typeof window.GSAI_KB.search === 'function') {
+      var hit = window.GSAI_KB.search(message);
+      if (hit && hit.id !== 'live-data') {
+        addNotification({
+          type: 'info',
+          title: 'gsAI \u00b7 ' + hit.title,
+          message: hit.answer,
+          duration: 0 // persistent until dismissed (capped by maxNotifications)
+        });
+        if (input) input.value = '';
+        cancelAutoHide();
+        scheduleAutoHide();
+        return;
+      }
+    }
+
     addNotification({
       type: 'info',
       title: 'gsAI',
-      message: 'Processing: ' + escapeHtml(message.substring(0, 60)) + (message.length > 60 ? '...' : ''),
-      duration: 5000
+      message: 'No platform-knowledge match. Live questions (findings, scans) are answered on the v2 dashboards; try rephrasing or open /IRM-dashboard.',
+      duration: 8000
     });
 
     if (input) input.value = '';
@@ -5888,12 +5908,8 @@ var gsAI = (function () {
   };
 })();
 
-// Auto-init on DOM ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', gsAI.init);
-} else {
-  gsAI.init();
-}
+// Auto-init on DOM ready (this block was duplicated - init ran twice,
+// double-binding every widget listener)
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', gsAI.init);
 } else {

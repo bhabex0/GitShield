@@ -531,6 +531,22 @@ td.mono, .mono { font-family: var(--mono); font-size: 10.5px; }
   max-width: 240px; overflow-wrap: break-word;
 }
 .gsai-user .gsai-text { background: var(--accent-dim); border-color: rgba(34, 211, 238, 0.2); color: var(--text-main); }
+.gsai-suggests {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 0 14px 10px; border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.gsai-chip {
+  background: var(--bg-input); border: 1px solid var(--border-light);
+  border-radius: 999px; color: var(--text-secondary);
+  font-size: 10.5px; font-family: var(--sans);
+  padding: 4px 10px; cursor: pointer; white-space: nowrap;
+  transition: all .15s ease;
+}
+.gsai-chip:hover {
+  border-color: var(--accent-line); color: var(--accent);
+  background: var(--accent-dim);
+}
 .gsai-input-area {
   display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border);
 }

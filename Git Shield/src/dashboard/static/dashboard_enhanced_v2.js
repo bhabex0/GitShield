@@ -1370,6 +1370,7 @@
     loadTheme();
     bindEvents();
     applyWorkspaceChrome('viewer');
+    renderGsAISuggests();
     
     var token = localStorage.getItem(TOKEN_KEY) || localStorage.getItem('glm_token');
     if (!token) {
@@ -1447,6 +1448,40 @@
     messages.scrollTop = messages.scrollHeight;
   }
 
+  // Suggested questions shown as chips under the greeting. Platform topics
+  // are answered instantly from the built-in knowledge base (gsai_kb.js);
+  // live-data chips query the real APIs.
+  var GSAI_SUGGESTIONS = [
+    'What is GitShield?',
+    'Explain the architecture',
+    'How does detection work?',
+    'How do I integrate SIEM?',
+    'Show env configuration',
+    'How many findings?',
+    'Recent leaks',
+    'Scan stats'
+  ];
+
+  function renderGsAISuggests() {
+    var wrap = byId('gsaiSuggests');
+    if (!wrap || wrap.childNodes.length) return;
+    GSAI_SUGGESTIONS.forEach(function (text) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'gsai-chip';
+      chip.textContent = text;
+      chip.addEventListener('click', function () { window.askGsAI(text); });
+      wrap.appendChild(chip);
+    });
+  }
+
+  window.askGsAI = function askGsAI(text) {
+    var input = byId('gsaiInput');
+    if (!input) return;
+    input.value = text;
+    window.sendGsAI();
+  };
+
   window.sendGsAI = function sendGsAI() {
     var input = byId('gsaiInput');
     if (!input) return;
@@ -1454,6 +1489,18 @@
     if (!question) return;
     input.value = '';
     appendGsAIMessage(question, 'user');
+
+    // 1) Platform knowledge base - instant answers, zero network round-trips.
+    //    Works even when signed out; live-data questions route through.
+    if (window.GSAI_KB && typeof window.GSAI_KB.search === 'function') {
+      var hit = window.GSAI_KB.search(question);
+      if (hit && hit.id !== 'live-data') {
+        appendGsAIMessage(hit.answer, 'bot');
+        return;
+      }
+    }
+
+    // 2) Live data - real numbers from this workspace's APIs.
     var q = question.toLowerCase();
     var wantsFindings = /finding|leak|secret|credential|critical|high|risk/.test(q);
     var wantsScans = /scan|repo|repositor|file/.test(q);
@@ -1484,12 +1531,12 @@
         answer = 'Scanned repositories: ' + (stats.total_repos || stats.repositories_scanned || 0) +
           ', files: ' + (stats.total_files || 0) + ', findings: ' + (stats.total_findings || 0) +
           '. Open Scans to see run history.';
-      } else if (/help|what|can you|hello|hi/.test(q)) {
-        answer = 'I can summarize live findings, severity counts, and scan coverage from this workspace. Try "How many critical findings?" or "Show recent leaks".';
+      } else if (/help|what can you|can you do|hello|hi\b/.test(q)) {
+        answer = 'I answer two kinds of questions instantly: (1) PLATFORM knowledge - architecture, code structure, detection engines, integrations (SIEM/Slack/Teams/Jira), config, CLI, Docker/K8s deployment, security model; (2) LIVE DATA - "how many critical findings?", "recent leaks", "scan stats".';
       } else {
         answer = 'Current posture: ' + (stats.total_findings || 0) + ' findings, ' +
           (stats.critical_count || 0) + ' critical, ' + (stats.high_count || 0) + ' high across ' +
-          (stats.total_repos || 0) + ' repositories. Ask about findings or scans for details.';
+          (stats.total_repos || 0) + ' repositories. I also know the platform inside out - ask about architecture, code, detection, integrations, config, or deployment.';
       }
       appendGsAIMessage(answer, 'bot');
     }).catch(function (err) {
