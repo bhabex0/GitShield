@@ -1596,7 +1596,9 @@ tr:hover td { background: var(--bg-hover); }
 @media (max-width: 1024px) {
   .sidebar { position: absolute; z-index: 110; transform: translateX(-100%); }
   .sidebar.open { transform: translateX(0); }
-  .sidebar-overlay { display: block; }
+  /* was an unconditional display:block - the drawer overlay veiled the whole
+     monitor on every <=1024px screen; JS toggles .open, so gate on it */
+  .sidebar-overlay.open { display: block; }
   .main-header { padding: 12px 16px; }
   .header-center { display: none; }
   .content-wrapper { padding: 16px; }
