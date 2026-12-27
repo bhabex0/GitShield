@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { User } from '../types';
 import { api } from '../api/client';
 
@@ -86,3 +87,18 @@ export const initAuth = () => {
   const { checkAuth } = useAuthStore.getState();
   checkAuth();
 };
+
+export const AuthContext = createContext<AuthState | null>(null);
+
+/** Provides the auth store to the tree; components may also use useAuthStore directly. */
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const state = useAuthStore();
+  return createElement(AuthContext.Provider, { value: state }, children);
+}
+
+/** Context-aware accessor that falls back to the zustand store. */
+export function useAuth() {
+  const context = useContext(AuthContext);
+  const store = useAuthStore();
+  return context ?? store;
+}

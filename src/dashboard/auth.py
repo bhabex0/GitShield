@@ -28,12 +28,10 @@ class Role(str, Enum):
     API = "api"
 
 
-_DEMO_USERS = {
-    "irm-analyst-token": {"id": "irm-analyst", "role": Role.ANALYST, "name": "IRM Analyst"},
-    "irm-viewer-token": {"id": "irm-viewer", "role": Role.VIEWER, "name": "IRM Viewer"},
-    "api-service-token": {"id": "api-service", "role": Role.API, "name": "API Service"},
-    "irm-admin-token": {"id": "irm-admin", "role": Role.ADMIN, "name": "IRM Administrator"},
-}
+# _DEMO_USERS removed: hardcoded bearer tokens are a security risk.
+# Production tokens must be configured via GITSHIELD_*_TOKEN env vars or
+# registered in the dashboard user database.
+_DEMO_USERS: dict[str, dict[str, Any]] = {}
 
 
 def _demo_mode() -> bool:

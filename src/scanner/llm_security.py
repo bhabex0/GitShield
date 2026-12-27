@@ -411,19 +411,19 @@ class RAGLeakageDetector:
         
         # Check for context overflow
         total_tokens = sum(len(c.split()) for c in context_chunks)
-        if tokens > 8000:  # Approximate
+        if total_tokens > 8000:  # Approximate
             findings.append(LLMSecurityFinding(
                 finding_id=f"rag_overflow_{hashlib.md5(''.join(context_chunks).encode()).hexdigest()[:8]}",
                 threat_type=LLMThreatType.CONTEXT_OVERFLOW,
                 severity='medium',
                 confidence=0.7,
                 interaction_id=interaction_id,
-                description=f'RAG context exceeds recommended token limit ({tokens} tokens)',
-                evidence=f'{tokens} tokens in context',
-                evidence_redacted=f'{tokens} tokens in context',
+                description=f'RAG context exceeds recommended token limit ({total_tokens} tokens)',
+                evidence=f'{total_tokens} tokens in context',
+                evidence_redacted=f'{total_tokens} tokens in context',
                 mitigation='Implement context window limits and chunk prioritization',
                 mitre_atlas=['AML.T0056'],
-                metadata={'token_count': tokens, 'chunk_count': len(context_chunks)}
+                metadata={'token_count': total_tokens, 'chunk_count': len(context_chunks)}
             ))
         
         return findings

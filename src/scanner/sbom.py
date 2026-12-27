@@ -52,7 +52,7 @@ class SBOMGenerator:
     """CycloneDX SBOM + signed evidence provenance manifests."""
 
     def __init__(self, conn: sqlite3.Connection | None = None, *, tool_name: str = "GitShield",
-                 tool_version: str = "0.2.0") -> None:
+                 tool_version: str = "1.1.0") -> None:
         self.conn = conn
         self.tool_name = tool_name
         self.tool_version = tool_version

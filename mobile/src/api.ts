@@ -90,12 +90,12 @@ async function request<T>(
   }
 }
 
-export async function fetchFindings(settings: ClientSettings): Promise<FindingsPage> {
-  const page = await request<FindingsPage>('/api/findings?limit=50', settings);
-  if (!Array.isArray(page.items) && !Array.isArray(page.findings)) {
+export async function fetchFindings(settings: ClientSettings, page: number = 1, perPage: number = 50): Promise<FindingsPage> {
+  const result = await request<FindingsPage>(`/api/findings?page=${page}&per_page=${perPage}`, settings);
+  if (!Array.isArray(result.items) && !Array.isArray(result.findings)) {
     throw new Error('The findings response did not contain an items array.');
   }
-  return page;
+  return result;
 }
 
 export async function triageFinding(

@@ -17,7 +17,6 @@ export function CardStat({ label, value, change, positive, icon: Icon, color, tr
         <div className="p-3 rounded-xl" style={{ backgroundColor: `${color}20` }}>
           <Icon className="w-6 h-6" style={{ color }} />
         </div>
-        {Icon && <span className="text-dark-muted text-sm">{Icon}</span>}
       </div>
       <div className="mb-2">
         <p className="text-3xl font-bold text-dark-text">{value}</p>

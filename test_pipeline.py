@@ -1,6 +1,6 @@
 """Quick pipeline test."""
 import sys
-sys.path.insert(0, r'C:\Users\bhabe\Documents\PROJECTS\github-leak-monitor\src')
+sys.path.insert(0, r'C:\Users\bhabe\Documents\PROJECTS\Git Shield\github-leak-monitor\src')
 
 from gitshield.core.detector import DetectionEngine
 from gitshield.core.scanner import ScanEngine
@@ -18,7 +18,7 @@ with session_scope() as session:
             "html_url": "https://github.com/demo/repo1",
             "default_branch": "main",
             "files": [
-                {"path": "config/prod.env", "content": "AWS_KEY=AKIAIOSFODNN7EXAMPLE\nDB_PASSWORD=SuperSecret123\n"},
+                {"path": "config/prod.env", "content": "AWS_KEY=AKIA_EXAMPLE_REDACTED\nDB_PASSWORD=EXAMPLE_REDACTED\n"},
                 {"path": "scripts/export.py", "content": "customer_id='CUST-123456'\nemail='client@example.com'\n"},
             ],
         }

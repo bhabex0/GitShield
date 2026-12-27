@@ -107,17 +107,17 @@ export function SkeletonTable({ columns = 6, rows = 5 }: { columns?: number; row
       <table className="w-full">
         <thead>
           <tr>
-            {Array.from({ length: 1 }).map((_, i) => (
+            {Array.from({ length: columns }).map((_, i) => (
               <th key={i} className="px-4 py-3">
                 <div className="skeleton h-4 w-3/4" />
               </th>
-            )}
+            ))}
           </tr>
         </thead>
         <tbody>
           {Array.from({ length: rows }).map((_, i) => (
             <tr key={i}>
-              {Array.from({ length: 1 }).map((_, j) => (
+              {Array.from({ length: columns }).map((_, j) => (
                 <td key={j} className="px-4 py-4">
                   <div className="skeleton h-4 w-3/4" />
                 </td>

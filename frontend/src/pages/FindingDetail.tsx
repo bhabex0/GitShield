@@ -1,19 +1,20 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, AlertCircle, AlertTriangle, CheckCircle, X, Copy, Download, GitBranch, FileText, Clock, MapPin, Hash, Tag, Shield, Search, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, AlertCircle, AlertTriangle, CheckCircle, X, Copy, Download, GitBranch, FileText, Clock, MapPin, Hash, Tag, Shield, Search, ChevronRight, RefreshCw, MoreVertical, Trash2, Flag } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { formatRelativeTime, formatSeverity, getSeverityColor, SEVERITY_COLORS } from '../../types';
-import { api } from '../../api/client';
+import { formatRelativeTime, formatSeverity } from '../types';
+import { api } from '../api/client';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { toast } from 'react-hot-toast';
 
 const STATUS_COLORS = {
-  new: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  triaged: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  investigating: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  remediated: 'bg-green-500/20 text-green-400 border-green-500/30',
+  new: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  triaged: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  investigating: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+  remediated: 'bg-green-500/20 text-green-300 border-green-500/30',
   false_positive: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
-  risk_accepted: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+  risk_accepted: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
 };
 
 export function FindingDetail() {
@@ -43,6 +44,17 @@ export function FindingDetail() {
     toast.success(`${label} copied to clipboard`);
   };
 
+  const deleteFinding = async () => {
+    if (!confirm('Are you sure you want to delete this finding?')) return;
+    try {
+      await api.delete(`/findings/${id}`);
+      toast.success('Finding deleted');
+      navigate('/findings');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to delete finding');
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -63,7 +75,6 @@ export function FindingDetail() {
   }
 
   const f = finding;
-  const severityColor = getSeverityColor(f.severity as any);
 
   return (
     <div className="space-y-6">
@@ -76,7 +87,7 @@ export function FindingDetail() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-dark-text">{f.rule_name}</h1>
-              <span className={`badge ${formatSeverity(f.severity).toLowerCase()}`}>
+              <span className={`badge badge-${formatSeverity(f.severity).toLowerCase()}`}>
                 {formatSeverity(f.severity)}
               </span>
             </div>
@@ -95,11 +106,11 @@ export function FindingDetail() {
               <button className="dropdown-item" onClick={() => copyToClipboard(f.finding_id, 'Finding ID')}>
                 <Copy className="w-4 h-4 mr-2" /> Copy Finding ID
               </button>
-              <button className="dropdown-item" onClick={() => copyToClipboard(f.commit_sha, 'Commit SHA')}>
+              <button className="dropdown-item" onClick={() => copyToClipboard(f.commit_sha || '', 'Commit SHA')}>
                 <GitBranch className="w-4 h-4 mr-2" /> Copy Commit SHA
               </button>
               <div className="dropdown-divider" />
-              <button className="dropdown-item text-red-400" onClick={() => handleBulkAction('delete')}>
+              <button className="dropdown-item text-red-400" onClick={() => deleteFinding()}>
                 <Trash2 className="w-4 h-4 mr-2" /> Delete
               </button>
             </div>
@@ -156,7 +167,7 @@ export function FindingDetail() {
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">Scanner</dt>
-                  <dd className="font-medium text-dark-text">{f.scanner}</dd>
+                  <dd className="font-medium text-dark-text">{f.scanner || 'not recorded'}</dd>
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">File Path</dt>
@@ -164,19 +175,19 @@ export function FindingDetail() {
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">Line Number</dt>
-                  <dd className="font-mono text-sm text-dark-text">{f.line_number}</dd>
+                  <dd className="font-mono text-sm text-dark-text">{f.line_number ?? 'not recorded'}</dd>
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">Commit SHA</dt>
-                  <dd className="font-mono text-sm text-dark-text break-all">{f.commit_sha}</dd>
+                  <dd className="font-mono text-sm text-dark-text break-all">{f.commit_sha || 'not recorded'}</dd>
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">Repository</dt>
-                  <dd className="font-medium text-dark-text">{f.repo}</dd>
+                  <dd className="font-medium text-dark-text">{f.repo || f.repo_full_name || 'not recorded'}</dd>
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">Branch</dt>
-                  <dd className="font-medium text-dark-text">{f.branch}</dd>
+                  <dd className="font-medium text-dark-text">{f.branch || 'not recorded'}</dd>
                 </div>
                 <div>
                   <dt className="text-sm text-dark-muted mb-1">Status</dt>
@@ -184,8 +195,7 @@ export function FindingDetail() {
                     <select
                       value={f.status}
                       onChange={e => updateStatus(e.target.value)}
-                      className={`input w-full appearance-none ${STATUS_COLORS[f.status as keyof typeof STATUS_COLORS] || 'bg-gray-500/20 text-gray-400'}`}
-                    >
+                      className={`input w-full appearance-none ${STATUS_COLORS[f.status as keyof typeof STATUS_COLORS] || 'bg-gray-500/20 text-gray-400'}`} aria-label="Finding status">
                       <option value="new">New</option>
                       <option value="triaged">Triaged</option>
                       <option value="investigating">Investigating</option>
@@ -245,36 +255,8 @@ export function FindingDetail() {
             </div>
           )}
 
-          {/* Correlations */}
-          {f.correlations && f.correlations.length > 0 && (
-            <div className="card">
-              <div className="p-6 border-b border-dark-border">
-                <h3 className="text-lg font-semibold text-dark-text flex items-center gap-2">
-                  <Link className="w-5 h-5" />
-                  Correlated Findings ({f.correlations.length})
-                </h3>
-              </div>
-              <div className="p-6">
-                <div className="space-y-2">
-                  {f.correlations.slice(0, 5).map((corrId: string, i: number) => (
-                    <button
-                      key={i}
-                      className="w-full flex items-center justify-between p-3 bg-dark-bg/50 rounded-lg hover:bg-dark-card/50 transition-colors text-left"
-                    >
-                      <span className="font-mono text-sm text-dark-text">{corrId}</span>
-                      <ChevronRight className="w-4 h-4 text-dark-muted" />
-                    </button>
-                  ))}
-                  {f.correlations.length > 5 && (
-                    <button className="btn-secondary w-full mt-2 text-sm">
-                      View all {f.correlations.length} correlations
-                    </button>
-                  )}
-              </div>
-            </div>
-          )}
+          {/* Correlations - disabled */}
         </div>
-
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Quick Actions */}
@@ -352,10 +334,10 @@ export function FindingDetail() {
                   <GitBranch className="w-5 h-5 text-primary-400" />
                   <div>
                     <p className="font-medium text-dark-text">Commit</p>
-                    <p className="text-sm text-dark-muted">{f.commit_sha.slice(0, 12)}</p>
+                    <p className="text-sm text-dark-muted">{(f.commit_sha || 'no commit').slice(0, 12)}</p>
                   </div>
                 </div>
-                <button className="btn-secondary text-sm" onClick={() => copyToClipboard(f.commit_sha, 'Commit SHA')}>
+                <button className="btn-secondary text-sm" onClick={() => copyToClipboard(f.commit_sha || '', 'Commit SHA')}>
                   Copy
                 </button>
               </div>
@@ -386,3 +368,4 @@ export function FindingDetail() {
 }
 
 export default FindingDetail;
+

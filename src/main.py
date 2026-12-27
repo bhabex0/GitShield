@@ -1502,7 +1502,7 @@ def run_demo(config_path: str) -> int:
         "html_url": "https://github.com/demo-user/public-scripts",
         "default_branch": "main"}
     sample_files = [
-        {"path": "config/prod.env", "content": "AWS_KEY=AKIAIOSFODNN7EXAMPLE\nDB_PASSWORD=SuperSecret123\n"},
+        {"path": "config/prod.env", "content": "AWS_KEY=AKIA_EXAMPLE_REDACTED\nDB_PASSWORD=EXAMPLE_REDACTED\n"},
         {"path": "scripts/export.py", "content": "customer_id='CUST-123456'\nemail='client@example.com'\n"},
         {"path": "README.md", "content": "Internal host: api.internal.company.example\n"},
     ]

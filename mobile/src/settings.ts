@@ -12,22 +12,19 @@ export type ClientSettings = {
 
 const configuredBaseUrl = Constants.expoConfig?.extra?.apiBaseUrl;
 
-export const DEFAULT_API_BASE_URL =
-  typeof configuredBaseUrl === 'string' && configuredBaseUrl.trim()
-    ? configuredBaseUrl.trim().replace(/\/+$/, '')
-    : 'http://127.0.0.1:8080';
+export const DEFAULT_API_BASE_URL = '';
 
 export function normalizeApiBaseUrl(value: string): string {
   const normalized = value.trim().replace(/\/+$/, '');
   if (!normalized) {
-    throw new Error('Enter the dashboard API URL.');
+    throw new Error('Enter the dashboard API URL (e.g. https://192.168.1.20:8080).');
   }
 
   let url: URL;
   try {
     url = new URL(normalized);
   } catch {
-    throw new Error('Enter a valid URL, for example http://192.168.1.20:8080.');
+    throw new Error('Enter a valid URL, for example https://192.168.1.20:8080.');
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -35,6 +32,11 @@ export function normalizeApiBaseUrl(value: string): string {
   }
   if (url.username || url.password || url.search || url.hash) {
     throw new Error('The dashboard URL cannot contain credentials, a query, or a fragment.');
+  }
+
+  // Warn on cleartext HTTP — production should use HTTPS.
+  if (url.protocol === 'http:' && !url.hostname.includes('localhost') && !url.hostname.includes('127.0.0.1')) {
+    console.warn('GitShield: cleartext HTTP API URL exposes tokens and findings in transit. Use HTTPS in production.');
   }
 
   return normalized;

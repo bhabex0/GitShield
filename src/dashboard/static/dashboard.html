@@ -382,6 +382,12 @@ body { line-height: 1.35; }
 .metric-card { padding: 10px 12px; min-height: 72px; }
 .metric-label { font-size: 9px; margin-bottom: 4px; letter-spacing: .4px; }
 .metric-value { font-size: 20px; margin-bottom: 2px; }
+/* Compact metric strip - small dense cards for narrow rows (DevOps). */
+.metrics-grid--compact { grid-template-columns: repeat(auto-fit, minmax(140px, 200px)); justify-content: start; gap: 8px; margin-bottom: 10px; }
+.metrics-grid--compact .metric-card { padding: 8px 10px; min-height: 0; }
+.metrics-grid--compact .metric-label { font-size: 8.5px; margin-bottom: 3px; letter-spacing: .4px; }
+.metrics-grid--compact .metric-value { font-size: 15px; font-weight: 700; line-height: 1.15; margin-bottom: 1px; }
+.metrics-grid--compact .change-neutral { font-size: 9.5px; line-height: 1.3; }
 .metric-change { font-size: 10px; }
 .widget-grid { gap: 10px; margin-bottom: 10px; }
 .widget { padding: 12px; }
@@ -467,7 +473,7 @@ select.status-select, .status-select { min-height: 28px; padding: 4px 6px; font-
     <div class="auth-card">
         <div class="auth-header">
             <div class="auth-logo">
-                <div class="logo-icon">GLM</div>
+                <div class="logo-icon">GS</div>
                 <div style="font-size: 20px; font-weight: 700; color: var(--text-main);">GitShield</div>
             </div>
             <div class="auth-title">Sign In</div>
@@ -953,11 +959,11 @@ select.status-select, .status-select { min-height: 28px; padding: 4px 6px; font-
         <div><div class="section-title"><span class="section-icon icon-info">DX</span> CI/CD, API Integrations, Notifications, SIEM/SOC, Docker</div><div class="section-subtitle">Deployment and integration control plane: pipeline stages, API endpoints, Slack/Teams/SIEM delivery, and Docker/Kubernetes run paths.</div></div>
         <div class="section-actions"><button class="btn btn-secondary" onclick="loadDevops()">Refresh</button></div>
     </div>
-    <div class="metrics-grid" style="margin-bottom:12px">
+    <div class="metrics-grid metrics-grid--compact">
         <div class="metric-card"><div class="metric-label">CI/CD Pipeline</div><div class="metric-value" id="devCicd">-</div><div class="change-neutral" id="devCicdSub">GitHub Actions</div></div>
         <div class="metric-card"><div class="metric-label">Docker</div><div class="metric-value" id="devDocker">-</div><div class="change-neutral">Dockerfile + Compose</div></div>
-        <div class="metric-card"><div class="metric-label">API Integration</div><div class="metric-value" id="devApi" style="font-size:16px">Ready</div><div class="change-neutral">REST API + Bearer RBAC</div></div>
-        <div class="metric-card"><div class="metric-label">SOC / SIEM</div><div class="metric-value" id="devSoc" style="font-size:16px">-</div><div class="change-neutral">Slack/Teams/SIEM forwarding</div></div>
+        <div class="metric-card"><div class="metric-label">API Integration</div><div class="metric-value" id="devApi">Ready</div><div class="change-neutral">REST API + Bearer RBAC</div></div>
+        <div class="metric-card"><div class="metric-label">SOC / SIEM</div><div class="metric-value" id="devSoc">-</div><div class="change-neutral">Slack/Teams/SIEM forwarding</div></div>
     </div>
     <div class="settings-grid" style="margin-bottom:12px">
         <div class="settings-card"><div class="settings-title">CI/CD pipeline (GitHub Actions)</div><div id="devopsCicd" class="empty-state">Loading...</div></div>

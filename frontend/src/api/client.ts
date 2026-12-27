@@ -1,6 +1,6 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { toast } from 'react-hot-toast';
-import { ApiError, PaginatedResponse } from '../types';
+import { ApiError } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -65,18 +65,31 @@ class ApiClient {
   }
 
   private handleError(error: AxiosError): never {
+    const payload = error.response?.data as any;
     const apiError: ApiError = {
-      code: error.response?.data?.code || 'UNKNOWN_ERROR',
-      message: error.response?.data?.message || error.message,
-      details: error.response?.data?.details,
+      code: payload?.code || 'UNKNOWN_ERROR',
+      message: payload?.message || error.message,
+      details: payload?.details,
     };
     toast.error(apiError.message);
     throw apiError;
   }
 
-  async get<T>(url: string, params?: Record<string, any>): Promise<T> {
+  /**
+   * GET helper.
+   *
+   * Accepts either an axios-style config (`{ params: {...}, responseType }`)
+   * or a plain query-parameter object (`{ search, limit }`). Pages in this
+   * frontend use both forms, so unwrap the config form here instead of
+   * sending a nested `params[search]=...` query string to the API.
+   */
+  async get<T>(url: string, config?: Record<string, any>): Promise<T> {
     try {
-      const response = await this.client.get<T>(url, { params });
+      const isConfig = !!config && typeof config === 'object' && 'params' in config;
+      const params = isConfig ? (config as any).params : config;
+      const extra = isConfig ? { ...(config as any) } : {};
+      delete extra.params;
+      const response = await this.client.get<T>(url, { ...extra, params });
       return response.data;
     } catch (error) {
       this.handleError(error as AxiosError);
@@ -110,9 +123,9 @@ class ApiClient {
     }
   }
 
-  async delete<T>(url: string): Promise<T> {
+  async delete<T>(url: string, config?: Record<string, any>): Promise<T> {
     try {
-      const response = await this.client.delete<T>(url);
+      const response = await this.client.delete<T>(url, config);
       return response.data;
     } catch (error) {
       this.handleError(error as AxiosError);
@@ -480,48 +493,6 @@ class ApiClient {
   async getReplicationLag(): Promise<any> {
     return this.get('/ha/replication/lag');
   }
-
-  // DAST
-  async triggerDastScan(config: any): Promise<any> {
-    return this.post('/dast/scan', config);
-  }
-
-  async getDastToolsStatus(): Promise<any> {
-    return this.get('/dast/tools/status');
-  }
-
-  // Policy
-  async evaluatePolicy(policyName: string, input: any): Promise<any> {
-    return this.post('/policy/evaluate', { policy_name: policyName, input });
-  }
-
-  async evaluateAllPolicies(input: any): Promise<any> {
-    return this.post('/policy/evaluate', { input });
-  }
-
-  async syncArgoCD(appName: string, wait: boolean = true): Promise<any> {
-    return this.post('/argocd/sync', { app_name: appName, wait });
-  }
-
-  async getArgoCDStatus(appName: string): Promise<any> {
-    return this.get(`/argocd/status/${appName}`);
-  }
-
-  async getApiVersions(): Promise<any> {
-    return this.get('/api/versions');
-  }
-
-  async scheduleReport(config: any): Promise<any> {
-    return this.post('/reports/schedule', config);
-  }
-
-  async listReports(): Promise<any> {
-    return this.get('/reports');
-  }
-
-  async deleteReport(reportId: string): Promise<any> {
-    return this.delete(`/reports/${reportId}`);
-  }
 }
 
 export const api = new ApiClient();
@@ -534,7 +505,7 @@ export class WebSocketClient {
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
   private listeners: Map<string, Set<(data: any) => void>> = new Map();
-  private reconnectTimeout: NodeJS.Timeout | null = null;
+  private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -625,9 +596,6 @@ export const queryKeys = {
   scans: (params?: any) => ['scans', params],
   scan: (id: string) => ['scan', id],
   stats: () => ['stats'],
-  scans: (params?: any) => ['scans', params],
-  scan: (id: string) => ['scan', id],
-  stats: () => ['stats'],
   repositories: () => ['repositories'],
   repository: (id: string) => ['repository', id],
   users: () => ['users'],
@@ -646,7 +614,6 @@ export const queryKeys = {
   ha: () => ['ha'],
   dast: () => ['dast'],
   policy: () => ['policy'],
-  remediation: () => ['remediation'],
 };
 
 export default api;

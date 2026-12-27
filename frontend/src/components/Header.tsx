@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAuthStore } from '../store/auth';
+import { useAuth, useAuthStore } from '../store/auth';
 import { useThemeStore } from '../store/theme';
-import { Menu, X, Sun, Moon, Monitor, Bell, User, LogOut, ChevronDown, Search, Command } from 'lucide-react';
-import { useAuthStore as useAuth } from '../../store/auth';
+import { Menu, X, Sun, Moon, Monitor, Bell, User, LogOut, ChevronDown, Search, Command, Settings } from 'lucide-react';
 
 export function Header() {
   const { user, logout } = useAuth();
-  const { theme, resolvedTheme, setTheme, toggleTheme } = useThemeStore();
+  const { theme, toggleTheme } = useThemeStore();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -15,51 +14,52 @@ export function Header() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const handleLogout = async () => {
-    await useAuth.getState().logout();
+    await useAuthStore.getState().logout();
   };
 
   const isActive = (path: string) => location.pathname === path;
 
   return (
-    <header className="fixed top-0 left-0 right-0 h-16 bg-dark-card/80 backdrop-blur-glass border-b border-dark-border/50 z-40">
-      <div className="flex items-center justify-between h-full px-4 px-lg-6">
+    <header className="fixed top-0 left-0 right-0 h-12 bg-dark-card/80 backdrop-blur-glass border-b border-dark-border/50 z-40">
+      <div className="flex items-center justify-between h-full px-3 lg:px-5">
         {/* Mobile menu toggle */}
         <button
-          className="lg:hidden p-2 rounded-lg hover:bg-dark-border transition-colors"
+          className="lg:hidden p-1.5 rounded-lg hover:bg-dark-border transition-colors"
           onClick={() => setSidebarOpen(!sidebarOpen)}
           aria-label="Toggle menu"
         >
-          {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
 
         {/* Logo */}
-        <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1">
-          <svg className="w-8 h-8 text-primary-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <Link to="/dashboard" className="flex items-center gap-1.5 px-1 py-0.5">
+          <svg className="w-7 h-7 text-primary-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             <path d="M9 12l2 2 4-4" />
           </svg>
-          <span className="font-bold text-xl text-dark-text hidden sm:block">GitShield</span>
+          <span className="font-bold text-base text-dark-text hidden sm:block">GitShield</span>
         </Link>
 
         {/* Search */}
-        <div className="hidden md:flex flex-1 max-w-xl mx-4">
+        <div className="hidden md:flex flex-1 max-w-xl mx-3">
           <div className="relative w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-dark-muted" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-dark-muted" />
             <input
               type="search"
               placeholder="Search findings, repos, scans... (⌘K)"
-              className="w-full pl-10 pr-4 py-2 bg-dark-card border border-dark-border rounded-lg text-dark-text placeholder-dark-muted focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all"
+              aria-label="Search findings, repositories and scans"
+              className="w-full pl-9 pr-11 py-1.5 bg-dark-card border border-dark-border rounded-lg text-[12px] text-dark-text placeholder-dark-muted focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all"
               onClick={() => setSearchOpen(true)}
               readOnly
             />
-            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 text-xs bg-dark-border text-dark-muted rounded">
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0 text-[10px] bg-dark-border text-dark-muted rounded">
               ⌘K
             </kbd>
           </div>
         </div>
 
         {/* Right side actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {/* Theme toggle */}
           <button
             onClick={toggleTheme}
@@ -67,11 +67,11 @@ export function Header() {
             aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
           >
             {theme === 'dark' ? (
-              <Sun className="w-5 h-5 text-yellow-400" />
+              <Sun className="w-[18px] h-[18px] text-yellow-400" />
             ) : theme === 'light' ? (
-              <Moon className="w-5 h-5 text-blue-400" />
+              <Moon className="w-[18px] h-[18px] text-blue-400" />
             ) : (
-              <Monitor className="w-5 h-5 text-dark-muted" />
+              <Monitor className="w-[18px] h-[18px] text-dark-muted" />
             )}
           </button>
 
@@ -79,11 +79,11 @@ export function Header() {
           <div className="relative">
             <button
               onClick={() => setNotificationsOpen(!notificationsOpen)}
-              className="relative p-2 rounded-lg hover:bg-dark-border transition-colors"
-              aria-label="Notifications"
+              className="relative p-1.5 rounded-lg hover:bg-dark-border transition-colors"
+              aria-label="Notifications (3)"
             >
-              <Bell className="w-5 h-5 text-dark-muted" />
-              <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+              <Bell className="w-[18px] h-[18px] text-dark-muted" />
+              <span className="absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-1 bg-red-600 text-white text-[9px] rounded-full flex items-center justify-center">
                 3
               </span>
             </button>
@@ -114,17 +114,17 @@ export function Header() {
           <div className="relative">
             <button
               onClick={() => setProfileOpen(!profileOpen)}
-              className="flex items-center gap-2 p-2 rounded-lg hover:bg-dark-border transition-colors"
-              aria-label="Profile menu"
+              className="flex items-center gap-1.5 p-1.5 rounded-lg hover:bg-dark-border transition-colors"
+              aria-label={`Profile menu: ${user?.full_name || user?.username || 'User'}, ${user?.role || 'viewer'}`}
             >
-              <div className="w-8 h-8 rounded-full bg-primary-500/20 flex items-center justify-center">
-                <User className="w-4 h-4 text-primary-400" />
+              <div className="w-7 h-7 rounded-full bg-primary-500/20 flex items-center justify-center">
+                <User className="w-3.5 h-3.5 text-primary-400" />
               </div>
               <div className="hidden md:block text-left">
-                <p className="text-sm font-medium text-dark-text">{user?.full_name || user?.username}</p>
-                <p className="text-xs text-dark-muted">{user?.role}</p>
+                <p className="text-xs font-medium text-dark-text">{user?.full_name || user?.username}</p>
+                <p className="text-[10px] text-dark-muted">{user?.role}</p>
               </div>
-              <ChevronDown className="w-4 h-4 text-dark-muted" />
+              <ChevronDown className="w-3.5 h-3.5 text-dark-muted" />
             </button>
 
             {profileOpen && (

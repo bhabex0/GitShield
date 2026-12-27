@@ -83,6 +83,10 @@ export interface User {
   teams: string[];
   last_login: string;
   created_at: string;
+  /** Effective feature grants decided in the Super Admin control plane. */
+  features?: Record<string, boolean>;
+  granted_features?: string[];
+  services?: string[];
 }
 
 export interface Team {
@@ -372,12 +376,19 @@ export type ScanStatus = 'pending' | 'running' | 'completed' | 'failed';
 export type ComplianceStatus = 'compliant' | 'partial' | 'non_compliant' | 'not_applicable';
 export type RemediationStatus = 'pending' | 'analyzing' | 'generating' | 'testing' | 'creating_pr' | 'awaiting_review' | 'approved' | 'merged' | 'rejected' | 'failed' | 'rolled_back';
 
+/**
+ * Severity -> Tailwind colour *classes*.
+ *
+ * The values are dropped into `className` on the severity dots and marks, so
+ * they have to be class names: a hex value produces a class that matches
+ * nothing and the element renders with no colour at all.
+ */
 export const SEVERITY_COLORS: Record<SeverityLevel, string> = {
-  critical: '#ef4444',
-  high: '#f97316',
-  medium: '#eab308',
-  low: '#22c55e',
-  info: '#3b82f6',
+  critical: 'bg-red-500',
+  high: 'bg-orange-500',
+  medium: 'bg-yellow-500',
+  low: 'bg-green-500',
+  info: 'bg-blue-500',
 };
 
 export const SEVERITY_ORDER: SeverityLevel[] = ['critical', 'high', 'medium', 'low', 'info'];

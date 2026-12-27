@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { TrendingUp, TrendingDown, AlertTriangle, AlertCircle, CheckCircle, Clock, GitBranch, Database, Shield, Package, Brain, Map, Activity, Zap, HardDrive, Globe, Wrench } from 'lucide-react';
-import { formatRelativeTime, formatSeverity, getSeverityColor, SEVERITY_ORDER } from '../../types';
-import { api } from '../../api/client';
+import { formatRelativeTime, formatSeverity, getSeverityColor, SEVERITY_ORDER } from '../types';
+import { api } from '../api/client';
 import { CardStat } from '../components/CardStat';
 import { Chart } from '../components/Chart';
 import { FindingsTable } from '../components/FindingsTable';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { Link } from 'react-router-dom';
 
 export function Dashboard() {
   const { data: stats, isLoading: statsLoading } = useQuery({
@@ -24,7 +25,7 @@ export function Dashboard() {
     queryKey: ['recent-scans'],
     queryFn: () => api.get('/scans', { params: { limit: 5, order: 'desc' } }),
     refetchInterval: 30000,
-  );
+  });
 
   const { data: compliance } = useQuery({
     queryKey: ['compliance-dashboard'],
@@ -32,35 +33,50 @@ export function Dashboard() {
     refetchInterval: 60000,
   });
 
+  const { data: health, isError: healthError } = useQuery({
+    queryKey: ['system-health'],
+    queryFn: () => api.get('/health/detailed'),
+    refetchInterval: 30000,
+    retry: 0,
+  });
+
+  const formatTrend = (current?: number, previous?: number): string => {
+    if (current === undefined || previous === undefined) return 'no data';
+    const diff = current - previous;
+    if (diff === 0) return 'no change (7d)';
+    return `${diff > 0 ? '+' : ''}${diff} (7d)`;
+  };
+
+  const trends = stats?.trends || {};
   const statsCards = [
     {
       label: 'Total Findings',
       value: stats?.total_findings || 0,
-      change: '+12%',
+      change: formatTrend(trends.total_findings?.current, trends.total_findings?.previous),
       positive: false,
       icon: AlertTriangle,
       color: 'text-red-400',
     },
     {
       label: 'Critical',
-      value: stats?.by_severity?.critical || 0,
-      change: '+3',
+      value: stats?.by_severity?.critical ?? stats?.critical_count ?? 0,
+      change: formatTrend(trends.critical?.current, trends.critical?.previous),
       positive: false,
       icon: AlertCircle,
       color: 'text-red-400',
     },
     {
       label: 'High',
-      value: stats?.by_severity?.high || 0,
-      change: '+8',
+      value: stats?.by_severity?.high ?? stats?.high_count ?? 0,
+      change: formatTrend(trends.high?.current, trends.high?.previous),
       positive: false,
       icon: AlertTriangle,
       color: 'text-orange-400',
     },
     {
       label: 'Repositories',
-      value: stats?.repositories_scanned || 0,
-      change: '+2',
+      value: stats?.repositories_scanned ?? stats?.total_repos ?? 0,
+      change: formatTrend(trends.repositories_scanned?.current, trends.repositories_scanned?.previous),
       positive: true,
       icon: Database,
       color: 'text-blue-400',
@@ -90,21 +106,25 @@ export function Dashboard() {
         </div>
         <div className="flex items-center gap-3">
           <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-            stats?.scan_status === 'healthy' ? 'bg-green-500/20 text-green-400' :
-            stats?.scan_status === 'degraded' ? 'bg-yellow-500/20 text-yellow-400' :
-            'bg-red-500/20 text-red-400'
+            stats?.scan_status === 'completed' || stats?.scan_status === 'healthy' ? 'bg-green-500/20 text-green-300' :
+            stats?.scan_status === 'running' ? 'bg-blue-500/20 text-blue-300' :
+            stats?.scan_status === 'failed' || stats?.scan_status === 'cancelled' ? 'bg-red-500/20 text-red-300' :
+            'bg-gray-500/20 text-gray-400'
           }`}>
-            {stats?.scan_status === 'healthy' ? '● Healthy' : 
-             stats?.scan_status === 'degraded' ? '⚠ Degraded' : '● Critical'}
+            {stats?.scan_status === 'completed' || stats?.scan_status === 'healthy' ? '● Last scan completed' :
+             stats?.scan_status === 'running' ? '● Scan running' :
+             stats?.scan_status === 'failed' ? '● Last scan failed' :
+             stats?.scan_status === 'cancelled' ? '● Last scan cancelled' :
+             '● No scan recorded'}
           </span>
         </div>
       </div>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statsCards.map((stat, index) => (
-          <CardStat key={index} {...stat} />
-        )}
+        {statsCards.map((stat, index) => {
+          return <CardStat key={index} {...stat} />;
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -113,7 +133,7 @@ export function Dashboard() {
           {/* Recent Findings */}
           <div className="card">
             <div className="flex items-center justify-between p-6 border-b border-dark-border">
-              <h3 className="text-lg font-semibold text-dark-text">Recent Findings</h3>
+              <h2 className="text-lg font-semibold text-dark-text">Recent Findings</h2>
               <Link to="/findings" className="text-sm text-primary-400 hover:text-primary-300">View all</Link>
             </div>
             <div className="p-6">
@@ -138,7 +158,7 @@ export function Dashboard() {
                         <p className="font-medium text-dark-text truncate">{finding.rule_name}</p>
                         <p className="text-sm text-dark-muted truncate">{finding.file_path}:{finding.line_number}</p>
                       </div>
-                      <span className={`badge ${formatSeverity(finding.severity).toLowerCase()}`}>
+                      <span className={`badge badge-${formatSeverity(finding.severity).toLowerCase()}`}>
                         {formatSeverity(finding.severity)}
                       </span>
                       <span className="text-sm text-dark-muted">{formatRelativeTime(finding.first_seen_at)}</span>
@@ -151,7 +171,7 @@ export function Dashboard() {
             {/* Recent Scans */}
             <div className="card">
               <div className="flex items-center justify-between p-6 border-b border-dark-border">
-                <h3 className="text-lg font-semibold text-dark-text">Recent Scans</h3>
+                <h2 className="text-lg font-semibold text-dark-text">Recent Scans</h2>
                 <Link to="/scans" className="text-sm text-primary-400 hover:text-primary-300">View all</Link>
               </div>
               <div className="p-6">
@@ -173,7 +193,7 @@ export function Dashboard() {
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className={`badge ${scan.status === 'completed' ? 'bg-green-500/20 text-green-400' : scan.status === 'running' ? 'bg-blue-500/20 text-blue-400' : 'bg-red-500/20 text-red-400'}`}>
+                          <span className={`badge ${scan.status === 'completed' ? 'bg-green-500/20 text-green-300' : scan.status === 'running' ? 'bg-blue-500/20 text-blue-300' : 'bg-red-500/20 text-red-300'}`}>
                             {scan.status}
                           </span>
                           <p className="text-xs text-dark-muted mt-1">{scan.duration_seconds ? `${scan.duration_seconds}s` : '-'}</p>
@@ -192,7 +212,7 @@ export function Dashboard() {
             <div className="card">
               <div className="p-6">
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-lg font-semibold text-dark-text">Compliance Posture</h3>
+                  <h2 className="text-lg font-semibold text-dark-text">Compliance Posture</h2>
                   <Link to="/compliance" className="text-sm text-primary-400 hover:text-primary-300">View details</Link>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -220,7 +240,7 @@ export function Dashboard() {
             {/* Quick Actions */}
             <div className="card">
               <div className="p-6">
-                <h3 className="text-lg font-semibold text-dark-text mb-4">Quick Actions</h3>
+                <h2 className="text-lg font-semibold text-dark-text mb-4">Quick Actions</h2>
                 <div className="grid grid-cols-2 gap-3">
                   <button className="btn-secondary w-full justify-start gap-3 p-4 hover:bg-primary-500/10 border-primary-500/20">
                     <Zap className="w-5 h-5 text-primary-400" />
@@ -257,42 +277,46 @@ export function Dashboard() {
             {/* System Health */}
             <div className="card">
               <div className="p-6">
-                <h3 className="text-lg font-semibold text-dark-text mb-4">System Health</h3>
+                <h2 className="text-lg font-semibold text-dark-text mb-4">System Health</h2>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 bg-dark-bg/50 rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm text-dark-muted">API Status</span>
-                      <span className="text-green-400 font-medium">Operational</span>
+                      <span className={healthError ? 'text-red-400 font-medium' : 'text-green-400 font-medium'}>
+                        {healthError ? 'Unreachable' : 'Operational'}
+                      </span>
                     </div>
                     <div className="h-2 bg-dark-border rounded-full overflow-hidden">
-                      <div className="h-full bg-green-400 rounded-full" style={{ width: '100%' }} />
+                      <div className={`h-full rounded-full ${healthError ? 'bg-red-400' : 'bg-green-400'}`} style={{ width: healthError ? '0%' : '100%' }} />
                     </div>
                   </div>
                   <div className="p-4 bg-dark-bg/50 rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm text-dark-muted">Database</span>
-                      <span className="text-green-400 font-medium">Connected</span>
+                      <span className={health?.checks?.database?.connected ? 'text-green-400 font-medium' : 'text-red-400 font-medium'}>
+                        {health?.checks?.database?.connected ? 'Connected' : 'Unavailable'}
+                      </span>
                     </div>
                     <div className="h-2 bg-dark-border rounded-full overflow-hidden">
-                      <div className="h-full bg-green-400 rounded-full" style={{ width: '100%' }} />
+                      <div className={`h-full rounded-full ${health?.checks?.database?.connected ? 'bg-green-400' : 'bg-red-400'}`} style={{ width: health?.checks?.database?.connected ? '100%' : '0%' }} />
                     </div>
                   </div>
                   <div className="p-4 bg-dark-bg/50 rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm text-dark-muted">Workers</span>
-                      <span className="text-green-400 font-medium">4/4 Running</span>
+                      <span className="text-gray-400 font-medium">not tracked</span>
                     </div>
                     <div className="h-2 bg-dark-border rounded-full overflow-hidden">
-                      <div className="h-full bg-green-400 rounded-full" style={{ width: '100%' }} />
+                      <div className="h-full bg-gray-500 rounded-full" style={{ width: '0%' }} />
                     </div>
                   </div>
                   <div className="p-4 bg-dark-bg/50 rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm text-dark-muted">Queue</span>
-                      <span className="text-yellow-400 font-medium">12 pending</span>
+                      <span className="text-gray-400 font-medium">not tracked</span>
                     </div>
                     <div className="h-2 bg-dark-border rounded-full overflow-hidden">
-                      <div className="h-full bg-yellow-400 rounded-full" style={{ width: '30%' }} />
+                      <div className="h-full bg-gray-500 rounded-full" style={{ width: '0%' }} />
                     </div>
                   </div>
                 </div>
@@ -306,3 +330,5 @@ export function Dashboard() {
 }
 
 export default Dashboard;
+
+

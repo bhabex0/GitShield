@@ -55,3 +55,6 @@ Thumbs.db
 .git/
 # Test artifacts (large files)
 test_findings.*
+
+# JS dependencies (frontend builds are regenerated; never commit node_modules)
+node_modules/

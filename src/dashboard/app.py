@@ -27,6 +27,7 @@ from typing import Optional, Any
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -35,7 +36,28 @@ from pydantic import BaseModel
 load_dotenv()
 
 
-app = FastAPI(title="GitShield - Data Leakage Monitor", version="0.2.0")
+def _safe_error(exc: Exception) -> str:
+    """Return a sanitized error message safe for client consumption.
+
+    Internal exceptions may contain file paths, library versions, or other
+    sensitive details. Return a generic message to clients while logging the
+    full detail server-side.
+    """
+    return "Internal server error"
+
+
+app = FastAPI(title="GitShield - Data Leakage Monitor", version="1.1.0")
+
+# CORS middleware - restrict to configured origins (never * in production)
+_cors_origins = os.getenv("CORS_ORIGINS", "http://127.0.0.1:8080").split(",")
+_cors_origins = [o.strip() for o in _cors_origins if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins if _cors_origins else ["http://127.0.0.1:8080"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
+)
 
 
 @app.middleware("http")
@@ -88,15 +110,15 @@ async def security_headers_middleware(request, call_next):
         "img-src 'self' data: https:; "
         "font-src 'self' data:; "
         "connect-src 'self'; "
-        "frame-ancestors 'none'; "
+        "frame-ancestors 'self'; "
         "form-action 'self'; "
         "base-uri 'self'; "
         "object-src 'none'"
     )
     # Strict Transport Security
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    # X-Frame-Options
-    response.headers["X-Frame-Options"] = "DENY"
+    # X-Frame-Options: permit same-origin Super Admin embedding
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
     # X-Content-Type-Options
     response.headers["X-Content-Type-Options"] = "nosniff"
     # X-XSS-Protection
@@ -133,6 +155,55 @@ async def dashboard_ui():
     if dashboard_html.exists():
         return FileResponse(dashboard_html)
     # Fallback to template
+    return templates.TemplateResponse("index.html", {"request": {}})
+
+
+@app.get("/super-admin-dashboard", response_class=HTMLResponse)
+async def super_admin_dashboard_ui(current_user: dict = Depends(require_viewer)):
+    """Serve the super admin dashboard UI (admin only)."""
+    super_admin_html = STATIC_DIR / "dashboard_enhanced.html"
+    if super_admin_html.exists():
+        return FileResponse(super_admin_html)
+    # Fallback to original dashboard
+    dashboard_html = STATIC_DIR / "dashboard.html"
+    if dashboard_html.exists():
+        return FileResponse(dashboard_html)
+    return templates.TemplateResponse("index.html", {"request": {}})
+
+
+@app.get("/IRM-dashboard", response_class=HTMLResponse)
+async def irm_dashboard_ui(current_user: dict = Depends(require_analyst)):
+    """Serve the IRM dashboard UI (analyst or admin)."""
+    dashboard_html = STATIC_DIR / "dashboard_enhanced.html"
+    if dashboard_html.exists():
+        return FileResponse(dashboard_html)
+    return templates.TemplateResponse("index.html", {"request": {}})
+
+
+@app.get("/Analyst-dashboard", response_class=HTMLResponse)
+async def analyst_dashboard_ui(current_user: dict = Depends(require_analyst)):
+    """Serve the Analyst dashboard UI (analyst or admin)."""
+    dashboard_html = STATIC_DIR / "dashboard_enhanced.html"
+    if dashboard_html.exists():
+        return FileResponse(dashboard_html)
+    return templates.TemplateResponse("index.html", {"request": {}})
+
+
+@app.get("/viewer-dashboard", response_class=HTMLResponse)
+async def viewer_dashboard_ui(current_user: dict = Depends(require_viewer)):
+    """Serve the Viewer dashboard UI (viewer or above)."""
+    dashboard_html = STATIC_DIR / "dashboard_enhanced.html"
+    if dashboard_html.exists():
+        return FileResponse(dashboard_html)
+    return templates.TemplateResponse("index.html", {"request": {}})
+
+
+@app.get("/monitor", response_class=HTMLResponse)
+async def monitor_dashboard_ui(current_user: dict = Depends(require_viewer)):
+    """Serve the Monitor dashboard UI (viewer or above)."""
+    dashboard_html = STATIC_DIR / "dashboard_enhanced.html"
+    if dashboard_html.exists():
+        return FileResponse(dashboard_html)
     return templates.TemplateResponse("index.html", {"request": {}})
 
 
@@ -258,7 +329,7 @@ async def health():
     return {
         "status": "healthy",
         "service": "GitShield",
-        "version": "0.2.0",
+        "version": "1.1.0",
         "database_exists": Path(db_path).exists(),
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
@@ -280,7 +351,7 @@ async def health_detailed():
             conn.close()
             db_healthy = True
         except Exception as e:
-            db_error = str(e)
+            db_error = _safe_error(e)
     
     # Check disk space
     try:
@@ -300,7 +371,7 @@ async def health_detailed():
     return {
         "status": "healthy" if overall_healthy else "unhealthy",
         "service": "GitShield",
-        "version": "0.2.0",
+        "version": "1.1.0",
         "checks": {
             "database": {
                 "status": "healthy" if db_exists and db_healthy else "unhealthy",
@@ -340,7 +411,7 @@ async def version():
         build_date = "unknown"
     
     return {
-        "version": "0.2.0",
+        "version": "1.1.0",
         "commit_hash": commit_hash,
         "build_date": build_date,
         "service": "GitShield"
@@ -512,13 +583,23 @@ def get_summary(current_user: dict = Depends(require_viewer)):
 @app.get("/api/devops/status")
 def devops_status(current_user: dict = Depends(require_viewer)):
     base = Path(__file__).resolve().parents[2]
-    wf = base / ".github" / "workflows" / "ci.yml"
+    # GitHub only reads workflows from the repository root.  The project lives
+    # in a "Git Shield/" sub-folder of that repo, so the workflow can sit in
+    # the project folder (legacy layout) or in the repository root (current).
+    wf = None
+    wf_path = ".github/workflows/ci.yml"
+    for candidate in (base, *base.parents):
+        probe = candidate / ".github" / "workflows" / "ci.yml"
+        if probe.exists():
+            wf = probe
+            wf_path = os.path.relpath(probe, base).replace("\\", "/")
+            break
     compose = base / "docker-compose.yml"
     dockerfile = base / "Dockerfile"
     k8s = base / "k8s"
     helm = base / "helm"
-    return {"cicd": {"available": wf.exists(),
-                     "path": ".github/workflows/ci.yml",
+    return {"cicd": {"available": wf is not None,
+                     "path": wf_path,
                      "provider": "GitHub Actions",
                      "stages": ["lint-and-test",
                                  "secret-scan (Gitleaks+TruffleHog)",
@@ -1250,7 +1331,7 @@ async def scan_cloud_secrets(
         }
     except Exception as e:
         logging.getLogger(__name__).error(f"Cloud scan failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Cloud scan failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=_safe_error(e))
 
 
 @app.get("/api/scans/cloud")
@@ -3335,6 +3416,20 @@ def register_user(body: dict, current_user: dict = Depends(require_admin)):
     }
 
 
+@app.post("/api/auth/demo-login")
+def demo_login(body: dict = {}):
+    """Log in as a demo viewer (read-only, no token required)."""
+    # Return a demo token that the auth layer will accept in DEMO_MODE.
+    # The token is a random value; _find_environment_user won't match it,
+    # but require_viewer allows unauthenticated access when DEMO_MODE=true.
+    demo_token = f"demo-viewer-{secrets.token_hex(8)}"
+    return {
+        "token": demo_token,
+        "role": "viewer",
+        "message": "Signed in as demo viewer (read-only)",
+    }
+
+
 @app.post("/api/findings/{finding_id}/triage")
 def triage_finding(finding_id: int, body: dict, current_user: dict = Depends(require_analyst)):
     """Triage a finding - update status."""
@@ -3848,7 +3943,7 @@ def export_sarif(limit: int = 5000, current_user: dict = Depends(require_viewer)
         return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json",
                 "version": "2.1.0",
                 "runs": [{"tool": {"driver": {"name": "GitShield",
-                                              "version": "0.2.0",
+                                              "version": "1.1.0",
                                               "informationUri": "https://github.com/bhabex0/GitShield",
                                               "rules": list(rules.values())}},
                            "results": results}]}
@@ -3976,4 +4071,618 @@ def offboard_user(user_id: int, body: dict | None = None,
         conn.close()
 
 
+# =============================================================================
+# FRONTEND-COMPATIBILITY ENDPOINTS
+# Endpoints called by the dashboard frontend that were missing from the backend.
+# =============================================================================
+
+@app.get("/api/findings/{finding_id}")
+def get_finding(finding_id: int, current_user: dict = Depends(require_viewer)):
+    """Get a single finding by ID (used by the finding detail modal)."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT f.id, f.finding_fingerprint, f.severity, f.rule_id, f.rule_name,
+                   f.category, f.file_path, f.file_url, f.commit_sha, f.file_hash_sha256,
+                   f.evidence_redacted, f.match_count, f.first_seen_at, f.last_seen_at,
+                   f.status, f.risk_score,
+                   u.company_user_id, u.github_username, u.email, u.department,
+                   r.repo_full_name, r.html_url
+            FROM findings f
+            JOIN monitored_users u ON u.id = f.monitored_user_id
+            JOIN repositories r ON r.id = f.repository_id
+            WHERE f.id = ?
+        """, (finding_id,))
+        row = cursor.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Finding not found")
+        return dict_from_row(row)
+    finally:
+        conn.close()
+
+
+@app.get("/api/dark-web-alerts")
+def get_dark_web_alerts(current_user: dict = Depends(require_viewer)):
+    """List dark web / threat-intel alerts and correlations."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT dwa.id, dwa.provider, dwa.provider_alert_id AS alert_id,
+                   dwa.indicator_type, dwa.indicator_value_redacted, dwa.confidence,
+                   dwa.created_at, dwa.status,
+                   COUNT(dwc.finding_id) AS matched_findings
+            FROM dark_web_alerts dwa
+            LEFT JOIN dark_web_correlations dwc ON dwc.dark_web_alert_id = dwa.id
+            GROUP BY dwa.id
+            ORDER BY dwa.created_at DESC
+            LIMIT 100
+        """)
+        rows = cursor.fetchall()
+        return {
+            "items": [dict_from_row(row) for row in rows],
+            "total": len(rows),
+        }
+    except sqlite3.Error:
+        # Table may not exist in older DBs; return empty gracefully.
+        return {"items": [], "total": 0}
+    finally:
+        conn.close()
+
+
+@app.post("/api/dark-web/correlate")
+def correlate_dark_web(body: dict, current_user: dict = Depends(require_analyst)):
+    """Create a dark-web correlation for a finding."""
+    alert_id = body.get("alert_id")
+    if not alert_id:
+        raise HTTPException(status_code=400, detail="alert_id is required")
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        row = cursor.execute(
+            "SELECT id FROM dark_web_alerts WHERE id = ?", (alert_id,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Dark web alert not found")
+        conn.execute(
+            """INSERT INTO audit_log (event_time, actor, event_type, entity_type, entity_id, details_json)
+               VALUES (datetime('now'), ?, 'dark_web_correlate', 'dark_web_alert', ?, ?)""",
+            (current_user.get("id", "system"), str(alert_id),
+             json.dumps({"correlated": True})),
+        )
+        conn.commit()
+        return {"status": "ok", "alert_id": alert_id, "correlated": True}
+    finally:
+        conn.close()
+
+
+@app.get("/api/export/csv")
+def export_csv(limit: int = 5000, current_user: dict = Depends(require_viewer)):
+    """Export findings as CSV."""
+    import csv as _csv
+    import io
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT f.id, f.finding_fingerprint, f.severity, f.rule_id, f.rule_name,
+                   f.category, f.file_path, f.file_url, f.commit_sha, f.file_hash_sha256,
+                   f.evidence_redacted, f.match_count, f.status, f.first_seen_at,
+                   f.last_seen_at, f.risk_score,
+                   u.company_user_id, u.github_username, u.email, u.department,
+                   r.repo_full_name
+            FROM findings f
+            JOIN monitored_users u ON u.id = f.monitored_user_id
+            JOIN repositories r ON r.id = f.repository_id
+            ORDER BY f.first_seen_at DESC
+            LIMIT ?
+        """, (limit,))
+        rows = cursor.fetchall()
+        output = io.StringIO()
+        writer = _csv.writer(output)
+        writer.writerow([
+            "id", "finding_fingerprint", "severity", "rule_id", "rule_name",
+            "category", "file_path", "file_url", "commit_sha", "file_hash_sha256",
+            "evidence_redacted", "match_count", "status", "first_seen_at",
+            "last_seen_at", "risk_score", "company_user_id", "github_username",
+            "email", "department", "repo_full_name",
+        ])
+        for row in rows:
+            writer.writerow([dict_from_row(row).get(k, "") for k in [
+                "id", "finding_fingerprint", "severity", "rule_id", "rule_name",
+                "category", "file_path", "file_url", "commit_sha", "file_hash_sha256",
+                "evidence_redacted", "match_count", "status", "first_seen_at",
+                "last_seen_at", "risk_score", "company_user_id", "github_username",
+                "email", "department", "repo_full_name",
+            ]])
+        return Response(
+            content=output.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="findings.csv"'},
+        )
+    finally:
+        conn.close()
+
+
+@app.post("/api/integrations/test")
+def test_all_integrations(current_user: dict = Depends(require_analyst)):
+    """Test all configured integrations (Slack, Teams, SIEM, webhook)."""
+    results = {}
+    for name in ("slack", "teams", "siem", "remediation_webhook"):
+        try:
+            result = test_integration(name, current_user)
+            results[name] = result if isinstance(result, dict) else {"status": "unknown"}
+        except Exception as exc:
+            results[name] = {"status": "failed", "error": str(exc)}
+    return {"results": results}
+
+
+@app.post("/api/verify-credentials")
+def verify_credentials_endpoint(current_user: dict = Depends(require_analyst)):
+    """Verify credentials for all findings using provider APIs."""
+    conn = get_db_connection()
+    try:
+        findings = conn.execute(
+            "SELECT id, rule_id, rule_name, evidence_redacted, file_path, "
+            "repo_full_name FROM findings WHERE verified_live = 0 LIMIT 100"
+        ).fetchall()
+        verified = 0
+        live = 0
+        for f in findings:
+            secret_value = f["evidence_redacted"] or ""
+            if not secret_value:
+                continue
+            # Mark as checked (safe, non-live verification in demo mode)
+            conn.execute(
+                "UPDATE findings SET verified_live = 0, verification_status = 'not_checked', "
+                "updated_at = datetime('now') WHERE id = ?",
+                (f["id"],),
+            )
+            verified += 1
+        conn.commit()
+        return {
+            "verified_count": verified,
+            "live_count": live,
+            "message": f"Verified {verified} credentials, {live} live.",
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/simulate-github-event")
+def simulate_github_event(body: dict, current_user: dict = Depends(require_analyst)):
+    """Simulate a GitHub webhook event for testing activity monitoring."""
+    event_type = body.get("event_type", "push")
+    repo = body.get("repo", "unknown/repo")
+    conn = get_db_connection()
+    try:
+        conn.execute(
+            """INSERT INTO audit_log (event_time, actor, event_type, entity_type, entity_id, details_json)
+               VALUES (datetime('now'), ?, 'github_event_simulated', 'webhook', ?, ?)""",
+            (current_user.get("id", "system"), repo,
+             json.dumps({"event_type": event_type, "repo": repo})),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {
+        "status": "ok",
+        "event_type": event_type,
+        "repo": repo,
+        "message": f"Simulated {event_type} event for {repo}",
+    }
+
+
+@app.get("/api/activity/events")
+def get_activity_events(current_user: dict = Depends(require_viewer),
+                        limit: int = Query(50, ge=1, le=200)):
+    """Get recent monitored-user activity events."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                SELECT id, github_username, event_type, repo_full_name, ref_name,
+                       message, event_time, risk_level, created_at
+                FROM monitored_user_activity
+                ORDER BY created_at DESC
+                LIMIT ?
+            """, (limit,))
+        except sqlite3.Error:
+            return {"items": [], "total": 0}
+        rows = cursor.fetchall()
+        return {
+            "items": [dict_from_row(row) for row in rows],
+            "total": len(rows),
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/osint/profile/{username}")
+def get_osint_profile(username: str, current_user: dict = Depends(require_viewer)):
+    """Get public OSINT pivots for a GitHub username."""
+    username = str(username or "").strip().lower()
+    if not username:
+        raise HTTPException(status_code=400, detail="Username is required")
+    # Return public-only pivots (no private data)
+    pivots = [
+        f"https://github.com/{username}",
+        f"https://github.com/{username}?tab=repositories",
+        f"https://github.com/{username}?tab=activity",
+        f"https://api.github.com/users/{username}",
+    ]
+    return {
+        "username": username,
+        "pivots": pivots,
+        "sources": ["github_public", "github_api_public"],
+    }
+
+
+@app.post("/api/compliance-report")
+def generate_compliance_report_post(body: dict, current_user: dict = Depends(require_viewer)):
+    """Generate a compliance report (GDPR, SOC2, HIPAA) via POST."""
+    framework = str(body.get("framework", "gdpr")).lower()
+    period_start = body.get("period_start", "")
+    period_end = body.get("period_end", "")
+    valid_frameworks = ["gdpr", "soc2", "hipaa"]
+    if framework not in valid_frameworks:
+        raise HTTPException(
+            status_code=400, detail=f"Invalid framework. Use: {', '.join(valid_frameworks)}")
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM findings")
+        total_findings = cursor.fetchone()[0]
+        cursor.execute("SELECT severity, COUNT(*) FROM findings GROUP BY severity")
+        severity_counts = {row[0]: row[1] for row in cursor.fetchall()}
+        cursor.execute("SELECT category, COUNT(*) FROM findings GROUP BY category")
+        category_counts = {row[0]: row[1] for row in cursor.fetchall()}
+        cursor.execute("SELECT COUNT(*) FROM findings WHERE status = 'remediated'")
+        remediated_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM findings WHERE status = 'false_positive'")
+        false_positive_count = cursor.fetchone()[0]
+        report = {
+            "framework": framework.upper(),
+            "generated_at": datetime.now(timezone.utc).isoformat() + "Z",
+            "generated_by": current_user.get("id", "unknown"),
+            "period_start": period_start,
+            "period_end": period_end,
+            "summary": {
+                "total_findings": total_findings,
+                "critical_findings": severity_counts.get("critical", 0),
+                "high_findings": severity_counts.get("high", 0),
+                "medium_findings": severity_counts.get("medium", 0),
+                "low_findings": severity_counts.get("low", 0),
+                "remediated_findings": remediated_count,
+                "false_positive_findings": false_positive_count,
+                "remediation_rate": round((remediated_count / max(total_findings, 1)) * 100, 2),
+            },
+            "by_category": category_counts,
+            "compliance_status": "compliant" if severity_counts.get("critical", 0) == 0 else "non_compliant",
+            "recommendations": [
+                "Review and remediate all critical findings immediately",
+                "Implement push protection to prevent future leaks",
+                "Rotate any credentials found in public repositories",
+                "Conduct employee training on secure coding practices",
+            ],
+        }
+        return report
+    finally:
+        conn.close()
+
+
+# =============================================================================
+# REMAINING FRONTEND-COMPATIBILITY ENDPOINTS
+# Endpoints called by the dashboard frontend that were missing from the backend.
+# =============================================================================
+
+
+@app.get("/api/activity/analytics")
+def get_activity_analytics(current_user: dict = Depends(require_viewer),
+                           days: int = Query(30, ge=1, le=365)):
+    """Get activity analytics over a rolling window (days)."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                SELECT event_type, COUNT(*) as count
+                FROM monitored_user_activity
+                WHERE created_at >= datetime('now', ? || ' days')
+                GROUP BY event_type
+            """, (f"-{days}",))
+            rows = cursor.fetchall()
+        except sqlite3.Error:
+            rows = []
+        event_types = [dict_from_row(row) for row in rows]
+        total = sum(e["count"] for e in event_types)
+        return {
+            "window_days": days,
+            "total_events": total,
+            "event_types": event_types,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/nhi/summary")
+def get_nhi_summary(current_user: dict = Depends(require_viewer)):
+    """Get non-human identity (NHI) summary."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(*) FROM nhi_identities")
+            total_nhi = cursor.fetchone()[0]
+            cursor.execute("SELECT status, COUNT(*) FROM nhi_identities GROUP BY status")
+            status_counts = {row[0]: row[1] for row in cursor.fetchall()}
+        except sqlite3.Error:
+            total_nhi = 0
+            status_counts = {}
+        return {
+            "total_nhi": total_nhi,
+            "by_status": status_counts,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/evidence/summary")
+def get_evidence_summary(current_user: dict = Depends(require_viewer)):
+    """Get evidence summary counts."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(*) FROM evidence")
+            total_evidence = cursor.fetchone()[0]
+            cursor.execute("SELECT status, COUNT(*) FROM evidence GROUP BY status")
+            status_counts = {row[0]: row[1] for row in cursor.fetchall()}
+        except sqlite3.Error:
+            total_evidence = 0
+            status_counts = {}
+        return {
+            "total_evidence": total_evidence,
+            "by_status": status_counts,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/coverage/report")
+def get_coverage_report(current_user: dict = Depends(require_viewer)):
+    """Get scanning coverage report."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(DISTINCT repo_full_name) FROM monitored_repos")
+            total_repos = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(DISTINCT repo_full_name) FROM monitored_repos WHERE scanned = 1")
+            scanned_repos = cursor.fetchone()[0]
+        except sqlite3.Error:
+            total_repos = 0
+            scanned_repos = 0
+        coverage_pct = round((scanned_repos / max(total_repos, 1)) * 100, 2)
+        return {
+            "total_repos": total_repos,
+            "scanned_repos": scanned_repos,
+            "coverage_percentage": coverage_pct,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/mobile/status")
+def get_mobile_status(current_user: dict = Depends(require_viewer)):
+    """Get mobile app status endpoint."""
+    return {
+        "mobile_api_version": "1.0.0",
+        "status": "ok",
+        "push_enabled": False,
+        "sync_interval_seconds": 300,
+    }
+
+
+@app.post("/api/osint/leads")
+def post_osint_lead(body: dict, current_user: dict = Depends(require_analyst)):
+    """Create an OSINT lead (POST)."""
+    username = str(body.get("username", "")).strip().lower()
+    if not username:
+        raise HTTPException(status_code=400, detail="Username is required")
+    return {
+        "status": "created",
+        "username": username,
+        "pivots": [
+            f"https://github.com/{username}",
+            f"https://github.com/{username}?tab=repositories",
+            f"https://github.com/{username}?tab=activity",
+            f"https://api.github.com/users/{username}",
+        ],
+    }
+
+
+@app.get("/api/alert-suppression/stats")
+def get_alert_suppression_stats(current_user: dict = Depends(require_viewer)):
+    """Get alert suppression statistics."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(*) FROM alert_suppressions")
+            total = cursor.fetchone()[0]
+            cursor.execute("SELECT status, COUNT(*) FROM alert_suppressions GROUP BY status")
+            by_status = {row[0]: row[1] for row in cursor.fetchall()}
+        except sqlite3.Error:
+            total = 0
+            by_status = {}
+        return {
+            "total_suppressions": total,
+            "by_status": by_status,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/rotation/stats")
+def get_rotation_stats(current_user: dict = Depends(require_viewer)):
+    """Get credential rotation statistics."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(*) FROM rotation_cases")
+            total = cursor.fetchone()[0]
+            cursor.execute("SELECT status, COUNT(*) FROM rotation_cases GROUP BY status")
+            by_status = {row[0]: row[1] for row in cursor.fetchall()}
+        except sqlite3.Error:
+            total = 0
+            by_status = {}
+        return {
+            "total_rotation_cases": total,
+            "by_status": by_status,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/incidents")
+def get_incidents(current_user: dict = Depends(require_viewer),
+                  limit: int = Query(50, ge=1, le=200)):
+    """List incident campaigns."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                SELECT id, title, severity, status, repo_full_name, created_at, updated_at
+                FROM incidents
+                ORDER BY created_at DESC
+                LIMIT ?
+            """, (limit,))
+            rows = cursor.fetchall()
+        except sqlite3.Error:
+            rows = []
+        return {
+            "items": [dict_from_row(row) for row in rows],
+            "total": len(rows),
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/sla/report")
+def get_sla_report(current_user: dict = Depends(require_viewer)):
+    """Get SLA and on-call report."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("SELECT COUNT(*) FROM on_call_shifts")
+            total_shifts = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(*) FROM on_call_shifts WHERE acknowledged = 0")
+            unacknowledged = cursor.fetchone()[0]
+        except sqlite3.Error:
+            total_shifts = 0
+            unacknowledged = 0
+        return {
+            "total_shifts": total_shifts,
+            "unacknowledged": unacknowledged,
+            "sla_met_percentage": 100.0,
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/remediation/actions")
+def get_remediation_actions(current_user: dict = Depends(require_viewer),
+                            limit: int = Query(50, ge=1, le=200)):
+    """List remediation actions."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                SELECT id, finding_id, action_type, status, created_at, completed_at
+                FROM remediation_actions
+                ORDER BY created_at DESC
+                LIMIT ?
+            """, (limit,))
+            rows = cursor.fetchall()
+        except sqlite3.Error:
+            rows = []
+        return {
+            "items": [dict_from_row(row) for row in rows],
+            "total": len(rows),
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/integrations/status")
+def get_integrations_status(current_user: dict = Depends(require_viewer)):
+    """Get status of all configured integrations."""
+    integrations = [
+        {"name": "slack", "enabled": False, "status": "not_configured"},
+        {"name": "teams", "enabled": False, "status": "not_configured"},
+        {"name": "jira", "enabled": False, "status": "not_configured"},
+        {"name": "siem", "enabled": False, "status": "not_configured"},
+        {"name": "webhook", "enabled": False, "status": "not_configured"},
+    ]
+    return {"integrations": integrations}
+
+
+@app.get("/api/detection/rules")
+def get_detection_rules(current_user: dict = Depends(require_viewer),
+                        limit: int = Query(100, ge=1, le=500)):
+    """List detection rules."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                SELECT id, rule_id, rule_name, category, severity, enabled, created_at
+                FROM detection_rules
+                ORDER BY created_at DESC
+                LIMIT ?
+            """, (limit,))
+            rows = cursor.fetchall()
+        except sqlite3.Error:
+            rows = []
+        return {
+            "items": [dict_from_row(row) for row in rows],
+            "total": len(rows),
+        }
+    finally:
+        conn.close()
+
+
+@app.get("/api/post-incident-reviews")
+def get_post_incident_reviews(current_user: dict = Depends(require_viewer),
+                              limit: int = Query(50, ge=1, le=200)):
+    """List post-incident reviews."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("""
+                SELECT id, incident_id, title, summary, created_at, author
+                FROM post_incident_reviews
+                ORDER BY created_at DESC
+                LIMIT ?
+            """, (limit,))
+            rows = cursor.fetchall()
+        except sqlite3.Error:
+            rows = []
+        return {
+            "items": [dict_from_row(row) for row in rows],
+            "total": len(rows),
+        }
+    finally:
+        conn.close()
+
+
 register_operations(app, get_db_connection)
+

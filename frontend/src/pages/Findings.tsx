@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search, Filter, ChevronDown, AlertCircle, AlertTriangle, CheckCircle, X, MoreVertical, Download, Eye, Edit, Trash2, Flag, Share2, RefreshCw } from 'lucide-react';
-import { formatRelativeTime, formatSeverity, getSeverityColor, SEVERITY_ORDER, SEVERITY_COLORS } from '../../types';
-import { api } from '../../api/client';
+import { formatRelativeTime, formatSeverity, SEVERITY_ORDER } from '../types';
+import { api } from '../api/client';
 import { DataTable } from '../components/DataTable';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { toast } from 'react-hot-toast';
@@ -21,12 +21,12 @@ const COLUMNS = [
 ];
 
 const STATUS_COLORS = {
-  new: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  triaged: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  investigating: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  remediated: 'bg-green-500/20 text-green-400 border-green-500/30',
+  new: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  triaged: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  investigating: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+  remediated: 'bg-green-500/20 text-green-300 border-green-500/30',
   false_positive: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
-  risk_accepted: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+  risk_accepted: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
 };
 
 export function Findings() {
@@ -195,9 +195,7 @@ export function Findings() {
               placeholder="Search findings... (⌘K)"
               value={filters.search}
               onChange={e => setFilters(prev => ({ ...prev, search: e.target.value }))}
-              className="input pl-10 w-full"
-              placeholder="Search findings..."
-            />
+              className="input pl-10 w-full" aria-label="Search findings" />
             <kbd className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 text-xs bg-dark-border text-dark-muted rounded">⌘K</kbd>
           </div>
           
@@ -211,7 +209,7 @@ export function Findings() {
               {Object.values(filters).some(v => Array.isArray(v) ? v.length > 0 : v) && (
                 <span className="ml-1 px-1.5 py-0.5 text-xs bg-primary-500/20 text-primary-400 rounded">
                   {Object.values(filters).reduce((sum, v) => sum + (Array.isArray(v) ? v.length : v ? 1 : 0), 0)}
-                )}
+                </span>
               )}
             </button>
             
@@ -222,7 +220,7 @@ export function Findings() {
               <button className="btn-secondary" onClick={() => setBulkActionOpen(true)} disabled={selectedRows.size === 0}>
                 Bulk Actions ({selectedRows.size})
               </button>
-              <button className="btn-secondary" onClick={() => refetch()}>
+              <button className="btn-secondary" onClick={() => refetch()} aria-label="Refresh" title="Refresh">
                 <RefreshCw className="w-4 h-4" />
               </button>
             </div>
@@ -235,14 +233,15 @@ export function Findings() {
             <div className="w-full bg-dark-card rounded-t-2xl p-6 max-h-[80vh] overflow-y-auto animate-slide-up">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="text-lg font-semibold">Filters</h3>
-                <button onClick={() => setFiltersOpen(false)} className="p-2 rounded-lg hover:bg-dark-border">
+                <button onClick={() => setFiltersOpen(false)} className="p-2 rounded-lg hover:bg-dark-border" aria-label="Close" title="Close">
                   <X className="w-5 h-5" />
                 </button>
               </div>
               <FilterPanel filters={filters} setFilters={setFilters} getUniqueValues={getUniqueValues} />
               <button className="btn-primary w-full mt-4" onClick={() => setFiltersOpen(false)}>Apply Filters</button>
             </div>
-          )}
+          </div>
+        )}
 
         {/* Bulk Action Modal */}
         {bulkActionOpen && selectedRows.size > 0 && (
@@ -267,11 +266,12 @@ export function Findings() {
                     <span>{action.label}</span>
                   </button>
                 ))}
+              </div>
               <button onClick={() => setBulkActionOpen(false)} className="btn-secondary w-full mt-4">Cancel</button>
             </div>
           </div>
         )}
-      )}
+      </div>
 
       {/* Findings Table */}
       <div className="flex-1 overflow-hidden">
@@ -292,7 +292,7 @@ export function Findings() {
               switch (column.key) {
                 case 'severity':
                   return (
-                    <span className={`badge ${formatSeverity(row.severity).toLowerCase()}`}>
+                    <span className={`badge badge-${formatSeverity(row.severity).toLowerCase()}`}>
                       {formatSeverity(row.severity)}
                     </span>
                   );
@@ -369,7 +369,7 @@ function FilterPanel({ filters, setFilters, getUniqueValues }: any) {
                     [key]: e.target.checked
                       ? [...prev[key], opt]
                       : prev[key].filter(v => v !== opt)
-                  })}
+                  }))}
                   className="w-4 h-4 rounded border-dark-border bg-dark-card border-dark-border text-primary-600 focus:ring-primary-500"
                 />
                 <span className="text-sm text-dark-text">{opt}</span>
@@ -386,15 +386,13 @@ function FilterPanel({ filters, setFilters, getUniqueValues }: any) {
             value={filters.dateFrom}
             onChange={e => setFilters(prev => ({ ...prev, dateFrom: e.target.value }))}
             className="input"
-            placeholder="From"
-          />
+            placeholder="From" aria-label="From date" />
           <input
             type="date"
             value={filters.dateTo}
             onChange={e => setFilters(prev => ({ ...prev, dateTo: e.target.value }))}
             className="input"
-            placeholder="To"
-          />
+            placeholder="To" aria-label="To date" />
         </div>
       </div>
     </div>
