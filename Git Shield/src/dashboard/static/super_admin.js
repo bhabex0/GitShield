@@ -843,6 +843,7 @@
     if (refreshMonitor) refreshMonitor.addEventListener('click', function () { loadMonitorSnapshot(); toast('Monitor snapshot refreshed'); });
     initEnterpriseNav();
     initCommandPalette();
+    initWorkspaceHub();
     var signOut = el('signOutBtn');
     if (signOut) signOut.addEventListener('click', function () {
       TOKEN_KEYS.forEach(function (key) { try { localStorage.removeItem(key); } catch (e) {} });
@@ -1965,23 +1966,161 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Enterprise Workspaces (merged subdomain workspaces on one dashboard)
+  // Enterprise Workspaces (upgraded hub: hero stats, latency probes, focus
+  // mode, Monitor deep-link chips - all workspaces stay inline, one origin)
   // ---------------------------------------------------------------------------
   var WS_ROUTES = { gitshield: '/gitshield', audit: '/audit', 'audit-ui': '/audit-ui', app: '/app', monitor: '/monitor' };
 
-  function wsStatusPill(key, ok) {
+  function wsStatusPill(key, state) {
+    // state: null = probing, true = online, false = offline
     var pill = el('wsStatus-' + key);
     if (!pill) return;
-    pill.className = 'ws-pill ' + (ok ? 'ok' : 'err');
-    pill.textContent = ok ? 'online' : 'offline';
+    if (state === null) {
+      pill.className = 'ws-pill';
+      pill.textContent = 'probing…';
+      return;
+    }
+    pill.className = 'ws-pill ' + (state ? 'ok' : 'err');
+    pill.textContent = state ? 'online' : 'offline';
   }
 
-  function loadWorkspaceStatus() {
+  function wsLatency(key, ms) {
+    var node = el('wsLatency-' + key);
+    if (node) node.textContent = ms == null ? '—' : (ms + ' ms');
+  }
+
+  function wsProbe(key) {
+    var route = WS_ROUTES[key];
+    if (!route) return;
+    wsStatusPill(key, null);
+    var t0 = performance.now();
+    fetch(route, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) {
+        wsLatency(key, Math.round(performance.now() - t0));
+        wsStatusPill(key, r.status === 200 || r.status === 204 || r.status === 302 || r.status === 304);
+        return r.status === 200 || r.status === 204 || r.status === 302 || r.status === 304;
+      })
+      .catch(function () {
+        wsLatency(key, null);
+        wsStatusPill(key, false);
+        return false;
+      });
+  }
+
+  // Probe/hero results are cached briefly: switching tabs must not re-storm
+  // five workspace fetches every time (rate-limit friendliness). "Refresh
+  // all" forces a live re-probe.
+  var WS_CACHE = { probeAt: 0, probeResults: null, heroAt: 0, heroData: null };
+  var WS_PROBE_TTL = 30000;
+  var WS_HERO_TTL = 60000;
+
+  function wsApplyProbeResults() {
+    var res = WS_CACHE.probeResults || {};
+    var online = 0;
     Object.keys(WS_ROUTES).forEach(function (key) {
+      var r = res[key];
+      if (!r) return;
+      wsStatusPill(key, r.ok);
+      wsLatency(key, r.ok ? r.ms : null);
+      if (r.ok) online += 1;
+    });
+    var pill = el('wsOnlinePill');
+    var total = Object.keys(WS_ROUTES).length;
+    if (pill) {
+      pill.className = 'pill ' + (online === total ? 'online' : (online ? '' : 'disabled'));
+      pill.textContent = online + '/' + total + ' online';
+    }
+  }
+
+  function loadWorkspaceHero(force) {
+    var now = Date.now();
+    if (!force && WS_CACHE.heroData && (now - WS_CACHE.heroAt) < WS_HERO_TTL) {
+      var s = WS_CACHE.heroData;
+      var set = function (id, v) { var n = el(id); if (n && v !== undefined && v !== null) n.textContent = v; };
+      set('wsHeroFindings', fmtNum(s.total_findings != null ? s.total_findings : '-'));
+      set('wsHeroCritical', fmtNum(s.critical_count != null ? s.critical_count : '-'));
+      set('wsHeroHigh', fmtNum(s.high_count != null ? s.high_count : '-'));
+      set('wsHeroRepos', fmtNum(s.total_repos != null ? s.total_repos : '-'));
+      set('wsHeroScan', s.scan_status || '-');
+      return;
+    }
+    api('/api/stats').then(function (stats) {
+      if (!stats) return;
+      WS_CACHE.heroData = stats;
+      WS_CACHE.heroAt = Date.now();
+      var set = function (id, v) { var n = el(id); if (n && v !== undefined && v !== null) n.textContent = v; };
+      set('wsHeroFindings', fmtNum(stats.total_findings != null ? stats.total_findings : '-'));
+      set('wsHeroCritical', fmtNum(stats.critical_count != null ? stats.critical_count : '-'));
+      set('wsHeroHigh', fmtNum(stats.high_count != null ? stats.high_count : '-'));
+      set('wsHeroRepos', fmtNum(stats.total_repos != null ? stats.total_repos : '-'));
+      set('wsHeroScan', stats.scan_status || '-');
+    }).catch(function () { /* hero stats stay '-' - honest empty */ });
+  }
+
+  function loadWorkspaceStatus(force) {
+    var now = Date.now();
+    if (!force && WS_CACHE.probeResults && (now - WS_CACHE.probeAt) < WS_PROBE_TTL) {
+      wsApplyProbeResults();
+      loadWorkspaceHero(false);
+      return;
+    }
+    var keys = Object.keys(WS_ROUTES);
+    var online = 0;
+    var done = 0;
+    WS_CACHE.probeResults = WS_CACHE.probeResults || {};
+    var pill = el('wsOnlinePill');
+    if (pill) pill.className = 'pill';
+    keys.forEach(function (key) {
       var route = WS_ROUTES[key];
+      wsStatusPill(key, null);
+      var t0 = performance.now();
       fetch(route, { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
-        .then(function (r) { wsStatusPill(key, r.status === 200 || r.status === 204 || r.status === 302 || r.status === 304); })
-        .catch(function () { wsStatusPill(key, false); });
+        .then(function (r) {
+          var ok = r.status === 200 || r.status === 204 || r.status === 302 || r.status === 304;
+          var ms = Math.round(performance.now() - t0);
+          WS_CACHE.probeResults[key] = { ok: ok, ms: ms };
+          wsLatency(key, ok ? ms : null);
+          wsStatusPill(key, ok);
+          if (ok) online += 1;
+        })
+        .catch(function () {
+          WS_CACHE.probeResults[key] = { ok: false, ms: null };
+          wsLatency(key, null);
+          wsStatusPill(key, false);
+        })
+        .finally(function () {
+          done += 1;
+          if (pill && done === keys.length) {
+            WS_CACHE.probeAt = Date.now();
+            pill.className = 'pill ' + (online === keys.length ? 'online' : (online ? '' : 'disabled'));
+            pill.textContent = online + '/' + keys.length + ' online';
+          }
+        });
+    });
+    loadWorkspaceHero(force);
+  }
+
+  // Focus mode: expand one workspace card to full section width (one at a
+  // time) so inline work is actually usable; everything else hides.
+  function toggleWsFocus(key) {
+    var section = el('workspaces');
+    if (!section) return;
+    var cards = section.querySelectorAll('.workspace-card');
+    var target = section.querySelector('.workspace-card[data-ws="' + key + '"]');
+    if (!target) return;
+    var wasFocused = section.classList.contains('ws-focused') && target.classList.contains('ws-focus');
+    cards.forEach(function (c) { c.classList.remove('ws-focus'); });
+    section.classList.remove('ws-focused');
+    if (!wasFocused) {
+      target.classList.add('ws-focus');
+      section.classList.add('ws-focused');
+      var frame = el('wsFrame-' + key);
+      if (frame && !frame.getAttribute('src')) frame.setAttribute('src', WS_ROUTES[key]);
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    section.querySelectorAll('[data-ws-focus]').forEach(function (b) {
+      var isTarget = b.getAttribute('data-ws-focus') === key;
+      b.textContent = (isTarget && !wasFocused) ? 'Collapse' : 'Focus';
     });
   }
 
@@ -1989,11 +2128,41 @@
     var frame = el('wsFrame-' + key);
     if (frame) {
       wsStatusPill(key, null);
+      wsLatency(key, null);
       frame.setAttribute('src', WS_ROUTES[key]);
-      wsStatusPill(key, true);
+      wsProbe(key);
       toast('Workspace reloaded: ' + key);
     }
   };
+
+  // Delegated bindings for the workspace hub (focus / reload / chips / refresh)
+  function initWorkspaceHub() {
+    var section = el('workspaces');
+    if (!section || section.getAttribute('data-hub-bound') === '1') return;
+    section.setAttribute('data-hub-bound', '1');
+    section.addEventListener('click', function (e) {
+      var t = e.target.closest ? e.target.closest('[data-ws-focus],[data-ws-reload],[data-ws-chip]') : null;
+      if (!t) return;
+      if (t.hasAttribute('data-ws-focus')) { toggleWsFocus(t.getAttribute('data-ws-focus')); return; }
+      if (t.hasAttribute('data-ws-reload')) { window.reloadWorkspace(t.getAttribute('data-ws-reload')); return; }
+      if (t.hasAttribute('data-ws-chip')) {
+        var dest = t.getAttribute('data-ws-chip'); // e.g. /monitor#section-findings
+        var key = dest.indexOf('/monitor') === 0 ? 'monitor' : null;
+        if (!key) return;
+        if (!section.classList.contains('ws-focused')) toggleWsFocus(key);
+        var frame = el('wsFrame-' + key);
+        if (frame) { frame.setAttribute('src', dest); }
+        return;
+      }
+    });
+    var refreshAll = el('wsRefreshAll');
+    if (refreshAll) refreshAll.addEventListener('click', function () {
+      WS_CACHE.probeAt = 0; // force live re-probe past the cache
+      WS_CACHE.heroAt = 0;
+      loadWorkspaceStatus(true);
+      toast('Workspace statuses re-probed');
+    });
+  }
 
   // Extend gateway path map so new workspaces are toggleable
   try {

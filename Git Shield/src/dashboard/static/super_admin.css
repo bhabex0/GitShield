@@ -1501,3 +1501,67 @@ article.sa-core { border-color: rgba(34, 211, 238, 0.4); }
   .sa-subview, .pipe-stage, .pipe-arrow::after { animation: none; }
   #dashDonut circle.seg, .dash-bar-fill { transition: none; }
 }
+
+/* ==========================================================================
+   WORKSPACE HUB UPGRADE (2026-12-27)
+   Hero stats strip, gradient icon tiles, latency + pulse status, deep-link
+   chips, focus mode (one workspace full-width), hover glow per hue.
+   ========================================================================== */
+.ws-hero {
+  display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: var(--bg-card-raised); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 14px;
+}
+.ws-hero-stats { display: flex; gap: 20px; flex-wrap: wrap; }
+.ws-hero-stat { display: flex; flex-direction: column; gap: 1px; }
+.ws-hero-stat b { font-size: 16px; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.ws-hero-stat small { font-size: 9px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-muted); }
+.ws-hero-right { display: flex; align-items: center; gap: 10px; }
+
+.workspace-card { transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.workspace-card:hover {
+  border-color: hsl(var(--ws-hue, 190) 70% 60% / .45);
+  box-shadow: 0 0 0 1px hsl(var(--ws-hue, 190) 80% 60% / .18), 0 12px 32px rgba(0, 0, 0, .38);
+  transform: translateY(-2px);
+}
+.workspace-card .ws-icon {
+  width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, hsl(var(--ws-hue, 190) 85% 55% / .30), hsl(var(--ws-hue, 190) 85% 45% / .08));
+  border: 1px solid hsl(var(--ws-hue, 190) 80% 60% / .40);
+  color: hsl(var(--ws-hue, 190) 90% 72%);
+}
+.workspace-card .ws-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.workspace-card .ws-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.workspace-card .ws-title { flex: 0 1 auto; }
+.workspace-card .ws-pill.ok::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; display: inline-block; margin-right: 5px;
+  animation: wsPulse 1.6s ease-in-out infinite;
+}
+@keyframes wsPulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.workspace-card .ws-meta {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 10.5px; color: var(--text-muted);
+}
+.workspace-card .ws-latency { font-family: var(--mono, ui-monospace, Consolas, monospace); color: var(--text-secondary); }
+.workspace-card .ws-route { margin-left: auto; font-family: var(--mono, ui-monospace, Consolas, monospace); color: var(--text-dim); font-size: 10px; }
+.workspace-card .ws-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.ws-chip {
+  background: var(--bg-input); border: 1px solid var(--border-light);
+  color: var(--text-secondary); border-radius: 999px;
+  font-size: 10px; font-family: var(--sans); padding: 3px 9px; cursor: pointer;
+  transition: all .15s ease;
+}
+.ws-chip:hover { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+
+/* Focus mode: one workspace expands to full width, others hide */
+.ws-focused .workspace-card { display: none; }
+.ws-focused .workspace-card.ws-focus { display: flex; }
+.ws-focused .workspace-card.ws-focus .ws-frame-wrap { height: 72vh; min-height: 480px; }
+.ws-focused .workspace-card.ws-focus .ws-icon { width: 46px; height: 46px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-card .ws-pill.ok::before { animation: none; }
+  .workspace-card:hover { transform: none; }
+}

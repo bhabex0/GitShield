@@ -555,40 +555,133 @@
       <!-- ============================================================
            VIEW: Workspaces
            ============================================================ -->
-      <section id="workspaces" class="section" data-view-title="Enterprise Workspaces" data-view-sub="GitShield IRM, Audit, Audit UI, React app and Monitor workspaces — all on one dashboard, no subdomain switching.">
+      <section id="workspaces" class="section" data-view-title="Enterprise Workspaces" data-view-sub="GitShield IRM, Audit, Audit UI, React app and Monitor workspaces — all inline on one dashboard, no subdomain switching.">
         <div class="view-toolbar">
-          <p class="hint">Every GitShield workspace loads inline on this origin. Super Admin controls route access from Gateway URLs.</p>
+          <p class="hint">Every workspace loads inline on this origin. <strong>Focus</strong> expands one workspace to full width; Monitor chips deep-link straight into its modules.</p>
         </div>
+
+        <div class="ws-hero">
+          <div class="ws-hero-stats" id="wsHeroStats">
+            <span class="ws-hero-stat"><b id="wsHeroFindings">-</b><small>findings</small></span>
+            <span class="ws-hero-stat"><b id="wsHeroCritical">-</b><small>critical</small></span>
+            <span class="ws-hero-stat"><b id="wsHeroHigh">-</b><small>high</small></span>
+            <span class="ws-hero-stat"><b id="wsHeroRepos">-</b><small>repositories</small></span>
+            <span class="ws-hero-stat"><b id="wsHeroScan">-</b><small>scan status</small></span>
+          </div>
+          <div class="ws-hero-right">
+            <span class="pill" id="wsOnlinePill">probing…</span>
+            <button class="btn small" id="wsRefreshAll" type="button">
+              <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+              Refresh all
+            </button>
+          </div>
+        </div>
+
         <div class="cards" id="workspaceCards">
-          <div class="workspace-card" data-ws="gitshield">
-            <div class="ws-head"><span class="ws-icon"><svg class="icon" width="16" height="16"><use href="#i-shield-check"/></svg></span><span class="ws-title">GitShield IRM</span><span class="ws-pill" id="wsStatus-gitshield">loading</span></div>
-            <div class="ws-desc">Insider Risk Management &amp; data-leak dashboard (findings, scans, remediation).</div>
+          <div class="workspace-card" data-ws="gitshield" style="--ws-hue:190">
+            <div class="ws-head">
+              <span class="ws-icon"><svg class="icon" width="18" height="18"><use href="#i-shield-check"/></svg></span>
+              <div class="ws-titles">
+                <div class="ws-title-row"><span class="ws-title">GitShield IRM</span><span class="ws-pill" id="wsStatus-gitshield">probing…</span></div>
+                <span class="ws-desc">Insider Risk Management &amp; data-leak dashboard (findings, scans, remediation).</span>
+              </div>
+            </div>
+            <div class="ws-meta">
+              <span class="ws-latency" id="wsLatency-gitshield">—</span>
+              <span class="ws-route">/gitshield</span>
+            </div>
             <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-gitshield" src="/gitshield" title="GitShield IRM Workspace" loading="lazy"></iframe></div>
-            <div class="ws-actions"><button class="btn small primary" onclick="reloadWorkspace('gitshield')">Reload</button><a class="link" href="/gitshield" target="_blank" rel="noopener">Open in new tab</a></div>
+            <div class="ws-actions">
+              <button class="btn small primary" data-ws-focus="gitshield" type="button">Focus</button>
+              <button class="btn small" data-ws-reload="gitshield" type="button">Reload</button>
+              <a class="btn small" href="/gitshield" target="_blank" rel="noopener">Open ↗</a>
+            </div>
           </div>
-          <div class="workspace-card" data-ws="audit">
-            <div class="ws-head"><span class="ws-icon"><svg class="icon" width="16" height="16"><use href="#i-scroll-text"/></svg></span><span class="ws-title">Security Audit</span><span class="ws-pill" id="wsStatus-audit">loading</span></div>
-            <div class="ws-desc">Security audit service — audit trail, evidence, compliance and controls.</div>
+
+          <div class="workspace-card" data-ws="audit" style="--ws-hue:265">
+            <div class="ws-head">
+              <span class="ws-icon"><svg class="icon" width="18" height="18"><use href="#i-scroll-text"/></svg></span>
+              <div class="ws-titles">
+                <div class="ws-title-row"><span class="ws-title">Security Audit</span><span class="ws-pill" id="wsStatus-audit">probing…</span></div>
+                <span class="ws-desc">Security audit service — audit trail, evidence, compliance and controls.</span>
+              </div>
+            </div>
+            <div class="ws-meta">
+              <span class="ws-latency" id="wsLatency-audit">—</span>
+              <span class="ws-route">/audit</span>
+            </div>
             <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-audit" src="/audit" title="Security Audit Workspace" loading="lazy"></iframe></div>
-            <div class="ws-actions"><button class="btn small primary" onclick="reloadWorkspace('audit')">Reload</button><a class="link" href="/audit" target="_blank" rel="noopener">Open in new tab</a></div>
+            <div class="ws-actions">
+              <button class="btn small primary" data-ws-focus="audit" type="button">Focus</button>
+              <button class="btn small" data-ws-reload="audit" type="button">Reload</button>
+              <a class="btn small" href="/audit" target="_blank" rel="noopener">Open ↗</a>
+            </div>
           </div>
-          <div class="workspace-card" data-ws="audit-ui">
-            <div class="ws-head"><span class="ws-icon"><svg class="icon" width="16" height="16"><use href="#i-clipboard-check"/></svg></span><span class="ws-title">Audit UI</span><span class="ws-pill" id="wsStatus-audit-ui">loading</span></div>
-            <div class="ws-desc">Audit management interface — reviews, approvals and case workflows.</div>
+
+          <div class="workspace-card" data-ws="audit-ui" style="--ws-hue:230">
+            <div class="ws-head">
+              <span class="ws-icon"><svg class="icon" width="18" height="18"><use href="#i-clipboard-check"/></svg></span>
+              <div class="ws-titles">
+                <div class="ws-title-row"><span class="ws-title">Audit UI</span><span class="ws-pill" id="wsStatus-audit-ui">probing…</span></div>
+                <span class="ws-desc">Audit management interface — reviews, approvals and case workflows.</span>
+              </div>
+            </div>
+            <div class="ws-meta">
+              <span class="ws-latency" id="wsLatency-audit-ui">—</span>
+              <span class="ws-route">/audit-ui</span>
+            </div>
             <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-audit-ui" src="/audit-ui" title="Audit UI Workspace" loading="lazy"></iframe></div>
-            <div class="ws-actions"><button class="btn small primary" onclick="reloadWorkspace('audit-ui')">Reload</button><a class="link" href="/audit-ui" target="_blank" rel="noopener">Open in new tab</a></div>
+            <div class="ws-actions">
+              <button class="btn small primary" data-ws-focus="audit-ui" type="button">Focus</button>
+              <button class="btn small" data-ws-reload="audit-ui" type="button">Reload</button>
+              <a class="btn small" href="/audit-ui" target="_blank" rel="noopener">Open ↗</a>
+            </div>
           </div>
-          <div class="workspace-card" data-ws="app">
-            <div class="ws-head"><span class="ws-icon"><svg class="icon" width="16" height="16"><use href="#i-blocks"/></svg></span><span class="ws-title">React Dashboard</span><span class="ws-pill" id="wsStatus-app">loading</span></div>
-            <div class="ws-desc">GitShield React (Vite) frontend dashboard.</div>
+
+          <div class="workspace-card" data-ws="app" style="--ws-hue:205">
+            <div class="ws-head">
+              <span class="ws-icon"><svg class="icon" width="18" height="18"><use href="#i-blocks"/></svg></span>
+              <div class="ws-titles">
+                <div class="ws-title-row"><span class="ws-title">React Dashboard</span><span class="ws-pill" id="wsStatus-app">probing…</span></div>
+                <span class="ws-desc">GitShield React (Vite) frontend dashboard.</span>
+              </div>
+            </div>
+            <div class="ws-meta">
+              <span class="ws-latency" id="wsLatency-app">—</span>
+              <span class="ws-route">/app</span>
+            </div>
             <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-app" src="/app" title="React Dashboard Workspace" loading="lazy"></iframe></div>
-            <div class="ws-actions"><button class="btn small primary" onclick="reloadWorkspace('app')">Reload</button><a class="link" href="/app" target="_blank" rel="noopener">Open in new tab</a></div>
+            <div class="ws-actions">
+              <button class="btn small primary" data-ws-focus="app" type="button">Focus</button>
+              <button class="btn small" data-ws-reload="app" type="button">Reload</button>
+              <a class="btn small" href="/app" target="_blank" rel="noopener">Open ↗</a>
+            </div>
           </div>
-          <div class="workspace-card" data-ws="monitor">
-            <div class="ws-head"><span class="ws-icon"><svg class="icon" width="16" height="16"><use href="#i-radar"/></svg></span><span class="ws-title">Git Shield</span><span class="ws-pill" id="wsStatus-monitor">loading</span></div>
-            <div class="ws-desc">GitHub leak monitoring — dark web, secrets, findings and telemetry.</div>
+
+          <div class="workspace-card" data-ws="monitor" style="--ws-hue:155">
+            <div class="ws-head">
+              <span class="ws-icon"><svg class="icon" width="18" height="18"><use href="#i-radar"/></svg></span>
+              <div class="ws-titles">
+                <div class="ws-title-row"><span class="ws-title">Monitor Workspace</span><span class="ws-pill" id="wsStatus-monitor">probing…</span></div>
+                <span class="ws-desc">GitHub leak monitoring — dark web, secrets, findings and telemetry.</span>
+              </div>
+            </div>
+            <div class="ws-meta">
+              <span class="ws-latency" id="wsLatency-monitor">—</span>
+              <span class="ws-chips">
+                <button class="ws-chip" data-ws-chip="/monitor#section-findings" type="button">Findings</button>
+                <button class="ws-chip" data-ws-chip="/monitor#section-darkweb" type="button">Dark Web</button>
+                <button class="ws-chip" data-ws-chip="/monitor#section-scans" type="button">Scan History</button>
+                <button class="ws-chip" data-ws-chip="/monitor#section-compliance" type="button">Compliance</button>
+              </span>
+              <span class="ws-route">/monitor</span>
+            </div>
             <div class="ws-frame-wrap"><iframe class="ws-frame" id="wsFrame-monitor" src="/monitor" title="Monitor Workspace" loading="lazy"></iframe></div>
-            <div class="ws-actions"><button class="btn small primary" onclick="reloadWorkspace('monitor')">Reload</button><a class="link" href="/monitor" target="_blank" rel="noopener">Open in new tab</a></div>
+            <div class="ws-actions">
+              <button class="btn small primary" data-ws-focus="monitor" type="button">Focus</button>
+              <button class="btn small" data-ws-reload="monitor" type="button">Reload</button>
+              <a class="btn small" href="/monitor" target="_blank" rel="noopener">Open ↗</a>
+            </div>
           </div>
         </div>
       </section>
