@@ -1254,6 +1254,21 @@ def workspace_status(current_user: dict = Depends(require_viewer)):
         conn.close()
 
 
+@app.get("/api/threat-feed/external")
+def threat_feed_external(current_user: dict = Depends(require_viewer)):
+    """REAL external threat intelligence for the Global Threat Map.
+
+    Sources (fetched live, TTL-cached, honest statuses - see threat_feed.py):
+      * CISA KEV - actively exploited vulnerabilities
+      * abuse.ch Feodo Tracker - live botnet C2 IP blocklist
+
+    NO simulated data is ever served from this endpoint (user directive
+    2026-12-28). Unreachable feeds report status=unavailable/stale.
+    """
+    from .threat_feed import get_external_threat_feed
+    return get_external_threat_feed()
+
+
 @app.get("/api/notifications/recent")
 def recent_notifications(
     current_user: dict = Depends(require_analyst),

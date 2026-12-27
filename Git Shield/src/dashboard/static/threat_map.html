@@ -22,7 +22,6 @@
     --red: #f87171;
     --orange: #fb923c;
     --yellow: #eab308;
-    --violet: #a78bfa;
     --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
     --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
@@ -53,22 +52,27 @@
     content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
     background: var(--green); margin-right: 6px; animation: pulse 1.6s infinite;
   }
-  .badge.sim { color: var(--amber); border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.07); }
+  .badge.real-only { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
   .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-  .hdr-btn {
-    font: 600 11px var(--sans); color: var(--text-muted); background: var(--bg-card);
-    border: 1px solid var(--border-light); border-radius: 8px; padding: 6px 12px;
-    cursor: pointer; transition: all 0.15s ease;
-  }
-  .hdr-btn:hover { color: var(--accent); border-color: var(--accent-line); }
-  .hdr-btn.on { color: #06121a; background: var(--accent); border-color: var(--accent); font-weight: 700; }
   .hdr-link { font-size: 11px; color: var(--text-dim); text-decoration: none; }
   .hdr-link:hover { color: var(--accent); }
+  .signin-hint { font-size: 10.5px; color: var(--amber); }
   /* ---------- layout ---------- */
   main { flex: 1; display: flex; min-height: 0; }
   .map-area { flex: 1; position: relative; min-width: 0; background: radial-gradient(1200px 500px at 50% 0%, #0b1322 0%, var(--bg) 70%); }
   #mapCanvas { display: block; width: 100%; height: 100%; }
+  .map-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .map-overlay .hint {
+    background: rgba(10, 15, 26, 0.88); border: 1px solid var(--border-light);
+    border-radius: 12px; padding: 14px 20px; max-width: 420px; text-align: center;
+    font: 500 12px/1.7 var(--sans); color: var(--text-muted); backdrop-filter: blur(6px);
+  }
+  .map-overlay .hint b { color: var(--accent); }
+  .map-overlay[hidden] { display: none; }
   .map-legend {
     position: absolute; left: 14px; bottom: 12px; display: flex; gap: 14px; flex-wrap: wrap;
     background: rgba(10, 15, 26, 0.82); border: 1px solid var(--border);
@@ -78,13 +82,13 @@
   .map-legend .lg { display: inline-flex; align-items: center; gap: 5px; }
   .map-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .map-legend i.diamond { border-radius: 2px; transform: rotate(45deg); width: 7px; height: 7px; }
-  .sim-note {
-    position: absolute; right: 14px; bottom: 12px; max-width: 340px;
-    background: rgba(30, 22, 8, 0.85); border: 1px solid rgba(251, 191, 36, 0.35);
-    color: #d9c48a; border-radius: 10px; padding: 8px 11px;
+  .real-note {
+    position: absolute; right: 14px; bottom: 12px; max-width: 360px;
+    background: rgba(6, 22, 18, 0.85); border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #9fd8c2; border-radius: 10px; padding: 8px 11px;
     font: 500 10px/1.55 var(--sans); backdrop-filter: blur(6px);
   }
-  .sim-note b { color: var(--amber); }
+  .real-note b { color: var(--green); }
   /* ---------- feed ---------- */
   .feed {
     width: 330px; flex-shrink: 0; border-left: 1px solid var(--border);
@@ -97,7 +101,7 @@
   .feed-head h2 { margin: 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
   .feed-list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
   .feed-item {
-    background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--text-dim);
+    background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--accent);
     border-radius: 8px; padding: 7px 10px; animation: slideIn 0.3s ease;
   }
   @keyframes slideIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
@@ -105,18 +109,21 @@
   .feed-item.high { border-left-color: var(--orange); }
   .feed-item.medium { border-left-color: var(--yellow); }
   .feed-item.low { border-left-color: var(--green); }
-  .feed-item.real { border-left-color: var(--accent); }
   .feed-top { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; }
-  .feed-tag { font: 700 8.5px var(--mono); letter-spacing: 0.1em; padding: 2px 6px; border-radius: 4px; }
-  .feed-tag.sim { color: var(--amber); background: rgba(251, 191, 36, 0.12); }
-  .feed-tag.real { color: var(--accent); background: var(--accent-dim); }
+  .feed-tag { font: 700 8.5px var(--mono); letter-spacing: 0.1em; padding: 2px 6px; border-radius: 4px; color: var(--accent); background: var(--accent-dim); white-space: nowrap; }
+  .feed-tag.kev { color: #a78bfa; background: rgba(167, 139, 250, 0.13); }
+  .feed-tag.c2 { color: var(--red); background: rgba(248, 113, 113, 0.13); }
+  .feed-tag.incident { color: var(--orange); background: rgba(251, 146, 60, 0.13); }
+  .feed-tag.darkweb { color: var(--amber); background: rgba(251, 191, 36, 0.13); }
+  .feed-tag.status { color: var(--text-dim); background: rgba(148, 163, 184, 0.1); }
+  .feed-kind { font: 600 9px var(--mono); letter-spacing: 0.06em; color: var(--text-dim); text-transform: uppercase; }
   .feed-sev { font: 700 9px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
   .feed-sev.critical { color: var(--red); } .feed-sev.high { color: var(--orange); }
   .feed-sev.medium { color: var(--yellow); } .feed-sev.low { color: var(--green); }
   .feed-time { margin-left: auto; font: 500 9.5px var(--mono); color: var(--text-dim); }
   .feed-text { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
   .feed-text b { color: var(--text); font-weight: 600; }
-  .feed-empty { color: var(--text-dim); font-size: 11px; padding: 8px 4px; }
+  .feed-empty { color: var(--text-dim); font-size: 11px; padding: 8px 4px; line-height: 1.6; }
   /* ---------- stats strip ---------- */
   .stats-strip {
     flex-shrink: 0; display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
@@ -128,7 +135,6 @@
   .stat b.red { color: var(--red); } .stat b.orange { color: var(--orange); }
   .stat small { font: 600 8.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
   .stats-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
-  .signin-hint { font-size: 10.5px; color: var(--amber); }
   @media (max-width: 900px) {
     main { flex-direction: column; overflow-y: auto; }
     .feed { width: 100%; border-left: 0; border-top: 1px solid var(--border); max-height: 260px; }
@@ -151,10 +157,9 @@
       <h1>GitShield <span>· Global Threat Map</span></h1>
     </div>
     <span class="badge live" id="liveBadge">Live data</span>
-    <span class="badge sim" id="simBadge">Simulated attack feed</span>
+    <span class="badge real-only">Real intelligence only</span>
     <div class="hdr-right">
-      <span class="signin-hint" id="signinHint" hidden>sign in for real data</span>
-      <button class="hdr-btn on" id="simToggle" type="button" aria-pressed="true">Simulation: ON</button>
+      <span class="signin-hint" id="signinHint" hidden>sign in for live data</span>
       <a class="hdr-link" href="/">← Home</a>
       <a class="hdr-link" href="/super-admin-dashboard">Control plane</a>
     </div>
@@ -162,27 +167,30 @@
 
   <main>
     <div class="map-area">
-      <canvas id="mapCanvas" aria-label="World threat map: real threat-actor origins plus a simulated attack feed"></canvas>
-      <div class="map-legend" aria-hidden="true">
-        <span class="lg"><i class="diamond" style="background:var(--red)"></i> actor: critical</span>
-        <span class="lg"><i class="diamond" style="background:var(--orange)"></i> actor: high</span>
-        <span class="lg"><i style="background:var(--accent)"></i> impact</span>
-        <span class="lg"><i style="background:var(--amber)"></i> sim attack</span>
+      <canvas id="mapCanvas" aria-label="World threat map plotting real threat-actor origins from imported intelligence"></canvas>
+      <div class="map-overlay" id="mapOverlay" hidden>
+        <div class="hint" id="mapOverlayText">No geo-located intelligence plotted yet.</div>
       </div>
-      <div class="sim-note">
-        <b>Honesty note:</b> attack arcs are a <b>simulated visualization</b> — GitShield monitors
-        GitHub data-leakage, not network traffic. The <b>real</b> layer: threat-actor origins from
-        your imported intelligence (MISP/STIX/CSV) + live platform stats.
+      <div class="map-legend" aria-hidden="true">
+        <span class="lg"><i class="diamond" style="background:var(--red)"></i> actor origin: critical</span>
+        <span class="lg"><i class="diamond" style="background:var(--orange)"></i> actor origin: high</span>
+        <span class="lg"><i class="diamond" style="background:var(--accent)"></i> actor origin: other</span>
+      </div>
+      <div class="real-note">
+        <b>No simulated data — ever.</b> Internal: GitShield findings, incidents,
+        dark-web alerts, tracked actors. External (live public feeds):
+        <b>CISA KEV</b> exploited vulnerabilities + <b>abuse.ch Feodo Tracker</b>
+        botnet C2 IPs. Unavailable feeds are reported honestly, never faked.
       </div>
     </div>
 
-    <aside class="feed" aria-label="Live event feed">
+    <aside class="feed" aria-label="Real event feed">
       <div class="feed-head">
-        <h2>Event Feed</h2>
+        <h2>Live Attack &amp; Incident Feed</h2>
         <span class="feed-time" id="feedMeta">connecting…</span>
       </div>
       <div class="feed-list" id="feedList">
-        <div class="feed-empty">Waiting for events…</div>
+        <div class="feed-empty">Waiting for real events…</div>
       </div>
     </aside>
   </main>
@@ -195,7 +203,7 @@
     <span class="stat"><b id="stActors">-</b><small>tracked actors</small></span>
     <span class="stat"><b id="stRepos">-</b><small>repositories</small></span>
     <div class="stats-right">
-      <span class="stat"><b id="stSimRate" style="color:var(--amber)">0</b><small>sim attacks/min</small></span>
+      <span class="stat"><b id="stEvents">-</b><small>activity events 30d</small></span>
       <span class="stat"><b id="stUptime">-</b><small>session</small></span>
     </div>
   </div>
@@ -205,12 +213,11 @@
   'use strict';
 
   /* ======================================================================
-     GitShield Global Threat Map
-     - REAL layer: threat-actor origins (/api/dark-web/actors -> country
-       centroids), dark-web alerts, recent findings, live stats.
-     - SIM layer (clearly labeled): FortiGuard-style attack arcs between
-       world city hubs. GitShield has no network-traffic sensors, so the
-       attack stream is an explicitly-marked simulation, never sold as real.
+     GitShield Global Threat Map — REAL INTELLIGENCE ONLY
+     User directive (2026-12-28): NO fake/simulated attacks, ever.
+     Plotted data: threat-actor origins (/api/dark-web/actors -> country
+     centroids), dark-web alerts, real leak findings, real scans, real
+     activity-event totals. Absent data => honest empty states.
      ====================================================================== */
 
   var TOKEN_KEYS = ['gitshield-token', 'glm_token', 'auth_token'];
@@ -273,23 +280,9 @@
     return inside;
   }
 
-  /* ------------------------------------------------ city hubs (sim layer) */
-  var HUBS = [
-    ['New York', 40.7, -74.0], ['San Francisco', 37.8, -122.4], ['Toronto', 43.7, -79.4],
-    ['London', 51.5, -0.1], ['Paris', 48.9, 2.35], ['Frankfurt', 50.1, 8.7],
-    ['Moscow', 55.8, 37.6], ['Kyiv', 50.4, 30.5], ['Istanbul', 41.0, 29.0],
-    ['Tel Aviv', 32.1, 34.8], ['Dubai', 25.2, 55.3], ['Lagos', 6.5, 3.4],
-    ['Cairo', 30.0, 31.2], ['Johannesburg', -26.2, 28.0], ['Sao Paulo', -23.5, -46.6],
-    ['Buenos Aires', -34.6, -58.4], ['Mexico City', 19.4, -99.1], ['Bogota', 4.7, -74.1],
-    ['Delhi', 28.6, 77.2], ['Mumbai', 19.0, 72.8], ['Singapore', 1.35, 103.8],
-    ['Jakarta', -6.2, 106.8], ['Beijing', 39.9, 116.4], ['Shanghai', 31.2, 121.5],
-    ['Seoul', 37.6, 127.0], ['Tokyo', 35.7, 139.7], ['Sydney', -33.9, 151.2],
-    ['Auckland', -36.8, 174.8]
-  ];
-
   /* ------------------------------------------- country centroids (real) */
   var COUNTRIES = {
-    'russia': [61.5, 90], 'north america union': null, 'north korea': [40.3, 127.5],
+    'russia': [61.5, 90], 'north korea': [40.3, 127.5],
     'korea': [36.5, 127.9], 'china': [35.5, 104], 'japan': [36.5, 138.5],
     'iran': [32.4, 53.7], 'israel': [31.4, 35], 'united states': [39.8, -98.6],
     'usa': [39.8, -98.6], 'united kingdom': [53.5, -2.5], 'uk': [53.5, -2.5],
@@ -309,21 +302,16 @@
     'portugal': [39.6, -8], 'switzerland': [46.8, 8.2], 'austria': [47.5, 14.5],
     'belgium': [50.6, 4.8], 'czech': [49.8, 15.5], 'hungary': [47.2, 19.4],
     'bulgaria': [42.8, 25.2], 'slovakia': [48.7, 19.5], 'croatia': [45.1, 15.2],
-    'slovenia': [46.1, 14.8], 'albania': [41.2, 20.2], 'iraq': [33.2, 43.7],
-    'jordan': [31.2, 36.6], 'lebanon': [33.9, 35.8], 'saudi': [24, 45],
-    'uae': [24.4, 54.4], 'thailand': [15.1, 101], 'malaysia': [4.2, 102],
-    'philippines': [12.9, 122], 'indonesia': [-2.5, 118], 'taiwan': [23.7, 121],
-    'kyrgyzstan': [41.4, 74.5], 'tajikistan': [38.6, 71.3], 'uzbekistan': [41.7, 64.2],
-    'turkmenistan': [39.2, 59.4], 'azerbaijan': [40.4, 47.8], 'somalia': [5.9, 46.2],
-    'sudan': [15.6, 30.2], 'ethiopia': [9.1, 40.5], 'kenya': [0.4, 37.9],
-    'colombia': [4.6, -74.1], 'peru': [-9.2, -75], 'chile': [-35.6, -71.5],
-    'venezuela': [7.1, -66], 'ecuador': [-1.4, -78.4]
+    'slovenia': [46.1, 14.8], 'albania': [41.2, 20.2], 'jordan': [31.2, 36.6],
+    'lebanon': [33.9, 35.8], 'saudi': [24, 45], 'uae': [24.4, 54.4],
+    'thailand': [15.1, 101], 'malaysia': [4.2, 102], 'philippines': [12.9, 122],
+    'indonesia': [-2.5, 118], 'taiwan': [23.7, 121], 'kyrgyzstan': [41.4, 74.5],
+    'tajikistan': [38.6, 71.3], 'uzbekistan': [41.7, 64.2], 'turkmenistan': [39.2, 59.4],
+    'azerbaijan': [40.4, 47.8], 'somalia': [5.9, 46.2], 'sudan': [15.6, 30.2],
+    'ethiopia': [9.1, 40.5], 'kenya': [0.4, 37.9], 'colombia': [4.6, -74.1],
+    'peru': [-9.2, -75], 'chile': [-35.6, -71.5], 'venezuela': [7.1, -66],
+    'ecuador': [-1.4, -78.4]
   };
-  // (guard against typos in the table above)
-  Object.keys(COUNTRIES).forEach(function (k) {
-    var v = COUNTRIES[k];
-    if (!Array.isArray(v) || v.length !== 2 || typeof v[0] !== 'number') delete COUNTRIES[k];
-  });
 
   function countryCentroid(origin) {
     if (!origin) return null;
@@ -357,7 +345,6 @@
     baseCanvas.width = W * DPR; baseCanvas.height = H * DPR;
     baseCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
     baseCtx.clearRect(0, 0, W, H);
-    // dot-matrix landmass
     var step = Math.max(4, Math.round(W / 240));
     var r = step >= 7 ? 1.4 : 1.1;
     baseCtx.fillStyle = 'rgba(148,163,184,0.17)';
@@ -375,90 +362,15 @@
         }
       }
     }
-    // subtle equator + prime meridian
     baseCtx.strokeStyle = 'rgba(148,163,184,0.06)';
     baseCtx.lineWidth = 1;
     baseCtx.beginPath(); baseCtx.moveTo(0, H / 2); baseCtx.lineTo(W, H / 2); baseCtx.stroke();
     baseCtx.beginPath(); baseCtx.moveTo(W / 2, 0); baseCtx.lineTo(W / 2, H); baseCtx.stroke();
   }
 
-  /* ------------------------------------------------ sim engine */
-  var SEVERITIES = [
-    { key: 'low', weight: 40, color: '#34d399' },
-    { key: 'medium', weight: 30, color: '#eab308' },
-    { key: 'high', weight: 20, color: '#fb923c' },
-    { key: 'critical', weight: 10, color: '#f87171' }
-  ];
-  var ATTACK_KINDS = ['credential stuffing', 'token replay', 'repo clone sweep', 'secret scraping',
-    'dependency confusion probe', 'OAuth phishing relay', 'leaked-key brute force', 'webhook flood'];
-
-  var simOn = true;
-  var arcs = [];      // {from,to,sev,color,t,speed,ctrl}
-  var rings = [];     // {x,y,r,alpha,color}
-  var simEvents = []; // timestamps for attacks/min
-  var lastSimAt = 0;
-  var simTimer = null;
-
-  function pickWeighted() {
-    var total = SEVERITIES.reduce(function (s, x) { return s + x.weight; }, 0);
-    var r = Math.random() * total;
-    for (var i = 0; i < SEVERITIES.length; i += 1) {
-      r -= SEVERITIES[i].weight;
-      if (r <= 0) return SEVERITIES[i];
-    }
-    return SEVERITIES[0];
-  }
-
-  function scheduleSim() {
-    if (!simOn) return;
-    var delay = 1200 + Math.random() * 1800;
-    simTimer = setTimeout(function () {
-      if (simOn && !document.hidden) spawnSimAttack();
-      scheduleSim();
-    }, delay);
-  }
-
-  function spawnSimAttack() {
-    var a = HUBS[Math.floor(Math.random() * HUBS.length)];
-    var b = HUBS[Math.floor(Math.random() * HUBS.length)];
-    if (a === b) return;
-    var sev = pickWeighted();
-    var p1 = project(a[1], a[2]);
-    var p2 = project(b[1], b[2]);
-    var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-    var dx = p2.x - p1.x, dy = p2.y - p1.y;
-    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
-    // lift the arc perpendicular (toward the top of the map)
-    var lift = Math.min(dist * 0.28, 90);
-    var nx = -dy / dist, ny = dx / dist;
-    if (ny > 0) { nx = -nx; ny = -ny; }
-    arcs.push({
-      x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
-      cx: mx + nx * lift, cy: my + ny * lift,
-      color: sev.color, sev: sev.key, t: 0,
-      speed: 0.006 + Math.random() * 0.006
-    });
-    if (arcs.length > 14) arcs.shift();
-    simEvents.push(Date.now());
-    if (simEvents.length > 200) simEvents.shift();
-    addFeedItem({
-      tag: 'sim', sev: sev.key,
-      html: '<b>' + esc(sev.key.toUpperCase()) + '</b> ' + esc(ATTACK_KINDS[Math.floor(Math.random() * ATTACK_KINDS.length)]) +
-            ' · ' + esc(a[0]) + ' → ' + esc(b[0])
-    });
-  }
-
-  function quadPoint(t, x1, y1, cx, cy, x2, y2) {
-    var mt = 1 - t;
-    return {
-      x: mt * mt * x1 + 2 * mt * t * cx + t * t * x2,
-      y: mt * mt * y1 + 2 * mt * t * cy + t * t * y2
-    };
-  }
-
-  /* ------------------------------------------------ real-data nodes */
-  var actorNodes = [];   // {x,y,label,sub,color}
-  var realAlertCount = 0;
+  /* ------------------------------------------------ real-data state */
+  var actorNodes = [];   // {x,y,label,sub,color} from REAL actor origins
+  var actorCount = 0;
 
   function sevColor(conf) {
     var c = String(conf || '').toLowerCase();
@@ -468,6 +380,43 @@
     return '#22d3ee';
   }
 
+  /* ------------------------------------------------ feed (REAL only) */
+  var feedList = document.getElementById('feedList');
+  var feedSeen = {};
+
+  function addFeedItem(o) {
+    if (!feedList) return;
+    var empty = feedList.querySelector('.feed-empty');
+    if (empty) empty.remove();
+    var div = document.createElement('div');
+    div.className = 'feed-item ' + (o.sev || 'low');
+    div.innerHTML =
+      '<div class="feed-top">' +
+      '<span class="feed-tag ' + esc(o.tagClass || '') + '">' + esc(o.tagText || 'REAL') + '</span>' +
+      '<span class="feed-kind">' + esc(o.kind || 'event') + '</span>' +
+      (o.sev ? '<span class="feed-sev ' + esc(o.sev) + '">' + esc(o.sev) + '</span>' : '') +
+      '<span class="feed-time">' + new Date().toLocaleTimeString() + '</span>' +
+      '</div>' +
+      '<div class="feed-text">' + o.html + '</div>';
+    feedList.insertBefore(div, feedList.firstChild);
+    while (feedList.children.length > 40) feedList.removeChild(feedList.lastChild);
+  }
+
+  function updateFeedMeta(kev, feodo) {
+    var meta = document.getElementById('feedMeta');
+    if (!meta) return;
+    var mark = function (s) { return s.status === 'ok' ? '✓' : (s.status === 'stale' ? '~' : '✗'); };
+    meta.textContent = 'KEV ' + mark(kev || {}) + ' · Feodo ' + mark(feodo || {}) +
+      ' · ' + new Date().toLocaleTimeString();
+  }
+
+  function setFeedEmpty(text) {
+    if (!feedList) return;
+    if (feedList.children.length && !feedList.querySelector('.feed-empty')) return;
+    feedList.innerHTML = '<div class="feed-empty">' + text + '</div>';
+  }
+
+  /* ------------------------------------------------ real data loading */
   function refreshRealData() {
     if (!token()) {
       var hint = document.getElementById('signinHint');
@@ -487,9 +436,11 @@
       set('stRepos', stats.total_repos != null ? stats.total_repos : '-');
     }).catch(function () {});
 
+    // REAL threat actors -> map nodes + feed
     apiGet('/api/dark-web/actors').then(function (payload) {
       var items = (payload && (payload.items || payload.actors)) || [];
       actorNodes = [];
+      actorCount = items.length;
       items.forEach(function (a) {
         var cent = countryCentroid(a.origin);
         if (!cent) return;
@@ -500,33 +451,37 @@
           sub: (a.origin || '') + (a.confidence ? ' · ' + a.confidence : ''),
           color: sevColor(a.confidence)
         });
+        var key = 'actor:' + (a.id || a.name);
+        if (!feedSeen[key]) {
+          feedSeen[key] = true;
+          addFeedItem({
+            tagText: 'GITSHIELD', kind: 'actor', sev: String(a.confidence || 'medium').toLowerCase(),
+            html: 'Tracked actor <b>' + esc(a.name || '?') + '</b>' +
+                  (a.origin ? ' · origin ' + esc(a.origin) : '') +
+                  (a.motivation ? ' · ' + esc(a.motivation) : '') +
+                  (a.infrastructure ? ' · infra ' + esc(String(a.infrastructure).slice(0, 40)) : '')
+          });
+        }
       });
       var el = document.getElementById('stActors');
       if (el) el.textContent = items.length;
-      // feed: real actors (first load only per actor to avoid spam)
-      items.slice(0, 4).forEach(function (a) {
-        if (feedSeen['actor:' + (a.id || a.name)]) return;
-        feedSeen['actor:' + (a.id || a.name)] = true;
-        addFeedItem({
-          tag: 'real', sev: String(a.confidence || 'medium').toLowerCase(),
-          html: 'Tracked actor <b>' + esc(a.name || '?') + '</b>' + (a.origin ? ' · origin ' + esc(a.origin) : '') +
-                (a.infrastructure ? ' · infra ' + esc(String(a.infrastructure).slice(0, 40)) : '')
-        });
-      });
-    }).catch(function () {});
+      updateOverlay();
+    }).catch(function () { /* unauthenticated or endpoint down: stats stay '-' */ });
 
+    // REAL dark-web alerts
     apiGet('/api/dark-web-alerts?limit=5').then(function (payload) {
       var items = (payload && (payload.items || payload.alerts)) || [];
-      realAlertCount = (payload && payload.total) || items.length || 0;
+      var total = (payload && payload.total) || items.length || 0;
       var el = document.getElementById('stAlerts');
-      if (el) el.textContent = realAlertCount;
+      if (el) el.textContent = total;
       items.slice(0, 3).forEach(function (al) {
         var key = 'dwa:' + (al.id || al.indicator_value_redacted || JSON.stringify(al).slice(0, 40));
         if (feedSeen[key]) return;
         feedSeen[key] = true;
         addFeedItem({
-          tag: 'real', sev: String(al.confidence || 'medium').toLowerCase(),
-          html: 'Dark-web alert · <b>' + esc(al.indicator_type || 'indicator') + '</b> ' + esc(String(al.indicator_value_redacted || '').slice(0, 30))
+          tagText: 'DARK WEB', tagClass: 'darkweb', kind: 'alert', sev: String(al.confidence || 'medium').toLowerCase(),
+          html: 'Dark-web alert · <b>' + esc(al.indicator_type || 'indicator') + '</b> ' +
+                esc(String(al.indicator_value_redacted || '').slice(0, 30))
         });
       });
     }).catch(function () {
@@ -534,6 +489,7 @@
       if (el && el.textContent === '-') el.textContent = '0';
     });
 
+    // REAL leak findings
     apiGet('/api/findings?limit=3').then(function (payload) {
       var items = (payload && (payload.findings || payload.items)) || [];
       items.slice(0, 3).forEach(function (f) {
@@ -541,105 +497,144 @@
         if (feedSeen[key]) return;
         feedSeen[key] = true;
         addFeedItem({
-          tag: 'real', sev: String(f.severity || 'medium').toLowerCase(),
-          html: 'Leak finding <b>#' + esc(f.id != null ? f.id : '?') + '</b> · ' + esc(f.severity || '') + ' · ' +
-                esc(String(f.rule_id || f.rule_name || f.category || '').slice(0, 40))
+          tagText: 'GITSHIELD', kind: 'finding', sev: String(f.severity || 'medium').toLowerCase(),
+          html: 'Leak finding <b>#' + esc(f.id != null ? f.id : '?') + '</b> · ' + esc(f.severity || '') +
+                ' · ' + esc(String(f.rule_id || f.rule_name || f.category || '').slice(0, 40))
         });
       });
-      var meta = document.getElementById('feedMeta');
-      if (meta) meta.textContent = 'live · ' + new Date().toLocaleTimeString();
+      if (!feedList.querySelector('.feed-item')) {
+        setFeedEmpty('No real events yet. Run a scan, import threat intel, or wait for the external feeds — this feed never shows simulated data.');
+      }
+      loadIncidents();
+    }).catch(function () {});
+
+    // REAL recent scans
+    apiGet('/api/scans?limit=2').then(function (payload) {
+      var items = (payload && (payload.scans || payload.items)) || [];
+      items.slice(0, 2).forEach(function (s) {
+        var key = 'scan:' + (s.id || s.started_at || JSON.stringify(s).slice(0, 40));
+        if (feedSeen[key]) return;
+        feedSeen[key] = true;
+        addFeedItem({
+          tagText: 'GITSHIELD', kind: 'scan',
+          html: 'Scan <b>#' + esc(s.id != null ? s.id : '?') + '</b> · ' + esc(s.status || s.state || 'unknown') +
+                (s.started_at ? ' · ' + esc(String(s.started_at).slice(0, 19).replace('T', ' ')) + 'Z' : '')
+        });
+      });
+    }).catch(function () {});
+
+    // REAL activity-event totals (30d)
+    apiGet('/api/activity/analytics?days=30').then(function (payload) {
+      var totals = payload && payload.totals;
+      var el = document.getElementById('stEvents');
+      if (el && totals && totals.total_events != null) el.textContent = totals.total_events;
+      else if (el) el.textContent = '0';
     }).catch(function () {});
   }
 
-  /* ------------------------------------------------ feed */
-  var feedList = document.getElementById('feedList');
-  var feedSeen = {};
-  var feedCount = 0;
-
-  function addFeedItem(o) {
-    if (!feedList) return;
-    var empty = feedList.querySelector('.feed-empty');
-    if (empty) empty.remove();
-    var div = document.createElement('div');
-    div.className = 'feed-item ' + (o.tag === 'real' ? 'real' : (o.sev || 'low'));
-    var sevHtml = o.tag === 'real'
-      ? '<span class="feed-sev ' + esc(o.sev || '') + '">' + esc(o.sev || 'info') + '</span>'
-      : '<span class="feed-sev ' + esc(o.sev || '') + '">' + esc(o.sev || '') + '</span>';
-    div.innerHTML =
-      '<div class="feed-top">' +
-      '<span class="feed-tag ' + o.tag + '">' + (o.tag === 'real' ? 'REAL' : 'SIM') + '</span>' +
-      sevHtml +
-      '<span class="feed-time">' + new Date().toLocaleTimeString() + '</span>' +
-      '</div>' +
-      '<div class="feed-text">' + o.html + '</div>';
-    feedList.insertBefore(div, feedList.firstChild);
-    feedCount += 1;
-    while (feedList.children.length > 40) feedList.removeChild(feedList.lastChild);
+  // REAL incident campaigns (GitShield internal)
+  function loadIncidents() {
+    apiGet('/api/incidents').then(function (payload) {
+      var items = (payload && (payload.items || payload.incidents || payload.campaigns)) || [];
+      items.slice(0, 3).forEach(function (c) {
+        var key = 'inc:' + (c.id || c.name || JSON.stringify(c).slice(0, 40));
+        if (feedSeen[key]) return;
+        feedSeen[key] = true;
+        addFeedItem({
+          tagText: 'INCIDENT', tagClass: 'incident', kind: 'campaign',
+          sev: String(c.status || '').toLowerCase() === 'open' ? 'high' : 'medium',
+          html: 'Incident campaign <b>#' + esc(c.id != null ? c.id : '?') + '</b> · ' +
+                esc(c.name || c.title || '(unnamed)') + ' · ' + esc(c.status || 'unknown') +
+                (c.finding_total != null ? ' · ' + c.finding_total + ' findings' : '')
+        });
+      });
+    }).catch(function () {});
   }
 
-  /* ------------------------------------------------ render loop */
+  // REAL external threat intelligence (CISA KEV + abuse.ch Feodo Tracker),
+  // fetched live server-side (/api/threat-feed/external) - never simulated.
+  function loadExternalFeed() {
+    apiGet('/api/threat-feed/external').then(function (payload) {
+      var srcs = (payload && payload.sources) || {};
+      var kev = srcs.kev || {};
+      var feodo = srcs.feodo || {};
+      updateFeedMeta(kev, feodo);
+
+      (kev.items || []).slice(0, 5).forEach(function (k) {
+        var key = 'kev:' + (k.cve || JSON.stringify(k).slice(0, 40));
+        if (feedSeen[key]) return;
+        feedSeen[key] = true;
+        addFeedItem({
+          tagText: 'CISA KEV', tagClass: 'kev', kind: 'exploited CVE', sev: 'high',
+          html: '<b>' + esc(k.cve || '?') + '</b> · ' + esc(((k.vendor || '') + ' ' + (k.product || '')).trim()) +
+                (k.ransomware_use && k.ransomware_use !== 'Unknown' ? ' · ransomware use: ' + esc(k.ransomware_use) : '') +
+                (k.date_added ? ' · added ' + esc(k.date_added) : '')
+        });
+      });
+
+      (feodo.items || []).slice(0, 6).forEach(function (f) {
+        var key = 'feodo:' + (f.ip + ':' + (f.port || ''));
+        if (feedSeen[key]) return;
+        feedSeen[key] = true;
+        addFeedItem({
+          tagText: 'C2', tagClass: 'c2', kind: 'botnet C2',
+          sev: f.status === 'online' ? 'critical' : 'medium',
+          html: '<b>' + esc(f.ip) + (f.port ? ':' + esc(f.port) : '') + '</b> · ' + esc(f.malware || 'unknown') +
+                ' family · ' + esc(f.status || 'unknown') +
+                (f.last_online ? ' · last online ' + esc(f.last_online) : '')
+        });
+      });
+
+      // Honest unavailability reporting - never fill gaps with invented data.
+      if (kev.status !== 'ok' && kev.status !== 'stale' && !feedSeen['kevdown']) {
+        feedSeen['kevdown'] = true;
+        addFeedItem({
+          tagText: 'STATUS', tagClass: 'status', kind: 'feed',
+          html: 'CISA KEV feed unavailable' + (kev.error ? ' (' + esc(String(kev.error).slice(0, 90)) + ')' : '') +
+                ' — will retry automatically; nothing is simulated.'
+        });
+      }
+      if (feodo.status !== 'ok' && feodo.status !== 'stale' && !feedSeen['feododown']) {
+        feedSeen['feododown'] = true;
+        addFeedItem({
+          tagText: 'STATUS', tagClass: 'status', kind: 'feed',
+          html: 'abuse.ch Feodo feed unavailable' + (feodo.error ? ' (' + esc(String(feodo.error).slice(0, 90)) + ')' : '') +
+                ' — will retry automatically; nothing is simulated.'
+        });
+      }
+    }).catch(function () {
+      if (!feedSeen['extdown']) {
+        feedSeen['extdown'] = true;
+        addFeedItem({
+          tagText: 'STATUS', tagClass: 'status', kind: 'feed',
+          html: 'External threat feeds unreachable (network or API error) — the internal GitShield feed continues. Nothing is simulated.'
+        });
+      }
+    });
+  }
+
+  function updateOverlay() {
+    var ov = document.getElementById('mapOverlay');
+    var txt = document.getElementById('mapOverlayText');
+    if (!ov || !txt) return;
+    if (actorNodes.length === 0) {
+      txt.innerHTML = actorCount > 0
+        ? '<b>' + actorCount + ' tracked actor' + (actorCount === 1 ? '' : 's') + '</b> but none have a mappable origin country yet.<br>Add <code>origin</code> (e.g. "Russia", "North Korea") to actors, or import MISP/STIX/CSV intelligence.'
+        : 'No threat-actor intelligence imported yet.<br><b>Import MISP / STIX / CSV intel</b> (Dark Web module, or <code>--import-misp</code> / <code>--import-custom-ti</code> CLI) to populate the map. Nothing is simulated here — ever.';
+      ov.hidden = false;
+    } else {
+      ov.hidden = true;
+    }
+  }
+
+  /* ------------------------------------------------ render loop (real nodes only) */
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(baseCanvas, 0, 0, W, H);
 
-    // sim arcs + traveling particles
-    for (var i = arcs.length - 1; i >= 0; i -= 1) {
-      var a = arcs[i];
-      a.t += a.speed;
-      if (a.t >= 1) {
-        rings.push({ x: a.x2, y: a.y2, r: 2, alpha: 0.9, color: a.color });
-        if (rings.length > 12) rings.shift();
-        arcs.splice(i, 1);
-        continue;
-      }
-      // trail
-      ctx.beginPath();
-      ctx.moveTo(a.x1, a.y1);
-      var steps = 24;
-      for (var s = 1; s <= steps; s += 1) {
-        var tt = (a.t * s) / steps;
-        var p = quadPoint(tt, a.x1, a.y1, a.cx, a.cy, a.x2, a.y2);
-        ctx.lineTo(p.x, p.y);
-      }
-      ctx.strokeStyle = a.color;
-      ctx.globalAlpha = 0.5;
-      ctx.lineWidth = 1.4;
-      ctx.shadowColor = a.color;
-      ctx.shadowBlur = 6;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 1;
-      // head particle
-      var hp = quadPoint(a.t, a.x1, a.y1, a.cx, a.cy, a.x2, a.y2);
-      ctx.beginPath();
-      ctx.arc(hp.x, hp.y, 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = a.color;
-      ctx.fill();
-      // origin dot
-      ctx.beginPath();
-      ctx.arc(a.x1, a.y1, 1.8, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(230,237,247,0.5)';
-      ctx.fill();
-    }
-
-    // impact rings
-    for (var r2 = rings.length - 1; r2 >= 0; r2 -= 1) {
-      var ring = rings[r2];
-      ring.r += 0.9;
-      ring.alpha -= 0.016;
-      if (ring.alpha <= 0) { rings.splice(r2, 1); continue; }
-      ctx.beginPath();
-      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-      ctx.strokeStyle = ring.color;
-      ctx.globalAlpha = ring.alpha;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
-    // REAL actor nodes (diamonds + labels)
+    // REAL actor nodes: pulsing diamonds + rings + labels
     var now = Date.now();
     actorNodes.forEach(function (n, idx) {
       var pulse = reduceMotion ? 0 : (Math.sin(now / 600 + idx) + 1) / 2;
@@ -652,7 +647,6 @@
       ctx.fillRect(-4, -4, 8, 8);
       ctx.restore();
       ctx.shadowBlur = 0;
-      // ring
       ctx.beginPath();
       ctx.arc(n.x, n.y, 8 + pulse * 5, 0, Math.PI * 2);
       ctx.strokeStyle = n.color;
@@ -660,8 +654,7 @@
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.globalAlpha = 1;
-      // label
-      ctx.font = '600 10px ' + 'Segoe UI, system-ui, sans-serif';
+      ctx.font = '600 10px Segoe UI, system-ui, sans-serif';
       ctx.fillStyle = '#e6edf7';
       ctx.textAlign = 'center';
       ctx.fillText(n.label, n.x, n.y - 14);
@@ -673,15 +666,9 @@
     requestAnimationFrame(draw);
   }
 
-  /* ------------------------------------------------ counters & timers */
+  /* ------------------------------------------------ timers */
   var sessionStart = Date.now();
   setInterval(function () {
-    // sim attacks/min
-    var cutoff = Date.now() - 60000;
-    while (simEvents.length && simEvents[0] < cutoff) simEvents.shift();
-    var rate = document.getElementById('stSimRate');
-    if (rate) rate.textContent = simOn ? simEvents.length : '0 (paused)';
-    // uptime
     var up = document.getElementById('stUptime');
     if (up) {
       var s = Math.floor((Date.now() - sessionStart) / 1000);
@@ -689,41 +676,25 @@
     }
   }, 1000);
 
-  // sim toggle
-  var simToggle = document.getElementById('simToggle');
-  simToggle.addEventListener('click', function () {
-    simOn = !simOn;
-    simToggle.classList.toggle('on', simOn);
-    simToggle.textContent = 'Simulation: ' + (simOn ? 'ON' : 'OFF');
-    simToggle.setAttribute('aria-pressed', String(simOn));
-    document.getElementById('simBadge').style.opacity = simOn ? '1' : '0.35';
-    if (!simOn) { arcs = []; }
-  });
-
-  // real-data polling (only while visible)
+  // real-data polling (only while visible); external feeds on their own
+  // 5-minute cycle (server-side caches: KEV 6h, Feodo 15min)
   setInterval(function () {
     if (!document.hidden) refreshRealData();
   }, 30000);
+  setInterval(function () {
+    if (!document.hidden && token()) loadExternalFeed();
+  }, 300000);
 
-  // pause rendering work in hidden tabs (rAF already throttles; keep timer sane)
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      if (simTimer) { clearTimeout(simTimer); simTimer = null; }
-    } else {
-      if (simOn && !simTimer) scheduleSim();
-      refreshRealData();
-    }
+    if (!document.hidden) { refreshRealData(); if (token()) loadExternalFeed(); }
   });
 
   /* ------------------------------------------------ boot */
   window.addEventListener('resize', function () { resize(); refreshRealData(); });
   resize();
   refreshRealData();
-  scheduleSim();
+  if (token()) loadExternalFeed();
   requestAnimationFrame(draw);
-  // a couple of seed events so the page never looks dead
-  setTimeout(spawnSimAttack, 600);
-  setTimeout(spawnSimAttack, 1600);
 })();
 </script>
 </body>
