@@ -1,6 +1,5 @@
-import { ReactNode, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo, useRef } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
-import { formatSeverity, getSeverityColor } from '../types';
 
 interface Column<T> {
   key: keyof T | string;
@@ -58,6 +57,16 @@ export function DataTable<T extends Record<string, any>>({
   const allSelected = data.length > 0 && data.every(row => selectedRows.has(getRowKey(row)));
   const someSelected = data.some(row => selectedRows.has(getRowKey(row)));
 
+  // `indeterminate` is a DOM property, not an attribute: React cannot set it
+  // declaratively, so it is applied through the element reference.  Passing it
+  // as an attribute produced a React console error on every table render.
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+
   const handleSelectAll = (checked: boolean) => {
     onSelectAll?.(checked);
   };
@@ -89,7 +98,7 @@ export function DataTable<T extends Record<string, any>>({
                 ))}
               </tr>
             ))}
-          </tbody>
+            </tbody>
         </table>
       </div>
     );
@@ -102,9 +111,9 @@ export function DataTable<T extends Record<string, any>>({
           <tr>
             <th className="px-4 py-3 text-left text-xs font-semibold text-dark-muted uppercase tracking-wider bg-dark-card/50 border-b border-dark-border w-12">
               <input
+                ref={selectAllRef}
                 type="checkbox"
                 checked={allSelected}
-                indeterminate={!allSelected && data.length > 0}
                 onChange={e => handleSelectAll(e.target.checked)}
                 className="w-4 h-4 rounded border-dark-border bg-dark-card border-dark-border text-primary-600 focus:ring-primary-500"
                 aria-label="Select all rows"
@@ -157,27 +166,30 @@ export function DataTable<T extends Record<string, any>>({
                       aria-label="Select row"
                     />
                   </td>
-                  {columns.map(col => (
-                    <td
-                      key={col.key}
-                      className={`px-4 py-3 ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}
-                      style={{ width: col.width, minWidth: col.minWidth }}
-                    >
-                      {renderCell 
-                        ? renderCell(col, row, rowIndex)
-                        : col.render
-                        ? col.render(row[col.key], row, rowIndex)
-                        : (row[col.key] ?? '-')
-                      }
-                    </td>
-                  ))}
+                  {columns.map(col => {
+                    return (
+                      <td
+                        key={col.key}
+                        className={`px-4 py-3 ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}
+                        style={{ width: col.width, minWidth: col.minWidth }}
+                      >
+                        {renderCell 
+                          ? renderCell(col, row, rowIndex)
+                          : col.render
+                          ? col.render(row[col.key], row, rowIndex)
+                          : (row[col.key] ?? '-')
+                        }
+                      </td>
+                    );
+                  })}
                 </tr>
-              ))}
+              );
+            })
+          )}
             </tbody>
         </table>
       </div>
     );
-  }
 }
 
 export function LoadingTable({ columns = 6, rows = 5 }) {
@@ -203,8 +215,9 @@ export function LoadingTable({ columns = 6, rows = 5 }) {
               ))}
             </tr>
           ))}
-        </tbody>
+            </tbody>
       </table>
     </div>
   );
 }
+

@@ -5,12 +5,12 @@ On-call rotation, escalation policies, and automated escalation of unacknowledge
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 
 def utc_now_iso() -> str:
-    return datetime.utcnow().replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 @dataclass
@@ -246,7 +246,7 @@ class OnCallManager:
         hours_threshold: int = 4,
     ) -> list[EscalationRecord]:
         """Get escalations that need attention (escalated but not acknowledged/resolved within threshold)."""
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         results = []
         for esc in self.escalations.values():
             if esc.acknowledged_at or esc.resolved_at:

@@ -53,7 +53,7 @@ def export_findings_sarif(
     findings: list[dict[str, Any]],
     repo_full_name: str,
     tool_name: str = "gitshield",
-    tool_version: str = "0.2.0",
+    tool_version: str = "1.1.0",
     output_path: str | Path = "findings.sarif",
 ) -> Path:
     """Export findings to SARIF v2.1.0 format."""

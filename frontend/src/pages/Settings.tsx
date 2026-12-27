@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Save, Eye, EyeOff, Bell, Shield, Key, User, Mail, Globe, HardDrive, ShieldAlert, Wrench, Zap, HardDrive as HardDriveIcon } from 'lucide-react';
-import { useAuthStore } from '../../store/auth';
-import { useThemeStore } from '../../store/theme';
+import { Save, Eye, EyeOff, Bell, Shield, Key, User, Mail, Globe, HardDrive, ShieldAlert, Wrench, Zap, HardDrive as HardDriveIcon, CheckCircle, Github } from 'lucide-react';
+import { useAuthStore } from '../store/auth';
+import { useThemeStore } from '../store/theme';
 import { CardStat } from '../components/CardStat';
 import { LoadingSpinner } from '../components/LoadingSpinner';
-import { formatSeverity } from '../../types';
+import { formatSeverity } from '../types';
 
 const TABS = [
   { id: 'general', label: 'General', icon: Globe },
@@ -32,6 +32,7 @@ export function Settings() {
       language: 'en',
     },
   });
+  const { errors: generalErrors } = generalForm.formState;
 
   const securityForm = useForm({
     defaultValues: {
@@ -72,7 +73,9 @@ export function Settings() {
 
   const appearanceForm = useForm({
     defaultValues: {
-      theme: 'system',
+      // The selected theme lives in the theme store (it is persisted), so the
+      // form starts from the theme that is actually in effect.
+      theme,
       compact_mode: false,
       sidebar_collapsed: false,
       animations: true,
@@ -107,7 +110,7 @@ export function Settings() {
   };
 
   const handleThemeChange = (newTheme: 'light' | 'dark' | 'system') => {
-    useThemeStore.getState().setTheme(newTheme);
+    setTheme(newTheme);
   };
 
   return (
@@ -159,10 +162,10 @@ export function Settings() {
             {activeTab === 'general' && (
               <form onSubmit={e => { e.preventDefault(); handleSave(generalForm, 'general'); }} className="max-w-2xl space-y-6">
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <User className="w-5 h-5" />
                     Profile Information
-                  </h3>
+                  </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="full_name" className="label">Full Name</label>
@@ -171,9 +174,8 @@ export function Settings() {
                         type="text"
                         id="full_name"
                         className="input"
-                        placeholder="Enter your full name"
-                      />
-                      {errors.full_name && <p className="text-sm text-red-400 mt-1">{errors.full_name.message}</p>}
+                        placeholder="Enter your full name" />
+                      {generalErrors.full_name && <p className="text-sm text-red-400 mt-1">{generalErrors.full_name.message}</p>}
                     </div>
                     <div>
                       <label htmlFor="email" className="label">Email Address</label>
@@ -182,9 +184,8 @@ export function Settings() {
                         type="email"
                         id="email"
                         className="input"
-                        placeholder="Enter your email"
-                      />
-                      {errors.email && <p className="text-sm text-red-400 mt-1">{errors.email.message}</p>}
+                        placeholder="Enter your email" />
+                      {generalErrors.email && <p className="text-sm text-red-400 mt-1">{generalErrors.email.message}</p>}
                     </div>
                     <div>
                       <label htmlFor="company" className="label">Company</label>
@@ -193,8 +194,7 @@ export function Settings() {
                         type="text"
                         id="company"
                         className="input"
-                        placeholder="Company name"
-                      />
+                        placeholder="Company name" />
                     </div>
                     <div>
                       <label htmlFor="timezone" className="label">Timezone</label>
@@ -237,10 +237,10 @@ export function Settings() {
             {activeTab === 'security' && (
               <form onSubmit={e => { e.preventDefault(); handleSave(securityForm, 'security'); }} className="max-w-2xl space-y-6">
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Shield className="w-5 h-5" />
                     Password & Authentication
-                  </h3>
+                  </h2>
                   <div className="space-y-4">
                     <div>
                       <label htmlFor="current_password" className="label">Current Password</label>
@@ -249,8 +249,7 @@ export function Settings() {
                         type="password"
                         id="current_password"
                         className="input"
-                        placeholder="Enter current password"
-                      />
+                        placeholder="Enter current password" />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
@@ -260,8 +259,7 @@ export function Settings() {
                           type="password"
                           id="new_password"
                           className="input"
-                          placeholder="Enter new password"
-                        />
+                          placeholder="Enter new password" />
                       </div>
                       <div>
                         <label htmlFor="confirm_password" className="label">Confirm New Password</label>
@@ -270,8 +268,7 @@ export function Settings() {
                           type="password"
                           id="confirm_password"
                           className="input"
-                          placeholder="Confirm new password"
-                        />
+                          placeholder="Confirm new password" />
                       </div>
                     </div>
                     <div className="flex items-center justify-between p-4 bg-dark-bg/50 rounded-lg">
@@ -310,10 +307,10 @@ export function Settings() {
             {activeTab === 'notifications' && (
               <form onSubmit={e => { e.preventDefault(); handleSave(notificationForm, 'notifications'); }} className="max-w-2xl space-y-6">
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Bell className="w-5 h-5" />
                     Email Notifications
-                  </h3>
+                  </h2>
                   <div className="space-y-4">
                     <label className="flex items-center gap-3 p-4 bg-dark-bg/50 rounded-lg cursor-pointer hover:bg-dark-border transition-colors">
                       <input
@@ -363,10 +360,10 @@ export function Settings() {
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Mail className="w-5 h-5" />
                     Slack Notifications
-                  </h3>
+                  </h2>
                   <div className="space-y-4">
                     <label className="flex items-center gap-3 p-4 bg-dark-bg/50 rounded-lg cursor-pointer">
                       <input
@@ -386,17 +383,16 @@ export function Settings() {
                         type="text"
                         id="slack_channel"
                         className="input"
-                        placeholder="#security-alerts"
-                      />
+                        placeholder="#security-alerts" />
                     </div>
                   </div>
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Globe className="w-5 h-5" />
                     Webhook Integration
-                  </h3>
+                  </h2>
                   <div>
                     <label htmlFor="webhook_url" className="label">Webhook URL</label>
                     <input
@@ -404,8 +400,7 @@ export function Settings() {
                       type="url"
                       id="webhook_url"
                       className="input"
-                      placeholder="https://your-webhook-endpoint.com"
-                    />
+                      placeholder="https://your-webhook-endpoint.com" />
                     <p className="text-sm text-dark-muted mt-1">Receive findings via HTTP webhook</p>
                   </div>
                 </div>
@@ -415,10 +410,10 @@ export function Settings() {
             {activeTab === 'integrations' && (
               <form onSubmit={e => { e.preventDefault(); handleSave(integrationForm, 'integrations'); }} className="max-w-2xl space-y-6">
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Github className="w-5 h-5" />
                     GitHub Integration
-                  </h3>
+                  </h2>
                   <div>
                     <label htmlFor="github_token" className="label">GitHub Personal Access Token</label>
                     <div className="relative">
@@ -427,10 +422,8 @@ export function Settings() {
                         type="password"
                         id="github_token"
                         className="input pr-10"
-                        placeholder="ghp_..."
-                      />
-                      <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-muted hover:text-dark-text">
-                        <Eye className="w-5 h-5" />
+                        placeholder="ghp_..." />
+                      <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-muted hover:text-dark-text" aria-label="Show GitHub token" title="Show GitHub token"><Eye className="w-5 h-5" />
                       </button>
                     </div>
                     <p className="text-sm text-dark-muted mt-1">Token needs repo, admin:repo_hook, admin:org_hook scopes</p>
@@ -438,10 +431,10 @@ export function Settings() {
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Wrench className="w-5 h-5" />
                     Jira Integration
-                  </h3>
+                  </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="jira_url" className="label">Jira URL</label>
@@ -450,8 +443,7 @@ export function Settings() {
                         type="url"
                         id="jira_url"
                         className="input"
-                        placeholder="https://company.atlassian.net"
-                      />
+                        placeholder="https://company.atlassian.net" />
                     </div>
                     <div>
                       <label htmlFor="jira_user" className="label">Username/Email</label>
@@ -460,8 +452,7 @@ export function Settings() {
                         type="text"
                         id="jira_user"
                         className="input"
-                        placeholder="user@company.com"
-                      />
+                        placeholder="user@company.com" />
                     </div>
                     <div>
                       <label htmlFor="jira_token" className="label">API Token</label>
@@ -471,18 +462,17 @@ export function Settings() {
                           type="password"
                           id="jira_token"
                           className="input pr-10"
-                          placeholder="API Token"
-                        />
+                          placeholder="API Token" />
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <HardDriveIcon className="w-5 h-5" />
                     ServiceNow Integration
-                  </h3>
+                  </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="servicenow_url" className="label">Instance URL</label>
@@ -491,8 +481,7 @@ export function Settings() {
                         type="url"
                         id="servicenow_url"
                         className="input"
-                        placeholder="https://company.service-now.com"
-                      />
+                        placeholder="https://company.service-now.com" />
                     </div>
                     <div>
                       <label htmlFor="servicenow_user" className="label">Username</label>
@@ -518,10 +507,10 @@ export function Settings() {
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Zap className="w-5 h-5" />
                     PagerDuty Integration
-                  </h3>
+                  </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="pagerduty_key" className="label">API Key</label>
@@ -531,8 +520,7 @@ export function Settings() {
                           type="password"
                           id="pagerduty_key"
                           className="input pr-10"
-                          placeholder="PagerDuty API Key"
-                        />
+                          placeholder="PagerDuty API Key" />
                       </div>
                     </div>
                     <div>
@@ -542,17 +530,16 @@ export function Settings() {
                         type="text"
                         id="pagerduty_service"
                         className="input"
-                        placeholder="Service ID from PagerDuty"
-                      />
+                        placeholder="Service ID from PagerDuty" />
                     </div>
                   </div>
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Mail className="w-5 h-5" />
                     Slack Webhook
-                  </h3>
+                  </h2>
                   <div>
                     <label htmlFor="slack_webhook" className="label">Webhook URL</label>
                     <input
@@ -560,8 +547,7 @@ export function Settings() {
                       type="url"
                       id="slack_webhook"
                       className="input"
-                      placeholder="https://hooks.slack.com/services/..."
-                    />
+                      placeholder="https://hooks.slack.com/services/..." />
                     <p className="text-sm text-dark-muted mt-1">Incoming webhook URL for Slack notifications</p>
                   </div>
                 </div>
@@ -571,12 +557,12 @@ export function Settings() {
             {activeTab === 'appearance' && (
               <form onSubmit={e => { e.preventDefault(); handleSave(appearanceForm, 'appearance'); }} className="max-w-2xl space-y-6">
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Globe className="w-5 h-5" />
                     Theme
-                  </h3>
+                  </h2>
                   <div className="grid grid-cols-3 gap-4">
-                    {['light', 'dark', 'system'].map(t => (
+                    {(['light', 'dark', 'system'] as const).map(t => (
                       <label
                         key={t}
                         className={`relative cursor-pointer ${appearanceForm.watch('theme') === t ? 'ring-2 ring-primary-500' : ''}`}
@@ -585,6 +571,13 @@ export function Settings() {
                           type="radio"
                           {...appearanceForm.register('theme')}
                           value={t}
+                          onChange={() => {
+                            // Apply the theme straight away - the radio is the
+                            // control, so waiting for "Save Changes" would
+                            // leave the switch doing nothing.
+                            appearanceForm.setValue('theme', t, { shouldDirty: true });
+                            handleThemeChange(t);
+                          }}
                           className="sr-only"
                         />
                         <div className={`p-6 rounded-xl border-2 transition-all ${appearanceForm.watch('theme') === t 
@@ -603,10 +596,10 @@ export function Settings() {
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Wrench className="w-5 h-5" />
                     Interface
-                  </h3>
+                  </h2>
                   <div className="space-y-4">
                     <label className="flex items-center gap-3 p-4 bg-dark-bg/50 rounded-lg cursor-pointer">
                       <input
@@ -661,10 +654,10 @@ export function Settings() {
             {activeTab === 'advanced' && (
               <form onSubmit={e => { e.preventDefault(); handleSave(advancedForm, 'advanced'); }} className="max-w-2xl space-y-6">
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <HardDriveIcon className="w-5 h-5" />
                     System
-                  </h3>
+                  </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label htmlFor="api_rate_limit" className="label">API Rate Limit (req/min)</label>
@@ -695,8 +688,7 @@ export function Settings() {
                         type="text"
                         id="scan_schedule"
                         className="input font-mono"
-                        placeholder="0 2 * * *"
-                      />
+                        placeholder="0 2 * * *" />
                       <p className="text-sm text-dark-muted mt-1">Runs daily at 2 AM UTC by default</p>
                     </div>
                     <div>
@@ -716,10 +708,10 @@ export function Settings() {
                 </div>
 
                 <div className="card p-6">
-                  <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                  <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                     <Zap className="w-5 h-5" />
                     Features
-                  </h3>
+                  </h2>
                   <div className="space-y-4">
                     <label className="flex items-center gap-3 p-4 bg-dark-bg/50 rounded-lg cursor-pointer">
                       <input
@@ -739,10 +731,10 @@ export function Settings() {
 
             {activeTab === 'integrations' && (
               <div className="max-w-4xl space-y-6">
-                <h3 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
+                <h2 className="text-lg font-semibold text-dark-text mb-4 flex items-center gap-2">
                   <Wrench className="w-5 h-5" />
                   Integration Status
-                </h3>
+                </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {[
                     { name: 'GitHub', icon: Github, status: 'connected', color: 'text-green-400', details: 'Last sync: 2 min ago' },
@@ -758,7 +750,7 @@ export function Settings() {
                           <item.icon className={`w-6 h-6 ${item.color}`} />
                         </div>
                         <div>
-                          <h4 className="font-semibold text-dark-text">{item.name}</h4>
+                          <h3 className="font-semibold text-dark-text">{item.name}</h3>
                           <span className={`text-sm ${item.color}`}>{item.status}</span>
                         </div>
                       </div>
@@ -767,7 +759,7 @@ export function Settings() {
                         {item.status === 'connected' ? 'Configure' : 'Connect'}
                       </button>
                     </div>
-                  )}
+                  ))}
                 </div>
               </div>
             )}

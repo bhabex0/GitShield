@@ -1,49 +1,77 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, NavLink } from 'react-router-dom';
 import { ChevronRight, ChevronDown, LayoutDashboard, GitBranch, AlertTriangle, GitCommit, Database, Settings, Users, Shield, Package, Brain, Map, Activity, Box, HardDrive, ShieldAlert, Wrench, Zap, Globe, Terminal, Layers } from 'lucide-react';
 import { useAuthStore } from '../store/auth';
 
 const navItems = [
-  { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/findings', label: 'Findings', icon: AlertTriangle, badge: 3 },
-  { path: '/scans', label: 'Scans', icon: GitCommit },
-  { path: '/repositories', label: 'Repositories', icon: Database },
-  { path: '/users', label: 'Users & Teams', icon: Users },
-  { path: '/settings', label: 'Settings', icon: Settings },
+  { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, feature: 'dashboard.view' },
+  { path: '/findings', label: 'Findings', icon: AlertTriangle, badge: 3, feature: 'findings.view' },
+  { path: '/scans', label: 'Scans', icon: GitCommit, feature: 'scans.view' },
+  { path: '/repositories', label: 'Repositories', icon: Database, feature: 'repositories.view' },
+  { path: '/users', label: 'Users & Teams', icon: Users, feature: 'users.view' },
+  { path: '/settings', label: 'Settings', icon: Settings, feature: 'settings.view' },
 ];
 
 const enterpriseItems = [
-  { path: '/compliance', label: 'Compliance', icon: Shield },
-  { path: '/supply-chain', label: 'Supply Chain', icon: Package },
-  { path: '/llm-security', label: 'LLM Security', icon: Brain },
-  { path: '/attack-paths', label: 'Attack Paths', icon: Map },
-  { path: '/aspm', label: 'ASPM', icon: Activity },
-  { path: '/remediation', label: 'Remediation', icon: Wrench },
-  { path: '/enterprise', label: 'Enterprise Scan', icon: Zap },
-  { path: '/ha', label: 'HA/DR', icon: HardDrive },
-  { path: '/dast', label: 'DAST', icon: Globe },
-  { path: '/policy', label: 'Policy Engine', icon: ShieldAlert },
-  { path: '/remediation-page', label: 'AI Remediation', icon: Wrench },
+  { path: '/compliance', label: 'Compliance', icon: Shield, feature: 'compliance.view' },
+  { path: '/supply-chain', label: 'Supply Chain', icon: Package, feature: 'supplychain.view' },
+  { path: '/llm-security', label: 'LLM Security', icon: Brain, feature: 'llmsecurity.view' },
+  { path: '/attack-paths', label: 'Attack Paths', icon: Map, feature: 'attackpaths.view' },
+  { path: '/aspm', label: 'ASPM', icon: Activity, feature: 'aspm.view' },
+  { path: '/remediation', label: 'Remediation', icon: Wrench, feature: 'remediation.view' },
+  { path: '/enterprise', label: 'Enterprise Scan', icon: Zap, feature: 'enterprise.view' },
+  { path: '/ha', label: 'HA/DR', icon: HardDrive, feature: 'ha.view' },
+  { path: '/dast', label: 'DAST', icon: Globe, feature: 'dast.view' },
+  { path: '/policy', label: 'Policy Engine', icon: ShieldAlert, feature: 'policy.view' },
+  { path: '/remediation-page', label: 'AI Remediation', icon: Wrench, feature: 'remediation.view' },
 ];
 
 export function Sidebar() {
   const { user } = useAuthStore();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  // Below the lg breakpoint the content is only offset by the narrow rail
+  // (Layout uses ml-16), so the rail has to be collapsed or it would cover
+  // the page.  Above it the full sidebar and the ml-64 offset match.
+  const isNarrow = () => typeof window !== 'undefined' && window.innerWidth < 1024;
+  const [collapsed, setCollapsed] = useState(isNarrow);
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
+  const narrowRef = useRef(isNarrow());
+
+  // Follow the breakpoint: collapse when the window gets narrow, expand again
+  // when there is room.  A manual toggle still works in between.
+  useEffect(() => {
+    const onResize = () => {
+      const narrow = isNarrow();
+      if (narrow !== narrowRef.current) {
+        narrowRef.current = narrow;
+        setCollapsed(narrow);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Feature grants decided in the Super Admin control plane. The API stays
+  // fail-closed; this only hides what the account is not allowed to use.
+  const features = user?.features || {};
+  const allowed = (feature?: string) => !feature || features[feature] !== false;
+  const visibleNavItems = navItems.filter((item) => allowed(item.feature));
+  const visibleEnterpriseItems = enterpriseItems.filter((item) => allowed(item.feature));
 
   const isActive = (path: string) => location.pathname === path;
-  const isEnterpriseActive = enterpriseItems.some(item => location.pathname === item.path);
+  const isEnterpriseActive = visibleEnterpriseItems.some(item => location.pathname === item.path);
 
   return (
     <aside
-      className={`fixed left-0 top-16 bottom-0 z-30 bg-dark-card border-r border-dark-border transition-all duration-300 flex flex-col ${collapsed ? 'w-16' : 'w-64'}`}
+      className={`fixed left-0 top-12 bottom-0 z-30 bg-dark-card border-r border-dark-border transition-all 
+duration-300 flex flex-col ${collapsed ? 'w-16' : 'w-64'}`}
       aria-label="Main navigation"
     >
       {/* Toggle button */}
       <button
         onClick={() => setCollapsed(!collapsed)}
-        className="absolute -right-3 top-4 w-6 h-6 rounded-full bg-dark-card border border-dark-border flex items-center justify-center hover:bg-dark-border transition-colors shadow-lg z-10"
+        className="absolute -right-3 top-4 w-6 h-6 rounded-full bg-dark-card border border-dark-border flex 
+items-center justify-center hover:bg-dark-border transition-colors shadow-lg z-10"
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
         <ChevronRight className={`w-4 h-4 text-dark-muted transition-transform ${collapsed ? 'rotate-180' : ''}`} />
@@ -52,7 +80,7 @@ export function Sidebar() {
       <div className="flex-1 overflow-y-auto p-3 space-y-1">
         {/* Main Navigation */}
         <nav className="space-y-1" aria-label="Main navigation">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const active = isActive(item.path);
             return (
               <NavLink
@@ -60,6 +88,7 @@ export function Sidebar() {
                 to={item.path}
                 className={`sidebar-link ${active ? 'active' : ''} ${collapsed ? 'justify-center px-2' : ''}`}
                 aria-current={active ? 'page' : undefined}
+                aria-label={collapsed ? item.label : undefined}
                 title={collapsed ? item.label : undefined}
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
@@ -70,7 +99,7 @@ export function Sidebar() {
                       <span className="ml-auto badge badge-critical">{item.badge}</span>
                     )}
                   </>
-                }
+                )}
               </NavLink>
             );
           })}
@@ -79,32 +108,39 @@ export function Sidebar() {
           <div className="pt-4 border-t border-dark-border">
             <button
               onClick={() => setEnterpriseOpen(!enterpriseOpen)}
-              className={`sidebar-link ${isEnterpriseActive ? 'active' : ''} ${collapsed ? 'justify-center px-2' : ''} w-full`}
+              className={`sidebar-link ${isEnterpriseActive ? 'active' : ''} ${collapsed ? 'justify-center px-2' : ''} 
+w-full`}
               aria-expanded={enterpriseOpen}
               aria-controls="enterprise-menu"
+              aria-label="Enterprise features"
+              title={collapsed ? 'Enterprise' : undefined}
             >
                 <Zap className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
                 {!collapsed && (
                   <>
                     <span>Enterprise</span>
-                    <ChevronRight className={`ml-auto w-4 h-4 transition-transform ${enterpriseOpen ? 'rotate-90' : ''}`} />
+                    <ChevronRight className={`ml-auto w-4 h-4 transition-transform ${enterpriseOpen ? 'rotate-90' : 
+''}`} />
                   </>
-                }
+                )}
             </button>
 
             <div
               id="enterprise-menu"
-              className={`overflow-hidden transition-all duration-200 ${collapsed ? 'hidden' : enterpriseOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}
+              className={`overflow-hidden transition-all duration-200 ${collapsed ? 'hidden' : enterpriseOpen ? 
+'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}
             >
               <nav className="space-y-1 pt-2 pl-2" aria-label="Enterprise features">
-                {enterpriseItems.map((item) => {
+                {visibleEnterpriseItems.map((item) => {
                   const active = isActive(item.path);
                   return (
                     <NavLink
                       key={item.path}
                       to={item.path}
-                      className={`sidebar-link ${active ? 'active' : ''} ${collapsed ? 'justify-center px-2' : ''} text-xs`}
+                      className={`sidebar-link ${active ? 'active' : ''} ${collapsed ? 'justify-center px-2' : ''} 
+text-xs`}
                       aria-current={active ? 'page' : undefined}
+                      aria-label={collapsed ? item.label : undefined}
                       title={collapsed ? item.label : undefined}
                     >
                       <item.icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
@@ -116,26 +152,6 @@ export function Sidebar() {
             </div>
           </div>
         </nav>
-
-        {/* User info at bottom */}
-        {!collapsed && (
-          <div className="pt-4 border-t border-dark-border">
-            <div className="px-3 py-2">
-              <p className="text-xs text-dark-muted uppercase tracking-wider mb-2">Account</p>
-              <div className="flex items-center gap-3 p-2 bg-dark-bg/50 rounded-lg">
-                <div className="w-8 h-8 rounded-full bg-primary-500/20 flex items-center justify-center">
-                  <User className="w-4 h-4 text-primary-400" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-dark-text truncate">
-                    {useAuthStore.getState().user?.full_name || useAuthStore.getState().user?.username}
-                  </p>
-                  <p className="text-xs text-dark-muted truncate">{useAuthStore.getState().user?.role}</p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
     </aside>
   );

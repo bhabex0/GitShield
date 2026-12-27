@@ -11,14 +11,14 @@ help:
 	@echo "  docker-run  Run with Docker Compose"
 	@echo "  deploy      Deploy to production"
 	@echo "  clean       Clean build artifacts"
-	@echo "  demo        Run end-to-end demo
+	@echo "  demo        Run end-to-end demo"
 
 setup:
 	pip install -r requirements.txt
 	python -m gitshield.cli.commands init
 
 test:
-	pytest tests/ --cov=gitshield --cov-report=term-missing --cov-fail-under=80
+	pytest tests/ --cov=src --cov-report=term-missing --cov-fail-under=90
 
 lint:
 	python -m ruff check src/ tests/ || true

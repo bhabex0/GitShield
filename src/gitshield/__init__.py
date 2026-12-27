@@ -10,7 +10,7 @@ Public API:
     from gitshield.db.models import Base, Finding, AuditLog
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 __author__ = "GitShield Team"
 
 from gitshield.core.config import Config  # noqa: F401

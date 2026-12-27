@@ -18,6 +18,7 @@ from collections import defaultdict, deque
 from enum import Enum
 from abc import ABC, abstractmethod
 import statistics
+import numpy as np
 
 logger = logging.getLogger(__name__)
 

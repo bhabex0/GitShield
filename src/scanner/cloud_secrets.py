@@ -190,8 +190,8 @@ class AWSSecretsScanner(CloudProviderScanner):
                     continue
 
                 # Use the main detector to find secrets in the secret value
-                from ..detector import detect_text
-                from ..rules import builtin_rules
+                from .detector import detect_text
+                from .rules import builtin_rules
                 from ..main import load_config
 
                 config = load_config("src/config.example.yaml")
@@ -300,8 +300,8 @@ class GCPSecretsScanner(CloudProviderScanner):
                 if not secret_value:
                     continue
 
-                from ..detector import detect_text
-                from ..rules import builtin_rules
+                from .detector import detect_text
+                from .rules import builtin_rules
                 from ..main import load_config
 
                 config = load_config("src/config.example.yaml")
@@ -403,8 +403,8 @@ class AzureKeyVaultScanner(CloudProviderScanner):
                 if not secret_value:
                     continue
 
-                from ..detector import detect_text
-                from ..rules import builtin_rules
+                from .detector import detect_text
+                from .rules import builtin_rules
                 from ..main import load_config
 
                 config = load_config("src/config.example.yaml")

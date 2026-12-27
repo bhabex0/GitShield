@@ -3,6 +3,16 @@
 @tailwind utilities;
 
 :root {
+  /* Semantic surface tokens.  Dark is the product default (it is what the
+     dashboard has always rendered), and the `light` class on <html> swaps
+     these values for the light palette.  The values are stored as bare RGB
+     triplets so Tailwind's `/opacity` modifiers keep working. */
+  --app-bg: 15 23 42;         /* #0f172a */
+  --app-card: 30 41 59;       /* #1e293b */
+  --app-border: 51 65 85;     /* #334155 */
+  --app-text: 241 245 249;    /* #f1f5f9 */
+  --app-muted: 158 174 197;   /* #9eaec5 */
+
   --dark-bg: #0f172a;
   --dark-card: #1e293b;
   --dark-border: #334155;
@@ -13,6 +23,14 @@
   --light-border: #e2e8f0;
   --light-text: #0f172a;
   --light-muted: #64748b;
+}
+
+.light {
+  --app-bg: 255 255 255;       /* #ffffff */
+  --app-card: 248 250 252;     /* #f8fafc */
+  --app-border: 226 232 240;   /* #e2e8f0 */
+  --app-text: 15 23 42;        /* #0f172a */
+  --app-muted: 71 85 105;      /* #475569 */
 }
 
 * {
@@ -66,7 +84,7 @@ body {
 }
 
 .btn-primary {
-  @apply btn bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-500;
+  @apply btn bg-primary-700 text-white hover:bg-primary-800 focus:ring-primary-500;
 }
 
 .btn-secondary {
@@ -93,11 +111,11 @@ body {
   @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
 }
 
-.badge-critical { @apply badge bg-red-500/20 text-red-400 border border-red-500/30; }
-.badge-high { @apply badge bg-orange-500/20 text-orange-400 border border-orange-500/30; }
-.badge-medium { @apply badge bg-yellow-500/20 text-yellow-400 border border-yellow-500/30; }
-.badge-low { @apply badge bg-green-500/20 text-green-400 border border-green-500/30; }
-.badge-info { @apply badge bg-blue-500/20 text-blue-400 border border-blue-500/30; }
+.badge-critical { @apply badge bg-red-500/20 text-red-300 border border-red-500/30; }
+.badge-high { @apply badge bg-orange-500/20 text-orange-300 border border-orange-500/30; }
+.badge-medium { @apply badge bg-yellow-500/20 text-yellow-300 border border-yellow-500/30; }
+.badge-low { @apply badge bg-green-500/20 text-green-300 border border-green-500/30; }
+.badge-info { @apply badge bg-blue-500/20 text-blue-300 border border-blue-500/30; }
 
 .table-container {
   @apply overflow-x-auto rounded-xl border border-dark-border;
@@ -128,11 +146,11 @@ body {
 }
 
 .tooltip {
-  @apply absolute z-50 px-3 py-2 text-xs text-white bg-dark-card border border-dark-border rounded-lg shadow-lg opacity-0 invisible transition-all duration-200;
+  @apply absolute z-50 px-3 py-2 text-xs text-white bg-dark-card border border-dark-border rounded-lg shadow-lg opacity-0 pointer-events-none transition-all duration-200;
 }
 
 .tooltip.visible {
-  @apply opacity-100 visible;
+  @apply opacity-100 pointer-events-auto;
 }
 
 .skeleton {
@@ -140,11 +158,11 @@ body {
 }
 
 .dropdown {
-  @apply absolute right-0 mt-2 w-56 bg-dark-card border border-dark-border rounded-xl shadow-lg py-1 opacity-0 invisible scale-95 transition-all duration-150 z-50;
+  @apply absolute right-0 mt-2 w-56 bg-dark-card border border-dark-border rounded-xl shadow-lg py-1 opacity-0 pointer-events-none scale-95 transition-all duration-150 z-50;
 }
 
 .dropdown.open {
-  @apply opacity-100 visible scale-100;
+  @apply opacity-100 pointer-events-auto scale-100;
 }
 
 .dropdown-item {
@@ -227,5 +245,96 @@ body {
   
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/*
+ * ============================================================================
+ * LIGHT THEME
+ *
+ * The dashboard has always rendered in dark, but the header exposes a theme
+ * switch and the Settings page offers Light / Dark / System.  The switch was
+ * a no-op: the palette was hard-wired to dark and the `light` colour scale
+ * was never referenced.  The surface tokens are now CSS variables (above), so
+ * the only thing left is the accent colours that are written as literal
+ * Tailwind utilities.  They are tuned for a dark surface, so the light theme
+ * uses the darker shade of the same hue.
+ *
+ * These rules are marked `!important` because that is what makes them win.
+ * Tailwind v3 does not emit CSS cascade layers, so an override has to beat
+ * the utility on importance *and* specificity: `.light .text-primary-400`
+ * (two classes) beats `.text-primary-400` (one class), and it also beats
+ * the `!`-prefixed variant `.\!text-primary-400`, which is itself an
+ * important declaration.  The `components` layer wrapper is kept so the
+ * block keeps working if a build ever emits real cascade layers: for
+ * important declarations the layer order is reversed, so an earlier layer
+ * wins.
+ * ============================================================================
+ */
+@layer components {
+  .light .text-primary-300 { color: #0369a1 !important; }   /* primary-700 */
+  .light .text-primary-400 { color: #0369a1 !important; }
+  .light .text-primary-500 { color: #0369a1 !important; }
+  .light .text-primary-600 { color: #075985 !important; }   /* primary-800 */
+  .light .text-primary-400\/50 { color: rgb(3 105 161 / 0.55) !important; }
+  .light .text-red-300 { color: #b91c1c !important; }       /* red-700    */
+  .light .text-red-400 { color: #b91c1c !important; }
+  .light .text-green-300 { color: #166534 !important; }     /* green-800  */
+  .light .text-green-400 { color: #166534 !important; }
+  .light .text-yellow-300 { color: #854d0e !important; }    /* yellow-800 */
+  .light .text-yellow-400 { color: #854d0e !important; }
+  .light .text-orange-300 { color: #c2410c !important; }    /* orange-700 */
+  .light .text-orange-400 { color: #c2410c !important; }
+  .light .text-blue-300 { color: #1d4ed8 !important; }      /* blue-700   */
+  .light .text-blue-400 { color: #1d4ed8 !important; }
+  .light .text-purple-300 { color: #7e22ce !important; }    /* purple-700 */
+  .light .text-purple-400 { color: #7e22ce !important; }
+  .light .text-gray-300 { color: #4b5563 !important; }      /* gray-600   */
+  .light .text-gray-400 { color: #4b5563 !important; }
+
+  /* The severity badges are component classes, so their ink needs its own
+   light-theme rule (the utility-level override above cannot reach them). */
+  .light .badge-critical { color: #991b1b !important; }
+  .light .badge-high { color: #9a3412 !important; }
+  .light .badge-medium { color: #854d0e !important; }
+  .light .badge-low { color: #166534 !important; }
+  .light .badge-info { color: #1e40af !important; }
+
+  /* The active-state component classes hard-code a dark-theme accent. */
+  .light .sidebar-link.active { color: #0369a1 !important; }
+  .light .tab.active { color: #0369a1 !important; border-color: #0369a1 !important; }
+  .light .card-stat-change.positive { color: #166534 !important; }
+  .light .card-stat-change.negative { color: #b91c1c !important; }
+
+  /* Tailwind's `!`-prefixed utilities are escaped class names, so they do
+     not match the `.text-*` rules above and need their own override. */
+  .light .\!text-primary-400 { color: #0369a1 !important; }
+  .light .\!border-primary-500 { border-color: #0369a1 !important; }
+  .light .border-primary-500 { border-color: #0369a1 !important; }
+
+  /* The tooltip sits on a card surface, so its ink has to follow the theme. */
+  .light .tooltip { color: var(--app-text) !important; }
+
+  /*
+  * Focus indicators have to clear 3:1 against the adjacent surface
+  * (WCAG 2.4.11 Focus Appearance).  The dark-theme ring colours are tuned
+  * for a dark background and lose that ratio on white, so the light theme
+  * uses the darker shade of the same hue.
+  */
+  .light .btn-primary:focus,
+  .light .input:focus,
+  .light .focus\:ring-primary-500:focus,
+  .light .peer:focus ~ .peer-focus\:ring-primary-500 {
+    --tw-ring-color: rgb(3 105 161 / var(--tw-ring-opacity, 1)) !important;
+  }
+  .light .input:focus {
+    border-color: rgb(3 105 161 / var(--tw-border-opacity, 1)) !important;
+  }
+  .light .btn-secondary:focus,
+  .light .btn-ghost:focus {
+    --tw-ring-color: rgb(71 85 105 / var(--tw-ring-opacity, 1)) !important;
+  }
+  .light .peer:focus ~ .peer-focus\:ring-blue-300 {
+    --tw-ring-color: rgb(37 99 235 / var(--tw-ring-opacity, 1)) !important;
   }
 }

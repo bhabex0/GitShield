@@ -35,6 +35,11 @@ from ..scanner.rotation_tracker import RotationTracker
 from ..scanner.sbom import SBOMGenerator
 
 
+def _safe_error(exc: Exception) -> str:
+    """Return a sanitized error message safe for client consumption."""
+    return "Internal server error"
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 CONFIG_PATH = BASE_DIR / "src" / "config.example.yaml"
 CUSTOM_RULES_PATH = BASE_DIR / "data" / "custom_rules.json"
@@ -1032,7 +1037,7 @@ def register_operations(app, get_db_connection) -> None:
                 pass
             return {"sent": ok, "results": results}
         except Exception as e:
-            return {"sent": False, "error": str(e)}
+            return {"sent": False, "error": _safe_error(e)}
 
     @app.post("/api/activity/collect")
     async def collect_user_activity(body: dict, current_user: dict = Depends(require_analyst)):
@@ -2192,7 +2197,7 @@ def register_operations(app, get_db_connection) -> None:
         return {"protocol": "mcp",
                 "protocol_version": "2025-06-18",
                 "server": {"name": "gitshield",
-                            "version": "0.2.0"},
+                            "version": "1.1.0"},
                 "transport": "http-jsonrpc",
                 "endpoint": "/api/mcp",
                 "tools": [{"name": "list_findings",

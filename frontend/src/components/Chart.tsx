@@ -327,7 +327,6 @@ export function MetricCard({
         <div className="p-3 rounded-xl" style={{ backgroundColor: `${color}20` }}>
           <Icon className="w-6 h-6" style={{ color }} />
         </div>
-        {icon && <span className="text-dark-muted text-sm">{icon}</span>}
       </div>
       <div className="mb-2">
         <p className="text-3xl font-bold text-dark-text">{value}</p>

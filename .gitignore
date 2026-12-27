@@ -23,7 +23,16 @@ security-audit-service/git-shield/frontend/node_modules/
 security-audit-service/git-shield/frontend/dist/
 security-audit-service/git-shield/frontend/package-lock.json
 
-# Other
+# Git
+.git/
+# Test artifacts (large files)
+test_findings.*
+
+# JS dependencies (frontend builds are regenerated; never commit node_modules)
+node_modules/
+
+# --- preserved from the main repo's pre-merge .gitignore (union) ---
+# Local non-project artifacts that must never be committed from this workspace
 CyFI/
 EthernetSwitch.apk
 EthernetSwitch.apk.idsig
@@ -36,5 +45,5 @@ techhealth-8k-3.jpg
 techhealth-8k-4.jpg
 techhealth-8k-5.jpg
 uncensored-llm-studio/
-vapt-studio/
 vapt_report/
+vapt-studio/

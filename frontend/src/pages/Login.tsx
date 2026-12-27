@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { Github, Lock, Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react';
-import { useAuthStore } from '../../store/auth';
-import { useThemeStore } from '../../store/theme';
+import { Github, Lock, Eye, EyeOff, AlertCircle, CheckCircle, Sun, Moon, Monitor } from 'lucide-react';
+import { useAuthStore } from '../store/auth';
+import { useThemeStore } from '../store/theme';
 
 export function Login() {
   const navigate = useNavigate();
@@ -57,8 +57,6 @@ export function Login() {
       setIsLoading(false);
     }
   };
-
-  const { checkAuth } = useAuthStore();
 
   return (
     <div className="min-h-screen flex">
@@ -141,8 +139,7 @@ export function Login() {
                   id="username"
                   className="input pl-10"
                   placeholder="Enter your username"
-                  autoComplete="username"
-                />
+                  autoComplete="username" />
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-dark-muted">
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 01-7 7h10a7 7 0 01-7 7z" />
@@ -169,12 +166,12 @@ export function Login() {
                   id="password"
                   className="input pl-10 pr-10"
                   placeholder="Enter your password"
-                  autoComplete="current-password"
-                />
+                  autoComplete="current-password" />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-dark-muted hover:text-dark-text"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-dark-muted hover:text-dark-text"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>

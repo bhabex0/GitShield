@@ -20,19 +20,24 @@ export default {
           800: '#075985',
           900: '#0c4a6e',
         },
+        // The semantic surface tokens.  The values are CSS variables so the
+        // whole palette can be switched at runtime (the `light` class on
+        // <html> swaps them); the names are kept for backwards compatibility
+        // with every component that already uses them.  `rgb(... / <alpha>)`
+        // keeps the `/80` and `/50` opacity modifiers working.
         dark: {
-          bg: '#0f172a',
-          card: '#1e293b',
-          border: '#334155',
-          text: '#f1f5f9',
-          muted: '#94a3b8',
+          bg: 'rgb(var(--app-bg) / <alpha-value>)',
+          card: 'rgb(var(--app-card) / <alpha-value>)',
+          border: 'rgb(var(--app-border) / <alpha-value>)',
+          text: 'rgb(var(--app-text) / <alpha-value>)',
+          muted: 'rgb(var(--app-muted) / <alpha-value>)',
         },
         light: {
-          bg: '#ffffff',
-          card: '#f8fafc',
-          border: '#e2e8f0',
-          text: '#0f172a',
-          muted: '#64748b',
+          bg: 'rgb(var(--app-bg) / <alpha-value>)',
+          card: 'rgb(var(--app-card) / <alpha-value>)',
+          border: 'rgb(var(--app-border) / <alpha-value>)',
+          text: 'rgb(var(--app-text) / <alpha-value>)',
+          muted: 'rgb(var(--app-muted) / <alpha-value>)',
         },
         severity: {
           critical: '#ef4444',

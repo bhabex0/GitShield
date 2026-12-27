@@ -118,7 +118,7 @@
 - All files renamed to GitShield
 
 ## Final Deliverable Location
-**C:\Users\bhabe\Documents\PROJECTS\github-leak-monitor**
+**C:\Users\bhabe\Documents\PROJECTS\Git Shield\github-leak-monitor**
 
 ### Quick Start
 ```powershell

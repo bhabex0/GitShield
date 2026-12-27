@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { createContext, createElement, useContext, type ReactNode } from 'react';
 
 type Theme = 'light' | 'dark' | 'system';
 
@@ -14,7 +15,10 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      theme: 'system',
+      // Dark is the default: it is the palette the dashboard has always
+      // rendered.  "Light" and "System" are opt-in from the header switch or
+      // the Settings page.
+      theme: 'dark',
       resolvedTheme: 'dark',
 
       setTheme: (theme: Theme) => {
@@ -39,7 +43,12 @@ export const useThemeStore = create<ThemeState>()(
         }
 
         set({ resolvedTheme: resolved });
+        // `dark` drives Tailwind's `dark:` variants, `light` swaps the
+        // semantic surface tokens in index.css.  Both are needed: without
+        // the `light` class the switch was a no-op, because the palette was
+        // hard-wired to dark.
         document.documentElement.classList.toggle('dark', resolved === 'dark');
+        document.documentElement.classList.toggle('light', resolved === 'light');
       },
     }),
     {
@@ -62,4 +71,19 @@ if (typeof window !== 'undefined') {
       initialize();
     }
   });
+}
+
+export const ThemeContext = createContext<ThemeState | null>(null);
+
+/** Provides the theme store to the tree; components may also use useThemeStore directly. */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const state = useThemeStore();
+  return createElement(ThemeContext.Provider, { value: state }, children);
+}
+
+/** Context-aware accessor that falls back to the zustand store. */
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  const store = useThemeStore();
+  return context ?? store;
 }

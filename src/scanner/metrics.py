@@ -180,7 +180,7 @@ class MetricsCollector:
 
     def collect(self) -> MetricRegistry:
         reg = self.registry
-        reg.gauge_set("build_info", 1, version=os.getenv("GITSHIELD_VERSION", "0.2.0"),
+        reg.gauge_set("build_info", 1, version=os.getenv("GITSHIELD_VERSION", "1.1.0"),
                       schema="1", python="3")
         if self.conn is None:
             return reg

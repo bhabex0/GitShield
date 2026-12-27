@@ -234,7 +234,8 @@ class GraphDatabase:
                     properties TEXT,
                     created_at TEXT NOT NULL,
                     FOREIGN KEY (source) REFERENCES nodes(id),
-                    FOREIGN KEY (target) REFERENCES nodes(id)
+                    FOREIGN KEY (target) REFERENCES nodes(id),
+                    UNIQUE(source, target, type)
                 );
                 
                 CREATE INDEX IF NOT EXISTS idx_edges_source ON edges(source);

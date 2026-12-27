@@ -1,6 +1,6 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
 import { ChevronUp, ChevronDown, Eye, Edit, Trash2, MoreVertical, Flag, Share2, CheckCircle, X } from 'lucide-react';
-import { formatRelativeTime, formatSeverity, getSeverityColor, SEVERITY_ORDER, SEVERITY_COLORS } from '../../types';
+import { formatRelativeTime, formatSeverity } from '../types';
 
 interface Column<T> {
   key: string;
@@ -20,6 +20,7 @@ interface FindingsTableProps<T> {
   onRowSelect?: (id: string, selected: boolean) => void;
   onSelectAll?: (selected: boolean) => void;
   renderCell?: (column: any, row: any, index: number) => React.ReactNode;
+  onBulkAction?: (action: string) => void;
   emptyMessage?: string;
   loading?: boolean;
   rowKey?: string | ((row: any) => string);
@@ -34,30 +35,47 @@ export function FindingsTable<T extends Record<string, any>>({
   onRowSelect,
   onSelectAll,
   renderCell,
+  onBulkAction,
   emptyMessage = 'No findings available',
   loading = false,
   rowKey = 'id',
 }: any) {
   const sortedData = data; // Sorting handled by parent
 
-  const getRowKey = (row: any) => {
-    return String(row.id || row.finding_id || row.rule_id || Math.random());
+  const handleBulkAction = (action: string) => {
+    onBulkAction?.(action);
+  };
+
+  // The row key has to be stable across renders: a random fallback meant the
+  // selection set could never match the rendered rows, so "select all" and
+  // the per-row checkbox disagreed.
+  const getRowKey = (row: any, index?: number) => {
+    return String(row.id || row.finding_id || row.rule_id || (index !== undefined ? index : ''));
   };
 
   const isSelected = (row: any) => selectedRows.has(getRowKey(row));
-  const allSelected = data.length > 0 && data.every(row => selectedRows.has(getRowKey(row)));
-  const someSelected = data.some(row => selectedRows.has(getRowKey(row)));
+  const allSelected = data.length > 0 && data.every((row: any, i: number) => selectedRows.has(getRowKey(row, i)));
+  const someSelected = data.some((row: any, i: number) => selectedRows.has(getRowKey(row, i)));
+
+  // `indeterminate` is a DOM property, not an attribute: React cannot set it
+  // declaratively, so it is applied through the element reference.
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      data.forEach(row => selectedRows.add(getRowKey(row)));
+      data.forEach((row: any, i: number) => selectedRows.add(getRowKey(row, i)));
     } else {
       selectedRows.clear();
     }
   };
 
-  const handleRowClick = (row: any, checked: boolean) => {
-    const key = getRowKey(row);
+  const handleRowClick = (row: any, index: number, checked: boolean) => {
+    const key = getRowKey(row, index);
     if (checked) {
       selectedRows.add(key);
     } else {
@@ -95,12 +113,12 @@ export function FindingsTable<T extends Record<string, any>>({
   }
 
   const STATUS_COLORS: Record<string, string> = {
-    new: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-    triaged: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-    investigating: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-    remediated: 'bg-green-500/20 text-green-400 border-green-500/30',
+    new: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+    triaged: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+    investigating: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+    remediated: 'bg-green-500/20 text-green-300 border-green-500/30',
     false_positive: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
-    risk_accepted: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+    risk_accepted: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
   };
 
   return (
@@ -110,9 +128,9 @@ export function FindingsTable<T extends Record<string, any>>({
           <tr>
             <th className="px-4 py-3 text-left text-xs font-semibold text-dark-muted uppercase tracking-wider bg-dark-card/50 border-b border-dark-border w-12">
               <input
+                ref={selectAllRef}
                 type="checkbox"
-                checked={data.length > 0 && data.every(row => selectedRows.has(row.id || row.finding_id || row.rule_id || Math.random().toString()))}
-                indeterminate={data.length > 0 && data.some(row => selectedRows.has(row.id || row.finding_id || row.rule_id || Math.random().toString())) && !data.every(row => selectedRows.has(row.id || row.finding_id || row.rule_id || Math.random().toString()))}
+                checked={allSelected}
                 onChange={e => handleSelectAll(e.target.checked)}
                 className="w-4 h-4 rounded border-dark-border bg-dark-card border-dark-border text-primary-600 focus:ring-primary-500"
                 aria-label="Select all rows"
@@ -153,14 +171,14 @@ export function FindingsTable<T extends Record<string, any>>({
               return (
                 <tr
                   key={rowKey}
-                  className={`transition-colors duration-150 hover:bg-dark-card/50 ${selectedRows.has(getRowKey(row)) ? 'bg-primary-500/10' : ''}`}
-                  onClick={() => handleRowClick(row, !selectedRows.has(getRowKey(row)))}
+                  className={`transition-colors duration-150 hover:bg-dark-card/50 ${selectedRows.has(rowKey) ? 'bg-primary-500/10' : ''}`}
+                  onClick={() => handleRowClick(row, rowIndex, !selectedRows.has(rowKey))}
                 >
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
-                      checked={selectedRows.has(getRowKey(row))}
-                      onChange={e => handleRowClick(row, e.target.checked)}
+                      checked={selectedRows.has(rowKey)}
+                      onChange={e => handleRowClick(row, rowIndex, e.target.checked)}
                       className="w-4 h-4 rounded border-dark-border bg-dark-card border-dark-border text-primary-600 focus:ring-primary-500"
                       aria-label="Select row"
                     />
@@ -177,7 +195,7 @@ export function FindingsTable<T extends Record<string, any>>({
                         ? col.render(row[col.key], row, rowIndex)
                         : col.key === 'severity'
                         ? (
-                          <span className={`badge ${formatSeverity(row.severity).toLowerCase()}`}>
+                          <span className={`badge badge-${formatSeverity(row.severity).toLowerCase()}`}>
                             {formatSeverity(row.severity)}
                           </span>
                         )
@@ -216,16 +234,17 @@ export function FindingsTable<T extends Record<string, any>>({
                             </div>
                           </div>
                         )
-                        : (row[col.key] ?? '-')
+                        : (row[col.key] ?? '-')}
                     </td>
                   ))}
                 </tr>
-              ))}
+              );
+            })
+          )}
             </tbody>
         </table>
       </div>
     );
-  }
 }
 
 export function LoadingFindingsTable({ columns = 9, rows = 5 }) {
@@ -258,12 +277,12 @@ export function LoadingFindingsTable({ columns = 9, rows = 5 }) {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  new: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  triaged: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  investigating: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  remediated: 'bg-green-500/20 text-green-400 border-green-500/30',
+  new: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  triaged: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+  investigating: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+  remediated: 'bg-green-500/20 text-green-300 border-green-500/30',
   false_positive: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
-  risk_accepted: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
+  risk_accepted: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
 };
 
 export default FindingsTable;

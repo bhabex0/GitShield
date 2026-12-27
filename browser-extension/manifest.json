@@ -8,8 +8,12 @@
     "storage"
   ],
   "host_permissions": [
-    "http://*/*",
-    "https://*/*"
+    "https://github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "http://127.0.0.1:*",
+    "http://localhost:*",
+    "https://127.0.0.1:*",
+    "https://localhost:*"
   ],
   "background": {
     "service_worker": "background.js"
