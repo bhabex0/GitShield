@@ -24,7 +24,7 @@ class Config:
             load_dotenv_fn()
 
         self.app_name = os.getenv("GITSHIELD_APP_NAME", "GitShield")
-        self.app_version = os.getenv("GITSHIELD_APP_VERSION", "1.0.0")
+        self.app_version = os.getenv("GITSHIELD_APP_VERSION", "0.2.0")  # single source: src/__init__.__version__
         self.environment = os.getenv("GITSHIELD_ENV", "development")
         self.debug = os.getenv("GITSHIELD_DEBUG", "false").lower() == "true"
 

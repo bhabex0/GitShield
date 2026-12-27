@@ -80,10 +80,11 @@ cp .env.example .env</code></pre>
 <ul>
 <li><code>GITHUB_TOKEN=</code> your GitHub token (for real GitHub scans)</li>
 <li><code>DEMO_MODE=true</code> (optional, for local demo without real integrations)</li>
+<li><code>GITSHIELD_ALLOW_DEMO=true</code> (required acknowledgement when <code>DEMO_MODE=true</code> and you start via <code>start_server.py</code>)</li>
 <li><code>DASHBOARD_HOST=127.0.0.1</code></li>
 <li><code>DASHBOARD_PORT=8080</code></li>
 </ul>
-<blockquote>Never commit <code>.env</code> or real tokens.</blockquote>
+<blockquote>Never commit <code>.env</code> or real tokens. Demo mode is a development convenience only — it is rejected by <code>start_server.py</code> unless explicitly acknowledged, and the hardcoded demo tokens stop working when <code>DEMO_MODE=false</code>.</blockquote>
 <h2>3. Initialize Database</h2>
 <pre><code class="lang-bash"># Recommended
 make init
@@ -93,7 +94,15 @@ python -m src.main --init-db --config src/config.example.yaml</code></pre>
 <p>For default local setup, GitShield uses SQLite (<code>data/gitshield.db</code>) unless configured otherwise.</p>
 <h2>4. Run GitShield</h2>
 <h3>4.1 Start dashboard/server</h3>
-<pre><code class="lang-bash">python start_server.py</code></pre>
+<p><strong>Option A — <code>run_dashboard.py</code></strong> (defaults: <code>127.0.0.1:8080</code>, SQLite; watchdog auto-reload is opt-in via <code>DASHBOARD_RELOAD</code>):</p>
+<pre><code class="lang-bash">python run_dashboard.py</code></pre>
+<p><strong>Option B — <code>start_server.py</code></strong> (demo mode requires an explicit acknowledgement):</p>
+<pre><code class="lang-bash"># Linux/macOS
+GITSHIELD_ALLOW_DEMO=true DEMO_MODE=true python start_server.py
+
+# Windows PowerShell
+$env:GITSHIELD_ALLOW_DEMO='true'; $env:DEMO_MODE='true'; python start_server.py</code></pre>
+<p>Without <code>GITSHIELD_ALLOW_DEMO=true</code>, demo mode refuses to start (this is intentional).</p>
 <p>Open:</p>
 <ul>
 <li>Homepage: <code>http://localhost:8080/</code></li>
@@ -105,13 +114,15 @@ python -m src.main --init-db --config src/config.example.yaml</code></pre>
 <li>Monitor Dashboard: <code>http://localhost:8080/monitor</code></li>
 <li>User Guide: <code>http://localhost:8080/guide</code></li>
 </ul>
-<h3>4.2 Demo login tokens (local/demo mode)</h3>
+<h3>4.2 Demo login tokens (only while <code>DEMO_MODE=true</code>)</h3>
 <ul>
-<li><code>irm-super-admin-token</code> (Super Admin)</li>
-<li><code>irm-admin-token</code> (Admin)</li>
-<li><code>irm-analyst-token</code> (Analyst)</li>
-<li><code>irm-viewer-token</code> (Viewer)</li>
+<li><code>irm-super-admin-token</code> (Super Admin — users, features, gateway, everything)</li>
+<li><code>irm-admin-token</code> (Admin — settings, registry)</li>
+<li><code>irm-analyst-token</code> (Analyst — triage, scans, audit)</li>
+<li><code>irm-viewer-token</code> (Viewer — read-only)</li>
+<li><code>api-service-token</code> (API — machine identity, read-only)</li>
 </ul>
+<p>With no token at all, anonymous requests receive the demo Viewer role. These tokens are <strong>rejected entirely when <code>DEMO_MODE=false</code></strong>; production installations issue real RBAC tokens from Super Admin → Users &amp; Roles (tokens are shown once at creation, stored as SHA-256 digests, and expire after 30 days by default — <code>TOKEN_EXPIRY_SECONDS</code>).</p>
 <h2>5. Run a Scan</h2>
 <h3>Demo scan (no GitHub token required)</h3>
 <pre><code class="lang-bash">python -m src.main --demo --config src/config.example.yaml</code></pre>
@@ -134,10 +145,12 @@ docker compose up -d --build</code></pre>
 docker run --env-file .env -p 8080:8080 gitshield</code></pre>
 <h2>7. Production Notes</h2>
 <ul>
-<li>Set strong secrets (<code>JWT_SECRET</code>, tokens, DB credentials).</li>
+<li>Set strong secrets (tokens, DB credentials) via environment/secret manager.</li>
 <li>Use PostgreSQL for production.</li>
 <li>Run behind HTTPS (reverse proxy / ingress).</li>
-<li>Set <code>DEMO_MODE=false</code> in production.</li>
+<li>Set <code>DEMO_MODE=false</code> in production — the hardcoded demo tokens then stop working; create RBAC users in Super Admin → Users &amp; Roles instead.</li>
+<li>Do NOT set <code>GITSHIELD_ALLOW_DEMO</code> in production.</li>
+<li>Token expiry is enforced (<code>TOKEN_EXPIRY_SECONDS</code>, default 30 days) — plan rotations; rate limiting is on by default (<code>RATE_LIMIT_MAX</code>/<code>RATE_LIMIT_WINDOW</code>).</li>
 <li>Restrict CORS/origins and dashboard exposure.</li>
 <li>Configure SMTP/Slack/Teams/webhook credentials only via environment/secret manager.</li>
 <li>Enable backups for DB and audit logs.</li>
@@ -175,10 +188,19 @@ helm install gitshield ./helm</code></pre>
 <li>Check server console logs.</li>
 <li>Confirm <code>.env</code> is loaded and server started from project root.</li>
 <li>Verify token/auth header for protected endpoints.</li>
+<li>Sensitive endpoints (audit, exports, notifications, access logs) require Analyst-or-higher roles — a Viewer token gets <code>403</code> by design.</li>
+</ul>
+<h3><code>start_server.py</code> refuses to start in demo mode</h3>
+<ul>
+<li>Demo mode needs BOTH <code>DEMO_MODE=true</code> and <code>GITSHIELD_ALLOW_DEMO=true</code> (explicit acknowledgement — prevents accidentally exposed demo instances).</li>
+</ul>
+<h3>Demo tokens rejected (401)</h3>
+<ul>
+<li>They only exist while <code>DEMO_MODE=true</code>. For production use RBAC-issued tokens (Super Admin → Users &amp; Roles).</li>
 </ul>
 <h2>10. Useful Commands</h2>
-<pre><code class="lang-bash"># Start server
-python start_server.py
+<pre><code class="lang-bash"># Start server (demo mode needs GITSHIELD_ALLOW_DEMO=true; or use run_dashboard.py)
+GITSHIELD_ALLOW_DEMO=true DEMO_MODE=true python start_server.py
 
 # Initialize DB
 python -m src.main --init-db --config src/config.example.yaml
@@ -190,9 +212,10 @@ python -m src.main --demo --config src/config.example.yaml
 python -m src.main --scan --config src/config.example.yaml</code></pre>
 <h2>11. Security Reminder</h2>
 <ul>
-<li>Do not store real secrets in git.</li>
-<li>Use demo tokens only in local/dev.</li>
-<li>Rotate tokens/credentials regularly.</li>
+<li>Do not store real secrets in git (<code>.env</code>, <code>*.env</code>, vault keys are git-ignored).</li>
+<li>Use demo tokens only in local/dev — they are rejected when <code>DEMO_MODE=false</code>.</li>
+<li>Rotate tokens/credentials regularly (RBAC tokens expire after 30 days by default).</li>
+<li>Keep <code>GITSHIELD_ALLOW_DEMO</code> unset outside development machines.</li>
 </ul>
       <div class="footer">GitShield Installation Guide &middot; For local/dev use demo tokens only.</div>
     </div>

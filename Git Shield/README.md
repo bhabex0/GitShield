@@ -4,7 +4,7 @@ Enterprise-grade, full-stack GitHub user data-leakage monitoring tool built from
 
 ## Overview
 
-GitShield monitors public GitHub usernames for data leakage, detecting customer data, company confidential data, and secrets (AWS keys, GitHub tokens, private keys). It provides hash tracking and change detection, IRM alerting, dark web monitoring, compliance reporting, and a FastAPI dashboard with RBAC.
+GitShield monitors public GitHub usernames for data leakage, detecting customer data, company confidential data, and secrets (AWS keys, GitHub tokens, private keys). It provides hash tracking and change detection, IRM alerting, dark web monitoring, compliance reporting, and a FastAPI dashboard with RBAC — including **gsAI**, a built-in assistant that answers platform questions instantly from a curated knowledge base and live security data from your database.
 
 ## Features (GitShield)
 
@@ -35,7 +35,8 @@ GitShield monitors public GitHub usernames for data leakage, detecting customer 
 - **NHI (Non-Human Identity) governance** for machine credentials (API keys/tokens/service accounts) with ownership/rotation context.
 - **Compliance reporting**: GDPR, SOC2 Type II, HIPAA report generation/evidence packages.
 - **Audit logging** (append-only audit trail for actions/events).
-- **RBAC dashboard** (Viewer/Analyst/Admin roles) with token-based auth; demo mode supported.
+- **RBAC dashboard** (Viewer/Analyst/Admin/Super Admin + API roles) with token-based auth; development demo mode supported.
+- **gsAI assistant** (every dashboard): instant platform-knowledge answers (53-topic built-in knowledge base — architecture, code, detection, integrations, config, deployment) plus live-data Q&A (findings, severity counts, recent leaks, scan stats) against your real database. Suggestion chips, `Ctrl+Shift+A` toggle, shield-and-sparkle brand mark.
 
 ### Integrations & exports
 - **SIEM integration** (generic webhook/SIEM endpoint).
@@ -140,21 +141,30 @@ python -m src.main --compliance-report hipaa --config src/config.example.yaml
 ### Start the Dashboard
 
 ```bash
-# Using run script (with auto-reload for development)
+# Using the run script (watchdog auto-reload is OPT-IN via DASHBOARD_RELOAD)
 python run_dashboard.py
 
-# Or directly with uvicorn
-python -m uvicorn src.dashboard.app:app --host 0.0.0.0 --port 8080
+# Or directly with uvicorn (loopback default - keep the dashboard off public
+# interfaces unless you terminate TLS and set real RBAC tokens)
+python -m uvicorn src.dashboard.app:app --host 127.0.0.1 --port 8080
 ```
 
 Open http://127.0.0.1:8080 in your browser.
 
-**Demo credentials** (when DEMO_MODE=false):
-- `irm-analyst-token` - Analyst (can triage)
-- `irm-viewer-token` - Viewer (read-only)
-- `api-service-token` - API (read-only)
+**Demo mode** (`DEMO_MODE=true`, development only): anonymous requests get the
+demo Viewer role and hardcoded demo tokens are accepted:
 
-**Demo mode** (DEMO_MODE=true): No login required, full read access.
+- `irm-super-admin-token` — Super Admin (users, features, gateway, everything)
+- `irm-admin-token` — Admin (settings, registry)
+- `irm-analyst-token` — Analyst (triage, scans, audit)
+- `irm-viewer-token` — Viewer (read-only)
+- `api-service-token` — API (machine identity, read-only)
+
+> `start_server.py` additionally requires an explicit acknowledgement:
+> `GITSHIELD_ALLOW_DEMO=true python start_server.py`.
+> Demo tokens are **rejected when `DEMO_MODE=false`** — production uses
+> RBAC-issued tokens (Super Admin → Users & Roles → Create user; tokens are
+> shown once at creation, SHA-256-hashed at rest, 30-day expiry by default).
 
 ## Docker
 
@@ -267,6 +277,8 @@ The FastAPI dashboard provides:
 12. **NHI Governance** - Inventory and rotation tracking
 13. **Security Campaigns** - Track coordinated response efforts
 14. **Post-Incident Reviews** - Document lessons learned
+15. **gsAI Assistant** - Instant platform-knowledge answers + live-data Q&A (floating widget, `Ctrl+Shift+A`)
+16. **Super Admin Control Plane** - Users/roles/feature grants, service registry, gateway URLs, workspace hub (`/super-admin-dashboard`)
 
 ## Architecture
 
@@ -334,9 +346,17 @@ DATABASE_URL=sqlite:///./data/gitshield.db
 
 # Dashboard
 DEMO_MODE=true  # false for production with Bearer token auth
+GITSHIELD_ALLOW_DEMO=true  # start_server.py refuses demo mode without this acknowledgement
 DASHBOARD_HOST=127.0.0.1
 DASHBOARD_PORT=8080
 LOG_LEVEL=INFO
+
+# Security hardening (2026-12 audit)
+TOKEN_EXPIRY_SECONDS=2592000        # RBAC token lifetime (default 30 days)
+RATE_LIMIT_MAX=100                  # requests per window per client
+RATE_LIMIT_WINDOW=60                # window seconds
+GITSHIELD_SCAN_ROOT=                # filesystem confinement for file endpoints
+GITSHIELD_VERIFICATION_HOSTS=       # SSRF allowlist for credential verification (https-only)
 
 # SMTP Alerts
 SMTP_HOST=smtp.gmail.com
@@ -382,51 +402,48 @@ ML_MIN_CONFIDENCE=0.7
 ### Config File (src/config.example.yaml)
 
 ```yaml
-monitored_users:
-  - github_username: "employee-name"
-    company_user_id: "EMP-001"
-    email: "employee@company.com"
-    department: "Engineering"
-    status: "active"
-    approved_by: "security-manager"
-    approved_at: "2024-01-15"
+monitoring:
+  org_name: "Example Company"
+  scan_interval_hours: 6
+  max_file_size_kb: 512
+  ignore_extensions: [".png", ".jpg", ".pdf", ".zip", ".exe"]
+  ignore_paths: ["node_modules/", "vendor/", "dist/", "build/", ".git/"]
+  users:                      # approved monitored accounts (placeholder values)
+    - company_user_id: "EMP-001"
+      github_username: "example-user"
+      email: "example-user@company.example"
+      department: "Engineering"
+      approved_by: "security-manager"
+      approved_at: "2026-01-15"
+  # users_csv: data/users.example.csv   # optional CSV source
 
 detection:
-  entropy_threshold: 4.5
-  min_secret_length: 20
-  ml_enabled: true
-  ml_min_confidence: 0.7
+  enable_entropy: true
+  entropy_threshold: 3.5      # bits/char (3.0-4.5 typical)
+  verify_credentials: false   # live provider checks (see *_VERIFICATION_ENABLED)
+  external_scanners:          # gitleaks/trufflehog/etc. - off by default
+    gitleaks: { enabled: false }
 
 alerting:
-  email:
-    enabled: true
-    severity_threshold: "medium"
-  slack:
-    enabled: true
-    severity_threshold: "high"
-  teams:
-    enabled: false
-    severity_threshold: "high"
-  webhook:
-    enabled: true
-    severity_threshold: "critical"
-
-scan:
-  max_files_per_repo: 1000
-  max_file_size_mb: 10
-  include_extensions: [".py", ".js", ".ts", ".json", ".yaml", ".env", ".pem", ".key", ".crt", ".csv", ".sql"]
-  exclude_paths: ["node_modules", ".git", "vendor", "dist", "build"]
+  enabled: true
+  min_severity: "low"
+  channels:
+    email: { enabled: true, to: ["security-team@company.example"] }
+    slack: { enabled: false, webhook_env: "SLACK_WEBHOOK_URL" }
+    teams: { enabled: true,  webhook_env: "TEAMS_WEBHOOK_URL" }
 
 dark_web:
-  auto_correlate: true
-  correlation_on_scan: true
+  enabled: false
+  provider: ""                # approved threat-intel providers only
 ```
+
+DB-approved users (dashboard/API) merge with this file at scan time.
 
 ## CI/CD Pipeline
 
 The GitHub Actions workflow (`.github/workflows/ci.yml`) runs on every push/PR:
 
-1. **Lint & Test** - flake8 (line length 180) + pytest (143 tests)
+1. **Lint & Test** - flake8 (line length 180) + pytest (194 tests)
 2. **Secret Scan** - Gitleaks + TruffleHog (on push to main)
 3. **Build & Push Docker** - Multi-arch image to ghcr.io (on push to main)
 4. **Deploy K8s** - kubectl apply to cluster (on push to main)
@@ -477,12 +494,16 @@ pytest tests/unit/test_stress.py -v
 - **GitHub ToS**: Compliant with GitHub Terms of Service and API usage policies
 
 ### Security Features
-- **Fail-closed webhook verification** (HMAC-SHA256)
-- **Bearer token auth with role hierarchy** (Viewer=0, Analyst=1, Admin=2)
-- **No plaintext secrets stored** - only hashes and redacted evidence
+- **Fail-closed webhook verification** (HMAC-SHA256; unsigned payloads rejected)
+- **Bearer token auth with role hierarchy** (Viewer/API=0, Analyst=1, Admin=2, Super Admin=3); tokens stored as SHA-256 digests, shown once, rotatable, expiry-checked (`TOKEN_EXPIRY_SECONDS`, default 30 days)
+- **No plaintext secrets stored** - only hashes and redacted evidence; hash-chained tamper-evident evidence ledger
 - **Rate-limit aware GitHub API client** with exponential backoff
 - **Replay protection** for webhook deliveries
 - **Approved-scope enforcement** - only scans authorized public accounts
+- **API rate limiting + CSRF middleware** registered on the dashboard
+- **Filesystem confinement** (`GITSHIELD_SCAN_ROOT`) for all file-serving endpoints; path-traversal-safe rule ids
+- **SSRF-guarded credential verification** (https-only, host allowlist, private ranges refused)
+- **ReDoS-isolated custom-rule testing** (nested-quantifier pre-screen + child-process hard timeout)
 
 ## Directory Structure
 
@@ -522,10 +543,9 @@ git-shield/
 │       ├── remediation_engine.py # Auto-remediation
 │       ├── push_protection.py    # Pre-commit gate
 │       └── ... (30+ modules)
-├── tests/
-│   ├── unit/                     # 100+ unit tests
-│   └── integration/              # 10+ integration tests
+├── tests/                        # 194 tests (unit + integration)
 ├── demo/                         # CEO demo assets
+├── frontend/                     # React dashboard (Vite + TypeScript, /app)
 ├── mobile/                       # React Native app
 ├── browser-extension/            # Chrome/Firefox/Edge extension
 ├── requirements.txt

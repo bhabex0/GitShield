@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitShield Platform - Complete User Guide v2.1</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Ubuntu', sans-serif;
+    line-height: 1.6;
+    color: #e8eaed;
+    background: #0a0a0c;
+    margin: 0;
+    padding: 0;
+  }
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 32px;
+  }
+  /* Title page */
+  .titlepage {
+    text-align: center;
+    padding: 80px 40px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-bottom: 2px solid #0ea5e9;
+    margin-bottom: 40px;
+  }
+  .titlepage h1 {
+    color: #0ea5e9;
+    font-size: 2.5rem;
+    margin-bottom: 12px;
+    letter-spacing: -0.5px;
+  }
+  .titlepage h2 {
+    color: #8b5cf6;
+    font-size: 1.75rem;
+    margin-bottom: 24px;
+    font-weight: 700;
+  }
+  .titlepage .version {
+    font-size: 1.25rem;
+    color: #94a3b8;
+    margin-bottom: 32px;
+  }
+  .titlepage .subtitle {
+    font-size: 1rem;
+    color: #94a3b8;
+    max-width: 600px;
+    margin: 0 auto 48px;
+    line-height: 1.7;
+  }
+  .titlepage .footer {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-top: 48px;
+  }
+  /* Sections */
+  h1.section {
+    color: #0ea5e9;
+    font-size: 1.75rem;
+    border-bottom: 2px solid #0ea5e9;
+    padding-bottom: 8px;
+    margin-top: 48px;
+    margin-bottom: 24px;
+  }
+  h2 {
+    color: #8b5cf6;
+    font-size: 1.25rem;
+    margin-top: 32px;
+    margin-bottom: 12px;
+  }
+  h3 {
+    color: #0ea5e9;
+    font-size: 1.1rem;
+    margin-top: 24px;
+    margin-bottom: 8px;
+  }
+  p {
+    margin-bottom: 12px;
+  }
+  ul, ol {
+    margin-bottom: 16px;
+    padding-left: 24px;
+  }
+  li {
+    margin-bottom: 6px;
+  }
+  /* Badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-right: 6px;
+  }
+  .badge-critical { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+  .badge-high { background: rgba(249, 115, 22, 0.15); color: #f97316; border: 1px solid rgba(249, 115, 22, 0.3); }
+  .badge-medium { background: rgba(234, 179, 8, 0.15); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.3); }
+  .badge-low { background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); }
+  .badge-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+  .badge-IRM { background: rgba(14, 165, 233, 0.15); color: #0ea5e9; border: 1px solid rgba(14, 165, 233, 0.3); }
+  .badge-Analyst { background: rgba(139, 92, 246, 0.15); color: #8b5cf6; border: 1px solid rgba(139, 92, 246, 0.3); }
+  .badge-Viewer { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+  .badge-Monitor { background: rgba(249, 115, 22, 0.15); color: #f97316; border: 1px solid rgba(249, 115, 22, 0.3); }
+  .badge-SuperAdmin { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th {
+    background: #0ea5e9;
+    color: #ffffff;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid #0ea5e9;
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #1e293b;
+    color: #e8eaed;
+    font-size: 0.95rem;
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover { background: rgba(14, 165, 233, 0.05); }
+  /* Code */
+  code {
+    font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+    background: #1e293b;
+    color: #0ea5e9;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+  pre {
+    background: #1e293b;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 16px;
+    overflow-x: auto;
+    margin-bottom: 20px;
+  }
+  pre code {
+    background: transparent;
+    color: #e2e8f0;
+    padding: 0;
+    font-size: 0.9rem;
+  }
+  .cmd {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-family: monospace;
+    font-size: 0.9rem;
+    margin-bottom: 12px;
+    overflow-x: auto;
+  }
+  /* Callout boxes */
+  .note {
+    background: rgba(14, 165, 233, 0.1);
+    border-left: 4px solid #0ea5e9;
+    padding: 12px 16px;
+    margin: 20px 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .note b { color: #0ea5e9; }
+  .warning {
+    background: rgba(239, 68, 68, 0.1);
+    border-left: 4px solid #ef4444;
+    padding: 12px 16px;
+    margin: 20px 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .warning b { color: #ef4444; }
+  /* New feature highlight */
+  .new-feature {
+    color: #f97316;
+    font-weight: 600;
+  }
+  /* Footer */
+  footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid #1e293b;
+    color: #64748b;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  /* Quick start card */
+  .quickstart {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 30px;
+  }
+  .quickstart table {
+    width: auto;
+    margin: 0 auto;
+  }
+  .quickstart th { background: #0ea5e9; }
+  .severity-row {
+    margin: 16px 0;
+    font-size: 0.95rem;
+  }
+  .workspace-row {
+    margin: 16px 0;
+    font-size: 0.95rem;
+  }
+  /* TOC */
+  .toc {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 30px;
+  }
+  .toc h2 { margin-top: 0; color: #0ea5e9; }
+  .toc ul { list-style: none; padding-left: 0; columns: 2; }
+  .toc li { margin-bottom: 6px; font-size: 0.95rem; }
+  .toc li::before { content: "▸ "; color: #0ea5e9; font-weight: 700; }
+  /* Appendix */
+  appendix { margin-top: 48px; }
+  appendix h1 { color: #0ea5e9; border-bottom: 1px solid #1e293b; }
+  appendix h2 { color: #8b5cf6; }
+  appendix table { margin-top: 16px; }
+
+  /* Guide-specific additions */
+  .guide-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-critical { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+  .badge-high { background: rgba(249, 115, 22, 0.15); color: #f97316; border: 1px solid rgba(249, 115, 22, 0.3); }
+  .badge-medium { background: rgba(234, 179, 8, 0.15); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.3); }
+  .badge-low { background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); }
+  .badge-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+
+  .guide-callout {
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin: 16px 0;
+    border-left: 4px solid;
+  }
+  .callout-info { background: rgba(14, 165, 233, 0.1); border-color: #0ea5e9; }
+  .callout-warning { background: rgba(249, 115, 22, 0.1); border-color: #f97316; }
+  .callout-critical { background: rgba(239, 68, 68, 0.1); border-color: #ef4444; }
+  .callout-title { font-weight: 600; margin-bottom: 4px; color: #0ea5e9; }
+
+  .guide-meta {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    font-size: 12px;
+    color: #64748b;
+  }
+  .guide-meta span { display: flex; align-items: center; gap: 6px; }
+
+  @media (max-width: 768px) {
+    .container { padding: 16px; }
+    .titlepage { padding: 40px 20px; }
+    .titlepage h1 { font-size: 2rem; }
+    .toc ul { columns: 1; }
+    table { font-size: 0.85rem; }
+    th, td { padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Title Page -->
+    <div class="titlepage">
+      <h1>GitShield Platform</h1>
+      <h2>Complete User Guide</h2>
+      <div class="version">Version 2.1 &nbsp;|&nbsp; December 2026</div>
+      <div class="subtitle">
+        <strong>Real-Time Data Leakage Detection &amp; Response Platform</strong><br>
+        SOC-Grade &nbsp;|&nbsp; AI-Powered &nbsp;|&nbsp; Real-Time<br><br>
+        <em>For: Security Engineers, DevSecOps, SOC Analysts, Engineering Managers, Super Admins</em>
+      </div>
+      <div class="footer">
+        GitShield Platform © 2026 &nbsp;|&nbsp; Enterprise Ready &nbsp;|&nbsp; SOC-Grade<br>
+        Document Version 2.1 &nbsp;|&nbsp; December 2026
+      </div>
+    </div>
+
+    <!-- Quick Start Card -->
+    <div class="quickstart">
+      <h2 style="margin-top:0;">Quick Start Card</h2>
+      <table>
+        <tr><th style="width:200px;">Access URL</th><td><code>http://gitshield.localhost:8102</code></td></tr>
+        <tr><th>Login</th><td>SSO (Microsoft/GitHub) or Bearer Token</td></tr>
+        <tr><th>Default Workspace</th><td>IRM (Full Security Operations)</td></tr>
+        <tr><th>Global Search</th><td><code>Ctrl+K</code></td></tr>
+        <tr><th>gsAI Toggle</th><td><code>Ctrl+Shift+A</code></td></tr>
+        <tr><th>Theme Toggle</th><td>User Menu → Toggle Theme</td></tr>
+      </table>
+      <div class="severity-row">
+        <strong>Severity Badges:</strong>&nbsp;
+        <span class="badge badge-critical">Critical</span>
+        <span class="badge badge-high">High</span>
+        <span class="badge badge-medium">Medium</span>
+        <span class="badge badge-low">Low</span>
+        <span class="badge badge-info">Info</span>
+      </div>
+      <div class="workspace-row">
+        <strong>Workspaces:</strong>&nbsp;
+        <span class="badge badge-IRM">IRM</span> Full Security Operations
+        <span class="badge badge-Analyst">Analyst</span> Triage Workflows
+        <span class="badge badge-Viewer">Viewer</span> Read-Only
+        <span class="badge badge-Monitor">Monitor</span> GitHub Leak Monitoring
+        <span class="badge badge-SuperAdmin">Super Admin</span> Platform Administration
+      </div>
+    </div>
+
+    <!-- Table of Contents -->
+    <div class="toc">
+      <h2>Table of Contents</h2>
+      <ul>
+        <li>Quick Start Card</li>
+        <li>Chapter 1: Getting Started</li>
+        <li>Chapter 2: Source Control Integration</li>
+        <li>Chapter 3: Detection Configuration</li>
+        <li>Chapter 4: Alerting &amp; Notifications</li>
+        <li>Chapter 5: Push Protection</li>
+        <li>Chapter 6: Findings Workflow</li>
+        <li>Chapter 7: Enterprise Features (v2.0)</li>
+        <li>Chapter 8: Dark Web Intelligence</li>
+        <li>Chapter 9: Compliance &amp; Reporting</li>
+        <li>Chapter 10: Super Admin &amp; RBAC</li>
+        <li>Chapter 11: Monitor Workspace</li>
+        <li>Chapter 12: gsAI Assistant</li>
+        <li>Chapter 13: How GitShield Platform Works</li>
+        <li>Chapter 14: Best Practices &amp; Operational Guides</li>
+        <li>Chapter 15: Troubleshooting</li>
+        <li>Appendix A: Keyboard Shortcuts Master List</li>
+        <li>Appendix B: Severity Definitions</li>
+        <li>Appendix C: Built-in Secret Types (2000+ Patterns)</li>
+        <li>Appendix D: API Reference (Enterprise Endpoints)</li>
+      </ul>
+    </div>
+
+    <!-- Chapter 1: Getting Started -->
+    <h1 class="section">Chapter 1: Getting Started</h1>
+
+    <h2>1.1 System Requirements</h2>
+    <ul>
+      <li><strong>Browser:</strong> Chrome 110+, Firefox 110+, Edge 110+, Safari 16+</li>
+      <li><strong>Network:</strong> HTTP access to GitShield instance (default port 8102)</li>
+      <li><strong>Source Control:</strong> Admin access to GitHub/GitLab/Azure DevOps org</li>
+      <li><strong>Auth:</strong> SSO (Microsoft Entra ID, GitHub, OIDC) or Bearer Token</li>
+      <li><strong>Optional:</strong> Docker (self-hosted), GitShield CLI (<code>gitshield</code>)</li>
+    </ul>
+
+    <h2>1.2 First Login</h2>
+    <ol>
+      <li><strong>Navigate</strong> to your GitShield URL: <code>http://gitshield.localhost:8102</code></li>
+      <li><strong>Choose authentication:</strong>
+        <ul>
+          <li><strong>SSO:</strong> Click "Sign in with Microsoft/GitHub/Company SSO"</li>
+          <li><strong>Bearer Token:</strong> Enter token in field, click "Sign In"</li>
+          <li><strong>Demo:</strong> Click role button (Admin/Analyst/Viewer) then "Sign In"</li>
+        </ul>
+      </li>
+      <li>Select workspace from dropdown (auto-selects by role)</li>
+      <li>Dashboard loads with your personalized view</li>
+    </ol>
+
+    <h2>1.3 Dashboard Overview</h2>
+    <table>
+      <tr><th style="width:200px;">Area</th><th>Description</th></tr>
+      <tr><td><strong>Top Bar</strong></td><td>Workspace badge, Global Search (Ctrl+K), Notifications, User Menu</td></tr>
+      <tr><td><strong>Left Sidebar</strong></td><td>50+ sections in 5 categories: Monitoring, Operations, Security &amp; Intelligence, Enterprise, Administration</td></tr>
+      <tr><td><strong>Metric Cards</strong></td><td>Total Findings, Critical, High, Medium, Dark Web Correlations, Avg Risk Score</td></tr>
+      <tr><td><strong>Center Panel</strong></td><td>Scan Staged Content (ad-hoc), Quick Actions, Recent Activity</td></tr>
+      <tr><td><strong>Right Panel</strong></td><td>Notifications, User Menu, Theme Toggle</td></tr>
+    </table>
+
+    <h2>1.4 Workspace Selection</h2>
+    <ul>
+      <li>Click workspace badge (top-left) or User Menu → Switch Workspace</li>
+      <li><span class="badge badge-IRM">IRM</span> — Full security operations (default for admins/analysts)</li>
+      <li><span class="badge badge-Analyst">Analyst</span> — Triage-focused, hides admin sections</li>
+      <li><span class="badge badge-Viewer">Viewer</span> — Read-only, scan actions disabled</li>
+      <li><span class="badge badge-Monitor">Monitor</span> — GitHub leak monitoring specialized dashboard</li>
+      <li><span class="badge badge-SuperAdmin">Super Admin</span> — Platform administration, user management, RBAC</li>
+    </ul>
+
+    <h2>1.5 User Roles &amp; Permissions <span class="new-feature">⭐ UPDATED v2.1</span></h2>
+    <table>
+      <tr>
+        <th style="width:100px;">Role</th>
+        <th style="width:70px;">Level</th>
+        <th style="width:110px;">Scope</th>
+        <th>Capabilities</th>
+      </tr>
+      <tr><td><strong>Viewer</strong></td><td>0</td><td>Read-only</td><td>Read-only dashboards, findings, reports. No scan actions.</td></tr>
+      <tr><td><strong>Analyst</strong></td><td>1</td><td>Workspace</td><td>Triage findings, run scans, manage policies, create incidents.</td></tr>
+      <tr><td><strong>Admin</strong></td><td>2</td><td>Workspace</td><td>Full control: settings, integrations, push protection. Cannot manage user accounts.</td></tr>
+      <tr><td><strong>API Service</strong></td><td>0</td><td>Machine</td><td>Machine-to-machine, read-only API access.</td></tr>
+      <tr><td><strong>Super Admin</strong></td><td>3</td><td>Platform</td><td>User management, RBAC, feature grants, platform settings, all IRM capabilities.</td></tr>
+    </table>
+    <div class="note"><strong>Key Separation:</strong> Admin (level 2) controls settings, integrations, and push protection but <strong>cannot</strong> create, edit, delete, or rename user accounts. Only Super Admin (level 3) has full account CRUD and RBAC management authority.</div>
+
+    <h2>1.6 Global Search (<code>Ctrl+K</code>)</h2>
+    <ul>
+      <li>Type to search findings, repos, users, rules, dark web alerts, settings</li>
+      <li>Syntax: <code>type:aws</code>, <code>repo:prod</code>, <code>severity:critical</code>, <code>assignee:me</code></li>
+      <li>Results grouped by category with keyboard navigation (↑/↓, Enter to open)</li>
+    </ul>
+
+    <h2>1.7 gsAI Assistant (<code>Ctrl+Shift+A</code>)</h2>
+    <ul>
+      <li>Platform knowledge (instant): <code>"How does detection work?"</code>, <code>"Explain the architecture"</code>, <code>"How do I integrate SIEM?"</code></li>
+      <li>Live data: <code>"How many findings?"</code>, <code>"Recent leaks"</code>, <code>"Scan stats"</code></li>
+      <li>Eight suggestion chips for one-click questions; see Chapter 12 for full details</li>
+    </ul>
+
+    <!-- Chapter 2: Source Control Integration -->
+    <h1 class="section">Chapter 2: Source Control Integration</h1>
+
+    <h2>2.1 Setup Wizard Overview</h2>
+    <p>Access via Dashboard banner "Complete Setup" or Settings → Integrations → Setup Wizard.</p>
+
+    <h2>2.2 GitHub Enterprise (Recommended: GitHub App)</h2>
+    <ol>
+      <li><strong>Create GitHub App:</strong>
+        <ul>
+          <li>GitHub → Settings → Developer settings → GitHub Apps → New</li>
+          <li>Name: <code>GitShield</code>, Homepage: <code>https://gitshield.company.com</code></li>
+          <li>Callback URL: <code>https://gitshield.company.com/api/auth/github/callback</code></li>
+        </ul>
+      </li>
+      <li><strong>Permissions:</strong>
+        <table>
+          <tr><th style="width:150px;">Repository</th><td>Contents (Read), Metadata (Read), Pull Requests (Read), Commit Statuses (Read), Vulnerability Alerts (Read)</td></tr>
+          <tr><th>Organization</th><td>Members (Read), Administration (Read)</td></tr>
+        </table>
+      </li>
+      <li><strong>Events:</strong> Push, Pull Request, Repository</li>
+      <li><strong>Generate:</strong> Private Key (download), note App ID</li>
+      <li><strong>In GitShield:</strong> Paste App ID, upload Private Key, click Connect</li>
+    </ol>
+
+    <h2>2.3 GitHub Cloud (Personal Access Token)</h2>
+    <ol>
+      <li>GitHub → Settings → Developer settings → Personal Access Tokens → Classic</li>
+      <li>Scopes: <code>repo</code>, <code>admin:org</code>, <code>admin:repo_hook</code>, <code>read:org</code></li>
+      <li>In GitShield: Select "GitHub Cloud", paste token</li>
+    </ol>
+
+    <h2>2.4 GitLab Cloud / Self-Hosted</h2>
+    <ol>
+      <li>GitLab → Preferences → Access Tokens</li>
+      <li>Scopes: <code>api</code>, <code>read_repository</code>, <code>read_user</code></li>
+      <li>In GitShield: Select "GitLab Cloud" or "GitLab Self-Hosted", enter URL + token</li>
+    </ol>
+
+    <h2>2.5 Azure DevOps</h2>
+    <ol>
+      <li>Azure DevOps → User Settings → Personal Access Tokens</li>
+      <li>Scopes: Code (Read), Project &amp; Team (Read), Service Connections (Read)</li>
+      <li>In GitShield: Enter Organization URL (<code>https://dev.azure.com/{org}</code>) + PAT</li>
+    </ol>
+
+    <h2>2.6 Repository Selection Strategy</h2>
+    <ul>
+      <li>Filter by: Language, Last Push Date, Repository Size, Archive/Fork status</li>
+      <li><strong>Best Practice:</strong> Start with production repos, exclude forks/archives/low-activity</li>
+      <li>Use "Select All Visible" after filtering</li>
+      <li>Typical: 60-80% of total repos selected initially</li>
+    </ul>
+
+    <!-- Chapter 3: Detection Configuration -->
+    <h1 class="section">Chapter 3: Detection Configuration</h1>
+
+    <h2>3.1 Four-Layer Detection Engine</h2>
+    <p>GitShield uses a sequential pipeline:</p>
+    <ol>
+      <li><strong>Regex Patterns (Layer 1)</strong> — 2000+ built-in patterns for AWS, GitHub, Slack, Stripe, JWT, Private Keys, Database URLs, etc. Fast, deterministic.</li>
+      <li><strong>Entropy Analysis (Layer 2)</strong> — Shannon entropy calculation. Flags strings with high randomness (&gt; threshold bits/char). Catches obfuscated/encoded secrets.</li>
+      <li><strong>ML/BERT Detector (Layer 3)</strong> — Fine-tuned transformer model. Understands code context: distinguishes <code>password = "test123"</code> (test fixture) from <code>aws_secret = os.getenv("PROD_KEY")</code> (production).</li>
+      <li><strong>Semantic Analysis (Layer 4)</strong> — Abstract Syntax Tree (AST) taint tracking. Tracks user input → sanitization? → sink (DB, exec, HTTP). Finds unsanitized flows.</li>
+    </ol>
+
+    <h2>3.2 Configuration (Settings → Security)</h2>
+    <table>
+      <tr><th style="width:180px;">Setting</th><th style="width:180px;">Default</th><th>Guidance</th></tr>
+      <tr><td><strong>Entropy Threshold</strong></td><td>4.5 bits/char</td><td>Lower = more findings/FPs. Higher = fewer findings, may miss obfuscated. Range 3.0-6.0. Most teams: 4.0-5.0.</td></tr>
+      <tr><td><strong>ML Detector</strong></td><td>Enabled</td><td>Keep enabled for production. Disable only if CPU constrained.</td></tr>
+      <tr><td><strong>Custom Regex</strong></td><td>0 patterns</td><td>Add org-specific: internal API keys, proprietary tokens, DB connection strings.</td></tr>
+      <tr><td><strong>Allowlist</strong></td><td>Empty</td><td>Paths (test/fixtures), repos, secret value hashes.</td></tr>
+      <tr><td><strong>Suppression Rules</strong></td><td>Default</td><td>Dedup, severity gating, rate limits (10 alerts/repo/hr), circuit breakers.</td></tr>
+    </table>
+
+    <h2>3.3 Custom Regex Patterns</h2>
+    <p>Navigate: Settings → Security → Custom Patterns → Add Pattern</p>
+    <table>
+      <tr><th style="width:100px;">Name</th><th>Descriptive: <code>Internal-API-Key</code></th></tr>
+      <tr><td><strong>Regex</strong></td><td><code>internal-api-[a-z0-9]{32}</code></td></tr>
+      <tr><td><strong>Description</strong></td><td>Internal service-to-service API keys</td></tr>
+      <tr><td><strong>Severity</strong></td><td><span class="badge badge-critical">Critical</span> / <span class="badge badge-high">High</span> / <span class="badge badge-medium">Medium</span> / <span class="badge badge-low">Low</span></td></tr>
+      <tr><td><strong>Test</strong></td><td>Paste sample code → validates match/no-match</td></tr>
+    </table>
+
+    <h2>3.4 Allowlisting &amp; Suppression</h2>
+    <ul>
+      <li><strong>Allowlist:</strong> File paths (<code>test/fixtures/**</code>), entire repos, secret value hashes (SHA256)</li>
+      <li><strong>Suppression Rules:</strong>
+        <ul>
+          <li><strong>Dedup:</strong> Identical finding (same secret, file, repo) → single alert</li>
+          <li><strong>Severity Gating:</strong> Only alert on <span class="badge badge-critical">Critical</span>/<span class="badge badge-high">High</span> (configurable)</li>
+          <li><strong>Rate Limits:</strong> Max 10 alerts/repo/hour (configurable)</li>
+          <li><strong>Circuit Breakers:</strong> Pause alerts during known deployments (via webhook/calendar)</li>
+        </ul>
+      </li>
+    </ul>
+
+    <!-- Chapter 4: Alerting & Notifications -->
+    <h1 class="section">Chapter 4: Alerting &amp; Notifications</h1>
+
+    <h2>4.1 Channel Overview (Settings → Integrations)</h2>
+    <table>
+      <tr><th style="width:140px;">Channel</th><th style="width:160px;">Use Case</th><th>Setup</th></tr>
+      <tr><td><strong>Slack</strong></td><td>Team channels, real-time</td><td>OAuth install, channel per severity</td></tr>
+      <tr><td><strong>Microsoft Teams</strong></td><td>Enterprise chat</td><td>OAuth, channel mapping</td></tr>
+      <tr><td><strong>Email</strong></td><td>Stakeholders, digests</td><td>SMTP/OAuth, immediate + daily digest</td></tr>
+      <tr><td><strong>PagerDuty</strong></td><td>On-call escalation</td><td>Events API v2, severity → urgency mapping</td></tr>
+      <tr><td><strong>Jira</strong></td><td>Ticket tracking</td><td>OAuth, project mapping, bi-directional sync</td></tr>
+      <tr><td><strong>Webhook (Generic)</strong></td><td>SIEM, custom</td><td>HMAC signed, JSON payload, retry logic</td></tr>
+      <tr><td><strong>Splunk</strong></td><td>SIEM integration</td><td>HEC endpoint, index/sourcetype config</td></tr>
+      <tr><td><strong>ServiceNow</strong></td><td>ITSM integration</td><td>OAuth, table mapping</td></tr>
+      <tr><td><strong>Opsgenie</strong></td><td>Alerting</td><td>API key, team mapping</td></tr>
+      <tr><td><strong>Sentinel</strong></td><td>Microsoft Sentinel</td><td>CEF/JSON, workspace ID</td></tr>
+      <tr><td><strong>Elastic</strong></td><td>Elastic SIEM</td><td>ECS format, endpoint</td></tr>
+      <tr><td><strong>Custom Script</strong></td><td>Python/JS alert scripts</td><td>Upload script, define triggers</td></tr>
+    </table>
+
+    <h2>4.2 Slack Integration (Recommended First)</h2>
+    <ol>
+      <li>Settings → Integrations → Slack → Add</li>
+      <li>OAuth install to workspace, grant permissions</li>
+      <li>Map channels:
+        <ul>
+          <li><span class="badge badge-critical">Critical</span> → <code>#security-critical</code> (immediate)</li>
+          <li><span class="badge badge-high">High</span> → <code>#security-alerts</code> (immediate)</li>
+          <li><span class="badge badge-medium">Medium</span> → <code>#security-alerts</code> (batched 15min)</li>
+          <li><span class="badge badge-low">Low</span> → <code>#security-digest</code> (daily 8AM)</li>
+        </ul>
+      </li>
+      <li>Customize message template (Jinja2):</li>
+    </ol>
+    <div class="cmd">{{ severity_emoji }} *{{ finding.severity|upper }}* in {{ finding.repo }}<br>
+Type: {{ finding.type }} | File: {{ finding.file }}:{{ finding.line }}<br>
+&lt;{{ finding.url }}|View in GitShield&gt;</div>
+    <ol start="4">
+      <li>Test: Click "Send Test Notification"</li>
+    </ol>
+
+    <h2>4.3 PagerDuty Escalation</h2>
+    <ol>
+      <li>PagerDuty → Services → Add Service → Events API v2</li>
+      <li>Copy Integration Key → GitShield Settings → PagerDuty</li>
+      <li>Severity → Urgency mapping:
+        <table>
+          <tr><th style="width:120px;"><span class="badge badge-critical">Critical</span></td><td>→</td><td>P1 (Immediate, pages on-call)</td></tr>
+          <tr><td><span class="badge badge-high">High</span></td><td>→</td><td>P2 (15 min, pages on-call)</td></tr>
+          <tr><td><span class="badge badge-medium">Medium</span></td><td>→</td><td>P3 (1 hour, queues)</td></tr>
+          <tr><td><span class="badge badge-low">Low</span></td><td>→</td><td>P4 (4 hours, queues)</td></tr>
+        </table>
+      </li>
+      <li>Escalation Policy: On-call → Team Lead (15min) → Manager (30min)</li>
+    </ol>
+
+    <h2>4.4 Jira Integration</h2>
+    <ol>
+      <li>Jira → Apps → Manage Apps → GitShield (or OAuth in Settings)</li>
+      <li>Project: <code>SEC</code> (or your security project)</li>
+      <li>Field Mapping:
+        <table>
+          <tr><th style="width:100px;">Summary</td><td><code>[GitShield] {severity} {type} in {repo}</code></td></tr>
+          <tr><td>Description</td><td>Finding details + evidence links + remediation steps</td></tr>
+          <tr><td>Labels</td><td><code>gitshield, auto-triage, {severity}</code></td></tr>
+          <tr><td>Assignee</td><td>Auto-assign to component lead or leave unassigned</td></tr>
+        </table>
+      </li>
+      <li>Status Sync: Jira "Done" ↔ GitShield "Resolved"</li>
+    </ol>
+
+    <h2>4.4 Email &amp; Webhook</h2>
+    <ul>
+      <li><strong>Email:</strong> Immediate for <span class="badge badge-critical">Critical</span>/<span class="badge badge-high">High</span>, Daily digest (8AM) for all</li>
+      <li><strong>Webhook:</strong> POST JSON to your SIEM (Splunk/Elastic/Datadog)</li>
+    </ul>
+    <div class="cmd">{<br>
+  "finding_id": "fnd_abc123",<br>
+  "severity": "critical",<br>
+  "type": "aws_access_key",<br>
+  "repo": "github-org/prod-api",<br>
+  "file": "config/prod.yaml",<br>
+  "line": 4,<br>
+  "secret_hash": "sha256:abc123...",<br>
+  "evidence_url": "https://gitshield.company.com/findings/fnd_abc123",<br>
+  "detected_at": "2026-12-19T10:23:45Z"<br>
+}</div>
+    <li>HMAC-SHA256 signature in <code>X-GitShield-Signature</code> header for verification</li>
+
+    <!-- Chapter 5: Push Protection -->
+    <h1 class="section">Chapter 5: Push Protection</h1>
+
+    <h2>5.1 Overview</h2>
+    <p>Push Protection prevents secrets from entering your codebase at multiple layers:</p>
+    <table>
+      <tr><th style="width:140px;">Layer</th><th style="width:180px;">Tool</th><th>When</th></tr>
+      <tr><td><strong>Local</strong></td><td>Pre-commit Hook</td><td>Before commit (developer machine)</td></tr>
+      <tr><td><strong>CI/CD</strong></td><td>Pipeline Scan</td><td>On push, PR, schedule (build server)</td></tr>
+      <tr><td><strong>Server</strong></td><td>Pre-receive Hook</td><td>At push (Git server, cannot bypass)</td></tr>
+      <tr><td><strong>Runtime</strong></td><td>Auto-Remediation</td><td>Post-detection (auto-rotate/revoke)</td></tr>
+    </table>
+
+    <h2>5.2 Pre-commit Hook (Developer Machine)</h2>
+    <div class="cmd"># Install<br>
+gitshield install-hook<br><br>
+# Output: Added pre-commit hook to .git/hooks/pre-commit<br><br>
+# Developer experience:<br>
+$ git commit -m "Update config"<br>
+ERROR: AWS Access Key detected in config/prod.yaml:4<br>
+       Run: gitshield scan --fix --file config/prod.yaml<br>
+       Or: git commit --no-verify (audited bypass)</div>
+
+    <h2>5.3 CI/CD Pipeline Integration</h2>
+    <h3>GitHub Actions</h3>
+    <div class="cmd"># .github/workflows/gitshield-scan.yml<br>
+name: GitShield Scan<br>
+on: [push, pull_request, schedule]<br>
+jobs:<br>
+  scan:<br>
+    runs-on: ubuntu-latest<br>
+    steps:<br>
+      - uses: actions/checkout@v4<br>
+      - uses: gitshield/scan-action@v2<br>
+        with:<br>
+          token: ${{ secrets.GITSHIELD_TOKEN }}<br>
+          fail-on: critical,high<br>
+          sarif: true<br>
+      - uses: github/codeql-action/upload-sarif@v3<br>
+        if: always()<br>
+        with:<br>
+          sarif_file: gitshield-results.sarif</div>
+
+    <h3>GitLab CI</h3>
+    <div class="cmd"># .gitlab-ci.yml<br>
+gitshield_scan:<br>
+  image: gitshield/cli:latest<br>
+  script:<br>
+    - gitshield scan --token $GITSHIELD_TOKEN --fail-on critical,high --sarif results.sarif<br>
+  artifacts:<br>
+    reports:<br>
+      sast: results.sarif<br>
+  rules:<br>
+    - if: $CI_PIPELINE_SOURCE == "push"<br>
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"<br>
+    - if: $CI_PIPELINE_SOURCE == "schedule"</div>
+
+    <h3>Azure Pipelines</h3>
+    <div class="cmd"># azure-pipelines.yml<br>
+- task: Bash@3<br>
+  displayName: 'GitShield Scan'<br>
+  inputs:<br>
+    targetType: 'inline'<br>
+    script: |<br>
+      gitshield scan --token $(GITSHIELD_TOKEN) --fail-on critical,high --sarif results.sarif<br>
+  env:<br>
+    GITSHIELD_TOKEN: $(GITSHIELD_TOKEN)</div>
+
+    <h2>5.4 Pre-receive Hook (Server-Side, Cannot Bypass)</h2>
+    <ul>
+      <li><strong>GitHub Enterprise:</strong> Settings → Hooks → Pre-receive → Upload <code>gitshield-pre-receive.tar.gz</code></li>
+      <li><strong>GitLab Self-Hosted:</strong> Place script in <code>/opt/gitlab/embedded/service/gitlab-shell/hooks/pre-receive.d/gitshield</code></li>
+      <li><strong>Azure DevOps:</strong> Branch Policies → Require Pre-receive Hook</li>
+      <li><strong>Effect:</strong> Blocks push at server level. Developer cannot bypass with <code>--no-verify</code>.</li>
+    </ul>
+
+    <h2>5.5 Auto-Remediation</h2>
+    <p>Navigate: Settings → Security → Auto-Remediation</p>
+    <table>
+      <tr><th style="width:140px;">AWS Keys</td><td>Rotate via AWS STS → Revoke old, create new, update Secrets Manager</td></tr>
+      <tr><td><strong>GitHub Tokens</strong></td><td>Revoke via GitHub API → Create new, update repo secrets</td></tr>
+      <tr><td><strong>Cloud Provider Keys</strong></td><td>GCP/Azure/AWS specific rotation APIs</td></tr>
+      <tr><td><strong>Custom</strong></td><td>Webhook endpoint for internal rotation logic</td></tr>
+    </table>
+    <div class="note"><strong>Requirements:</strong> Cloud credentials stored in GitShield Vault (AES-256-GCM encrypted). Audit trail records every rotation with before/after hashes.</div>
+
+    <!-- Chapter 6: Findings Workflow -->
+    <h1 class="section">Chapter 6: Findings Workflow</h1>
+
+    <h2>6.1 Findings Dashboard (Monitoring → Findings)</h2>
+    <ul>
+      <li><strong>Metric Bar:</strong> 20 New | <span class="badge badge-critical">3</span> Critical | <span class="badge badge-high">7</span> High | <span class="badge badge-medium">8</span> Medium | <span class="badge badge-low">2</span> Low</li>
+      <li><strong>Toolbar:</strong> Search (type, repo, file, secret), Severity Filter, Status Filter, Export CSV</li>
+      <li><strong>Table Columns:</strong> ID, Severity Badge, Type, File:Line, Repo, Status, Detected, Actions</li>
+      <li><strong>Row Click:</strong> Opens Detail Panel (right side)</li>
+      <li><strong>Bulk Actions:</strong> Select rows → Change Status, Assign, Add Note, Export, Dismiss</li>
+    </ul>
+
+    <h2>6.2 Search &amp; Filter Syntax</h2>
+    <table>
+      <tr><th style="width:160px;">Syntax</td><th>Description</th></tr>
+      <tr><td><code>type:aws</code></td><td>Filter by secret type</td></tr>
+      <tr><td><code>repo:prod-api</code></td><td>Filter by repository</td></tr>
+      <tr><td><code>file:config/*</code></td><td>Glob pattern on file path</td></tr>
+      <tr><td><code>severity:critical</code></td><td><span class="badge badge-critical">Critical</span> only</td></tr>
+      <tr><td><code>status:open</code></td><td>Open findings only</td></tr>
+      <tr><td><code>assignee:me</code></td><td>Assigned to current user</td></tr>
+      <tr><td><code>date:&gt;7d</code></td><td>Detected within 7 days</td></tr>
+      <tr><td><code>secret:AKIA</code></td><td>Search in secret value (hashed)</td></tr>
+    </table>
+    <p><strong>Saved Views:</strong> Click star icon → Name view → Access from dropdown</p>
+
+    <h2>6.3 Triage Process (Step-by-Step)</h2>
+    <ol>
+      <li><strong>Click finding row</strong> → Detail panel opens</li>
+      <li><strong>Review Evidence Tab:</strong>
+        <ul>
+          <li>Code snippet with context (5 lines before/after)</li>
+          <li>Entropy score, ML confidence, regex matches</li>
+          <li>Git blame: author, commit, date</li>
+          <li>Commit history: when secret was added/modified</li>
+        </ul>
+      </li>
+      <li><strong>Verify:</strong> Real secret vs test data vs placeholder?</li>
+      <li><strong>Set Status:</strong> <code>Open</code> → <code>Triaged</code> → <code>In Progress</code> → <code>Resolved</code> → <code>Dismissed</code></li>
+      <li><strong>Assign:</strong> Self or team member (dropdown)</li>
+      <li><strong>Add Notes:</strong> Context for team (e.g., "False positive: test fixture")</li>
+      <li><strong>Link:</strong> Create Jira ticket / PagerDuty incident / Link existing</li>
+      <li><strong>Save:</strong> Auto-saves, timestamps recorded</li>
+    </ol>
+
+    <h2>6.4 Bulk Operations</h2>
+    <ul>
+      <li>Select multiple rows (checkboxes or Shift+Click)</li>
+      <li>Actions: Change Status, Assign, Add Note, Export CSV, Dismiss, Link to Jira</li>
+      <li>Audit trail records all bulk actions with user and timestamp</li>
+    </ul>
+
+    <h2>6.5 Finding Detail Panel</h2>
+    <ul>
+      <li><strong>Evidence Tab:</strong> Code context, entropy, ML confidence, regex matches, git blame</li>
+      <li><strong>Timeline Tab:</strong> Detection → Triage → Resolution events with timestamps</li>
+      <li><strong>Correlation Tab:</strong> Dark web matches, similar findings, related repos</li>
+      <li><strong>Remediation Tab:</strong> Rotation status, Jira link, auto-remediation history</li>
+    </ul>
+
+    <!-- Chapter 7: Enterprise Features (v2.0) -->
+    <h1 class="section">Chapter 7: Enterprise Features (v2.0) <span class="new-feature">⭐ NEW</span></h1>
+    <p>All enterprise features are accessible via the IRM Dashboard sidebar under "Enterprise Security" and exposed through the REST API at <code>/api/*</code>.</p>
+
+    <h2 id="secret-scanning">7.1 Secret Scanning (2000+ Patterns)</h2>
+    <p>Multi-layer detection across 15 categories:</p>
+    <ul>
+      <li><strong>Cloud Providers:</strong> AWS, GCP, Azure, DigitalOcean, Cloudflare, Heroku</li>
+      <li><strong>Version Control:</strong> GitHub PAT (classic/fine-grained), GitLab, Bitbucket, Gitea</li>
+      <li><strong>CI/CD:</strong> GitHub Actions, GitLab CI, Jenkins, CircleCI, Travis, TeamCity, Azure Pipelines, ArgoCD, Tekton</li>
+      <li><strong>Database:</strong> PostgreSQL, MySQL, MongoDB, Redis, MSSQL, Oracle, Cassandra, Elasticsearch, InfluxDB, DynamoDB</li>
+      <li><strong>Messaging:</strong> Slack, Discord, Telegram, PagerDuty, Opsgenie, VictorOps, Webex</li>
+      <li><strong>Payment:</strong> Stripe, PayPal, Braintree, Square, Adyen, Authorize.net</li>
+      <li><strong>AI/ML:</strong> OpenAI, Anthropic, Cohere, Hugging Face, Replicate, DeepSeek, Together, Groq, Perplexity, Gemini, LangChain, Pinecone, Weaviate, Qdrant, Milvus, Voyage, Mistral, Fireworks, OpenRouter</li>
+      <li><strong>Infrastructure:</strong> Terraform, Ansible, Kubernetes, Helm, Flux</li>
+      <li><strong>Monitoring:</strong> Datadog, New Relic, Splunk, Sumo Logic, Loggly, Honeycomb, Lightstep, Grafana, Prometheus, Elastic APM, Sentry, Rollbar, Bugsnag, Airbrake</li>
+      <li><strong>CRM:</strong> Salesforce, HubSpot, Pipedrive, Zendesk, Intercom, SendGrid, Mailchimp, Mailgun, Postmark, Twilio</li>
+      <li><strong>Crypto:</strong> Bitcoin, Ethereum, Solana, mnemonic phrases</li>
+      <li><strong>Auth:</strong> Firebase, Auth0, Okta, Keycloak, Ping Identity</li>
+      <li><strong>Internal:</strong> API keys, employee IDs, feature flags, base64/hex secrets, JWT, credit cards, IBAN, emails, phones</li>
+    </ul>
+    <p>Each pattern includes: regex, category, severity, confidence score, entropy thresholds, file extensions, and example matches.</p>
+
+    <h2 id="custom-rules">7.2 Custom Rules Builder</h2>
+    <p>Create custom detection rules with:</p>
+    <ul>
+      <li><strong>Trigger Types:</strong> Pattern match, threshold, anomaly, custom</li>
+      <li><strong>Conditions:</strong> Equals, not equals, contains, regex, greater/less than, in/not in</li>
+      <li><strong>Actions:</strong> Alert, block, log, quarantine, webhook, script, tag, custom</li>
+      <li><strong>Templates:</strong> Secret detection, SQL injection, XSS, path traversal, command injection, SSRF, hardcoded credentials, weak crypto, PII exposure, internal hostname</li>
+      <li><strong>Management:</strong> Create, read, update, delete, enable/disable, import/export (JSON), statistics</li>
+      <li><strong>API:</strong> <code>GET/POST /api/custom-rules</code>, <code>GET /api/custom-rules/templates</code>, <code>POST /api/custom-rules/test</code></li>
+    </ul>
+
+    <h2 id="git-history">7.3 Git History Analysis</h2>
+    <ul>
+      <li>Commit history retrieval with configurable limits</li>
+      <li>File-level history and blame</li>
+      <li>Contributor statistics and risk profiling</li>
+      <li>Suspicious commit detection</li>
+      <li>Secret history tracking (find when a secret first appeared)</li>
+      <li>Staged/unstaged/untracked file status</li>
+      <li><strong>API:</strong> <code>POST /api/git-history/analyze</code>, <code>GET /api/git-history/contributors</code></li>
+    </ul>
+
+    <h2 id="staged-files">7.4 Staged Files (Pre-commit)</h2>
+    <ul>
+      <li>Scan staged changes before commit</li>
+      <li>Block commits with findings (configurable)</li>
+      <li>Include untracked files option</li>
+      <li>File pattern filtering</li>
+      <li>CI/CD integration ready</li>
+      <li><strong>API:</strong> <code>POST /api/staged-files/scan</code>, <code>GET /api/staged-files/status</code></li>
+    </ul>
+
+    <h2 id="compliance-reporting">7.5 Compliance &amp; Reporting</h2>
+    <ul>
+      <li>Frameworks: GDPR, SOC2, HIPAA</li>
+      <li>Configurable period (start/end dates)</li>
+      <li>Evidence package generation</li>
+      <li>Findings summary by severity</li>
+      <li>Remediation tracking</li>
+      <li>Export formats: JSON, CSV</li>
+      <li><strong>API:</strong> <code>POST /api/compliance/report</code>, <code>GET /api/compliance/reports</code></li>
+    </ul>
+
+    <h2 id="download-tracking">7.6 Download Tracking</h2>
+    <ul>
+      <li>Honeytoken-based anonymous download detection</li>
+      <li>Real-time alerts on access</li>
+      <li>IP, user-agent, referrer logging</li>
+      <li>Configurable alert channels</li>
+      <li><strong>API:</strong> <code>POST /api/download-tracking</code>, <code>GET /api/download-tracking</code></li>
+    </ul>
+
+    <h2 id="leak-attribution">7.7 Leak Attribution</h2>
+    <ul>
+      <li>Content hash-based investigation</li>
+      <li>Git blame integration</li>
+      <li>Contributor timeline analysis</li>
+      <li>Confidence scoring</li>
+      <li>Investigation history</li>
+      <li><strong>API:</strong> <code>POST /api/leak-attribution/investigate</code>, <code>GET /api/leak-attribution/history</code></li>
+    </ul>
+
+    <h2 id="enterprise-secrets">7.8 Enterprise Secret Detection</h2>
+    <ul>
+      <li>Full repository scanning</li>
+      <li>Scan types: quick, full, staged</li>
+      <li>Category filtering</li>
+      <li>Confidence thresholding</li>
+      <li>Context enrichment</li>
+      <li>Findings grouped by category and severity</li>
+      <li><strong>API:</strong> <code>POST /api/enterprise-secrets/scan</code>, <code>GET /api/enterprise-secrets/status</code></li>
+    </ul>
+
+    <h2>7.9 Built-in Patterns (2000+ Patterns)</h2>
+    <ul>
+      <li><strong>API:</strong> <code>GET /api/builtin-patterns</code>, <code>GET /api/builtin-patterns/categories</code>, <code>GET /api/builtin-patterns/stats</code></li>
+      <li>Each pattern includes: regex, category, severity, confidence score, entropy thresholds, file extensions, example matches</li>
+      <li>15 categories covering cloud, CI/CD, database, AI/ML, crypto, auth, internal, and more</li>
+    </ul>
+
+    <!-- Chapter 8: Dark Web Intelligence -->
+    <h1 class="section">Chapter 8: Dark Web Intelligence</h1>
+
+    <div class="warning"><strong>Authorization Required:</strong> Use approved threat-intelligence providers only. Do not perform unauthorized access to illicit services. Correlate provider alerts with internal findings using approved indicators/hashes. Legal/compliance review required before enabling.</div>
+
+    <h2>8.1 IOC Import/Export</h2>
+    <ul>
+      <li><strong>Import:</strong> CSV, STIX 2.1, MISP JSON, YARA rules</li>
+      <li><strong>Export:</strong> CSV, STIX 2.1, MISP JSON, YARA rules</li>
+      <li>Bulk import with validation and deduplication</li>
+      <li>Confidence and tag preservation</li>
+      <li><strong>API:</strong> <code>POST /api/dark-web/import</code>, <code>GET /api/dark-web/export/csv|stix|misp|yara</code></li>
+    </ul>
+
+    <h2>8.2 Correlation Engine</h2>
+    <ul>
+      <li>Automatic correlation of dark web alerts with internal findings</li>
+      <li>Confidence scoring (0-1)</li>
+      <li>False positive reduction</li>
+      <li>Matched/unmatched/new classification</li>
+      <li><strong>API:</strong> <code>POST /api/dark-web/correlate</code></li>
+    </ul>
+
+    <h2>8.3 Threat Actor Tracking</h2>
+    <ul>
+      <li>MITRE ATT&CK technique mapping</li>
+      <li>Attack phase tracking</li>
+      <li>Campaign phase management</li>
+      <li>IOC relationship mapping</li>
+      <li>Threat feed source management</li>
+      <li>Actor infrastructure, victimology, TTPs</li>
+      <li>Attribution scoring</li>
+      <li><strong>API:</strong> <code>GET /api/dark-web/actors</code></li>
+    </ul>
+
+    <h2>8.4 Feed Management</h2>
+    <ul>
+      <li>Source configuration (RSS, API, STIX, MISP)</li>
+      <li>Item parsing and enrichment</li>
+      <li>Custom alert scripts (Python/JS)</li>
+      <li>Hunting queries and playbooks</li>
+      <li>Landscape metrics and reporting</li>
+    </ul>
+
+    <!-- Chapter 9: Compliance & Reporting -->
+    <h1 class="section">Chapter 9: Compliance &amp; Reporting</h1>
+
+    <h2>9.1 Supported Frameworks</h2>
+    <ul>
+      <li><strong>GDPR:</strong> Data subject rights, breach notification, DPIA evidence</li>
+      <li><strong>SOC2:</strong> Security, availability, confidentiality criteria mapping</li>
+      <li><strong>HIPAA:</strong> PHI exposure tracking, breach risk assessment</li>
+    </ul>
+
+    <h2>9.2 Report Generation</h2>
+    <ul>
+      <li>Configurable period (start/end dates)</li>
+      <li>Evidence package generation</li>
+      <li>Findings summary by severity</li>
+      <li>Remediation tracking</li>
+      <li>Export formats: JSON, CSV</li>
+      <li><strong>API:</strong> <code>POST /api/compliance/report</code>, <code>GET /api/compliance/reports</code>, <code>GET /api/compliance/reports/{id}</code></li>
+    </ul>
+
+    <h2>9.3 Audit Trail</h2>
+    <ul>
+      <li>Append-only record of scans, findings, alerts, analyst actions, rule changes</li>
+      <li>Stored in tamper-resistant storage/SIEM</li>
+      <li>Optional daily signed exports</li>
+    </ul>
+
+    <!-- Chapter 10: Super Admin & RBAC -->
+    <h1 class="section">Chapter 10: Super Admin &amp; RBAC</h1>
+
+    <h2>10.1 User Management (Super Admin Only)</h2>
+    <ul>
+      <li>Create, edit, delete, rename user accounts</li>
+      <li>Assign roles: Viewer, Analyst, Admin, API Service</li>
+      <li>Set feature grants per user</li>
+      <li>Set restrictions per user</li>
+      <li>Bulk import/export users (CSV)</li>
+    </ul>
+
+    <h2>10.2 RBAC & Feature Grants</h2>
+    <ul>
+      <li>Role-based access control (Viewer, Analyst, Admin, Super Admin, API)</li>
+      <li>Feature grants override role defaults</li>
+      <li>Restrictions limit specific capabilities</li>
+      <li>Audit trail for all RBAC changes</li>
+    </ul>
+
+    <h2>10.3 Gateway Routes</h2>
+    <ul>
+      <li>Enable/disable gateway routes</li>
+      <li>Host-based routing</li>
+      <li><strong>API:</strong> <code>GET /api/gateway/routes</code>, <code>POST /api/gateway/routes/toggle</code></li>
+    </ul>
+
+    <!-- Chapter 11: Monitor Workspace -->
+    <h1 class="section">Chapter 11: Monitor Workspace</h1>
+
+    <h2>11.1 Overview</h2>
+    <p>Specialized dashboard for GitHub leak monitoring at <code>/monitor</code></p>
+
+    <h2>11.2 Sections</h2>
+    <ul>
+      <li><strong>Dashboard:</strong> Real-time leak monitoring overview</li>
+      <li><strong>Activity:</strong> User activity monitoring</li>
+      <li><strong>History:</strong> Scan history</li>
+      <li><strong>Audit:</strong> Audit trail</li>
+      <li><strong>Scans:</strong> Scan runs and results</li>
+      <li><strong>Incidents:</strong> Incident campaigns</li>
+      <li><strong>SLA:</strong> MTTD/MTTR tracking</li>
+      <li><strong>Remediation:</strong> Auto-remediation workflows</li>
+      <li><strong>Integrations:</strong> Slack, Teams, Email, Jira, ServiceNow, SIEM</li>
+      <li><strong>Rules:</strong> Detection rules catalog</li>
+      <li><strong>Policies:</strong> Policy authoring</li>
+      <li><strong>NHI:</strong> Non-Human Identity governance</li>
+    </ul>
+
+    <h2>11.3 Compact Layout</h2>
+    <ul>
+      <li>Sidebar: 150px</li>
+      <li>Header: 44px</li>
+      <li>Content padding: 8px</li>
+      <li>Optimized for monitoring wall displays</li>
+    </ul>
+
+    <!-- Chapter 12: gsAI Assistant -->
+    <h1 class="section">Chapter 12: gsAI Assistant</h1>
+
+    <h2>12.1 Overview</h2>
+    <p>gsAI is GitShield's built-in assistant: the floating shield-and-sparkle button in the bottom-right corner of every IRM/Analyst/Viewer dashboard. Access: <code>Ctrl+Shift+A</code> or click the button (<code>Esc</code> closes). It answers two kinds of questions — <strong>platform knowledge</strong> (instant, from a built-in curated knowledge base) and <strong>live data</strong> (real numbers from your GitShield database).</p>
+
+    <h2>12.2 Platform Knowledge (instant, no network)</h2>
+    <p>A curated 53-topic knowledge base (<code>src/dashboard/static/gsai_kb.js</code>, versioned with the code) covers:</p>
+    <ul>
+      <li><strong>Architecture &amp; code</strong> — data flow, tech stack, directory structure, module map</li>
+      <li><strong>Detection</strong> — regex rules, entropy analysis, ML detection, false-positive tuning, risk scoring, hash tracking</li>
+      <li><strong>Workflows</strong> — monitored users, offboarding, incidents/campaigns, SLA/on-call, remediation, post-incident reviews</li>
+      <li><strong>Integrations</strong> — SIEM (Splunk/Sentinel/Elastic/generic), Slack, Teams, Jira, ServiceNow, dark-web/MISP/STIX, GitHub webhooks</li>
+      <li><strong>Operations</strong> — env &amp; YAML configuration, CLI, Docker/Kubernetes/Helm, CI/CD, push protection, exports, compliance (GDPR/SOC2/HIPAA), security model, troubleshooting</li>
+    </ul>
+    <p>Examples: <code>"How does detection work?"</code> · <code>"Explain the architecture"</code> · <code>"How do I integrate SIEM?"</code> · <code>"Show env configuration"</code> · <code>"How do I deploy with Helm?"</code></p>
+
+    <h2>12.3 Live Data Questions</h2>
+    <ul>
+      <li><code>"How many findings?"</code> / <code>"How many critical findings?"</code> — totals and severity breakdown</li>
+      <li><code>"Recent leaks"</code> — latest findings with severity and file location</li>
+      <li><code>"Scan stats"</code> — repositories scanned, files, findings</li>
+    </ul>
+    <p>Live answers require sign-in and respect your role — a Viewer token sees only Viewer-permitted data (the same 403s the UI enforces). Eight suggestion chips (five platform topics, three live-data) sit under the greeting for one-click questions.</p>
+
+    <h2>12.4 Honesty Guarantees</h2>
+    <ul>
+      <li>Platform answers come from a curated, version-controlled knowledge base — never improvised</li>
+      <li>Live answers come from your database via role-gated APIs — never simulated</li>
+      <li>gsAI informs and points you to the right workflow; it does <em>not</em> silently execute actions (no unattended ticket creation, credential rotation, or report generation)</li>
+      <li>When ML or an external scanner is unavailable, the platform (and gsAI) says so instead of faking results</li>
+    </ul>
+
+    <!-- Chapter 13: How GitShield Platform Works -->
+    <h1 class="section">Chapter 13: How GitShield Platform Works</h1>
+
+    <h2>13.1 Architecture Overview</h2>
+    <ul>
+      <li><strong>Scanner:</strong> Python-based, runs as cron/job, scans repos, produces findings</li>
+      <li><strong>Detection Engine:</strong> 4-layer pipeline (Regex → Entropy → ML → Semantic)</li>
+      <li><strong>Dashboard:</strong> FastAPI + static HTML/JS, WebSocket for real-time updates</li>
+      <li><strong>Database:</strong> SQLite (MVP) / PostgreSQL (production)</li>
+      <li><strong>Queue:</strong> Redis/Async for background jobs (scans, alerts, remediation)</li>
+      <li><strong>Vault:</strong> AES-256-GCM encrypted storage for cloud credentials</li>
+    </ul>
+
+    <h2>13.2 Data Flow</h2>
+    <ol>
+      <li>Scheduler triggers scan for selected repos</li>
+      <li>Scanner clones/fetches repo content</li>
+      <li>Detection engine processes files through 4 layers</li>
+      <li>Findings hashed, deduplicated, stored in DB</li>
+      <li>Alerts generated based on severity + suppression rules</li>
+      <li>Notifications sent via configured channels</li>
+      <li>Dashboard updates in real-time via WebSocket</li>
+    </ol>
+
+    <h2>13.3 Hash Tracking</h2>
+    <ul>
+      <li><strong>SHA-256 file hash:</strong> Identifies exact file content</li>
+      <li><strong>Finding fingerprint:</strong> Stable hash of rule + location + normalized evidence for dedupe</li>
+      <li><strong>Snapshot metadata:</strong> Repo, default branch, commit SHA, scan ID, scanned at</li>
+      <li><strong>Change states:</strong> new, unchanged, modified, deleted, renamed/moved</li>
+    </ul>
+
+    <!-- Chapter 14: Best Practices & Operational Guides -->
+    <h1 class="section">Chapter 14: Best Practices &amp; Operational Guides</h1>
+
+    <h2>14.1 Rollout Strategy</h2>
+    <ol>
+      <li><strong>Week 1-2:</strong> Enable on 5-10 production repos, tuning phase</li>
+      <li><strong>Week 3-4:</strong> Expand to 50% of repos, refine allowlists</li>
+      <li><strong>Month 2:</strong> Full coverage, enable push protection</li>
+      <li><strong>Month 3:</strong> Enable auto-remediation for AWS/GitHub keys</li>
+    </ol>
+
+    <h2>14.2 Allowlist Management</h2>
+    <ul>
+      <li>Review weekly during first month, then monthly</li>
+      <li>Use secret value hashes (SHA256) for exact matches</li>
+      <li>Tag allowlist entries with owner and expiration</li>
+      <li>Audit allowlist quarterly</li>
+    </ul>
+
+    <h2>14.3 Suppression Tuning</h2>
+    <ul>
+      <li>Start with default (dedup + severity gating)</li>
+      <li>Add rate limits if alert volume &gt; 50/day</li>
+      <li>Configure circuit breakers for known deployment windows</li>
+      <li>Review suppression effectiveness monthly</li>
+    </ul>
+
+    <h2>14.4 Team Workflows</h2>
+    <ul>
+      <li><strong>Analysts:</strong> Daily triage (15 min), weekly deep dive (1 hour)</li>
+      <li><strong>Engineering:</strong> Pre-commit hooks + CI/CD integration</li>
+      <li><strong>Management:</strong> Weekly digest + monthly risk report</li>
+      <li><strong>On-call:</strong> PagerDuty for Critical/High, Slack for all</li>
+    </ul>
+
+    <h2>14.5 Metrics to Track</h2>
+    <ul>
+      <li>MTTD (Mean Time to Detect): Target &lt; 4 hours</li>
+      <li>MTTR (Mean Time to Remediate): Target &lt; 24 hours for Critical</li>
+      <li>False Positive Rate: Target &lt; 10%</li>
+      <li>Coverage: % of repos scanned</li>
+      <li>Rotation Success Rate: Target 100%</li>
+    </ul>
+
+    <!-- Chapter 15: Troubleshooting -->
+    <h1 class="section">Chapter 15: Troubleshooting</h1>
+
+    <h2>15.1 Common Issues</h2>
+    <table>
+      <tr><th style="width:200px;">Issue</th><th>Resolution</th></tr>
+      <tr><td>High false positives</td><td>Increase entropy threshold, add allowlist entries, tune ML confidence</td></tr>
+      <tr><td>Missing known secrets</td><td>Lower entropy threshold, add custom regex, check file extensions</td></tr>
+      <tr><td>Alerts not firing</td><td>Check channel config, severity gating, suppression rules, webhook connectivity</td></tr>
+      <tr><td>Scan fails</td><td>Check repo access, token permissions, repo size limits, network connectivity</td></tr>
+      <tr><td>Push protection bypassed</td><td>Verify pre-receive hook installed, check server-side enforcement</td></tr>
+      <tr><td>ML detector errors</td><td>Check model files exist, GPU/CPU memory, fallback to rule-based</td></tr>
+      <tr><td>Dark web alerts not correlating</td><td>Verify provider config, run manual correlation, check indicator formats</td></tr>
+      <tr><td>Auto-remediation fails</td><td>Check cloud credentials in Vault, API permissions, audit trail for errors</td></tr>
+    </table>
+
+    <h2>15.2 Log Locations</h2>
+    <ul>
+      <li><strong>Scanner:</strong> <code>/var/log/gitshield/scanner.log</code></li>
+      <li><strong>Dashboard:</strong> <code>/var/log/gitshield/dashboard.log</code></li>
+      <li><strong>Detection:</strong> <code>/var/log/gitshield/detection.log</code></li>
+      <li><strong>Alerts:</strong> <code>/var/log/gitshield/alerts.log</code></li>
+      <li><strong>Remediation:</strong> <code>/var/log/gitshield/remediation.log</code></li>
+    </ul>
+
+    <h2>15.3 Health Checks</h2>
+    <ul>
+      <li><code>GET /api/health</code> — Liveness probe</li>
+      <li><code>GET /api/health/detailed</code> — Database, queue, scanner status</li>
+      <li><code>GET /api/version</code> — Version info</li>
+      <li><code>GET /api/auth/me</code> — Auth validation</li>
+    </ul>
+
+    <h2>15.4 Debug Mode</h2>
+    <div class="cmd"># Enable debug logging
+export GITSHIELD_LOG_LEVEL=DEBUG
+export GITSHIELD_DEBUG=1
+
+# Run manual scan with verbose output
+gitshield scan --repo github.com/org/repo --verbose --debug</div>
+
+    <!-- Appendix A: Keyboard Shortcuts Master List -->
+    <appendix>
+    <h1>Appendix A: Keyboard Shortcuts Master List</h1>
+    <table>
+      <tr><th style="width:180px;">Shortcut</th><th>Action</th><th>Context</th></tr>
+      <tr><td><code>Ctrl+K</code></td><td>Global Search</td><td>Anywhere</td></tr>
+      <tr><td><code>Ctrl+Shift+A</code></td><td>Toggle gsAI</td><td>Anywhere</td></tr>
+      <tr><td><code>Escape</code></td><td>Close Modal / gsAI</td><td>Modal open</td></tr>
+      <tr><td><code>G D</code></td><td>Go to Dashboard</td><td>Anywhere</td></tr>
+      <tr><td><code>G F</code></td><td>Go to Findings</td><td>Anywhere</td></tr>
+      <tr><td><code>G S</code></td><td>Go to Settings</td><td>Anywhere</td></tr>
+      <tr><td><code>G U</code></td><td>Go to Users (Admin)</td><td>Anywhere</td></tr>
+      <tr><td><code>Shift+?</code></td><td>Show Shortcuts Help</td><td>Anywhere</td></tr>
+      <tr><td><code>Alt+1-9</code></td><td>Switch Section (1=Dashboard, 2=Findings, etc.)</td><td>Dashboard</td></tr>
+      <tr><td><code>J/K</code></td><td>Next/Previous Finding</td><td>Findings List</td></tr>
+      <tr><td><code>Enter</code></td><td>Open Finding Detail</td><td>Findings List</td></tr>
+      <tr><td><code>S</code></td><td>Toggle Status</td><td>Finding Detail</td></tr>
+      <tr><td><code>A</code></td><td>Assign to Me</td><td>Finding Detail</td></tr>
+      <tr><td><code>N</code></td><td>Add Note</td><td>Finding Detail</td></tr>
+      <tr><td><code>E</code></td><td>Export CSV</td><td>Findings List</td></tr>
+      <tr><td><code>/</code></td><td>Focus Search</td><td>Anywhere</td></tr>
+    </table>
+    </appendix>
+
+    <!-- Appendix B: Severity Definitions -->
+    <appendix>
+    <h1>Appendix B: Severity Definitions</h1>
+    <table>
+      <tr><th style="width:100px;">Severity</th><th style="width:100px;">SLA</th><th style="width:120px;">Escalation</th><th>Description</th></tr>
+      <tr><td><span class="badge badge-critical">Critical</span></td><td>15 min</td><td>Immediate (pages on-call)</td><td>Active exploitation, production secrets, customer data exposure</td></tr>
+      <tr><td><span class="badge badge-high">High</span></td><td>1 hour</td><td>15 min → Team Lead → Manager</td><td>Production secrets, internal credentials, PII exposure</td></tr>
+      <tr><td><span class="badge badge-medium">Medium</span></td><td>Same day</td><td>1 hour → queues</td><td>Internal credentials, config exposure, potential risk</td></tr>
+      <tr><td><span class="badge badge-low">Low</span></td><td>Weekly digest</td><td>Queued</td><td>Test data, placeholders, informational</td></tr>
+      <tr><td><span class="badge badge-info">Info</span></td><td>N/A</td><td>N/A</td><td>Metadata, configuration changes, informational</td></tr>
+    </table>
+    </appendix>
+
+    <!-- Appendix C: Built-in Secret Types -->
+    <appendix>
+    <h1>Appendix C: Built-in Secret Types (2000+ Patterns, 15 Categories)</h1>
+    <table>
+      <tr><th>Category</th><th>Examples</th><th>Count</th></tr>
+      <tr><td>Cloud Provider</td><td>AWS, GCP, Azure, DigitalOcean, Cloudflare, Heroku</td><td>~300</td></tr>
+      <tr><td>Version Control</td><td>GitHub PAT, GitLab, Bitbucket, Gitea</td><td>~150</td></tr>
+      <tr><td>CI/CD</td><td>GitHub Actions, GitLab CI, Jenkins, CircleCI, Azure Pipelines, ArgoCD, Tekton</td><td>~200</td></tr>
+      <tr><td>Database</td><td>PostgreSQL, MySQL, MongoDB, Redis, MSSQL, Oracle, Cassandra, Elasticsearch, InfluxDB, DynamoDB</td><td>~200</td></tr>
+      <tr><td>Messaging</td><td>Slack, Discord, Telegram, PagerDuty, Opsgenie, VictorOps, Webex</td><td>~150</td></tr>
+      <tr><td>Payment</td><td>Stripe, PayPal, Braintree, Square, Adyen, Authorize.net</td><td>~100</td></tr>
+      <tr><td>AI/ML</td><td>OpenAI, Anthropic, Cohere, Hugging Face, Replicate, DeepSeek, Together, Groq, Perplexity, Gemini, LangChain, Pinecone, Weaviate, Qdrant, Milvus, Voyage, Mistral, Fireworks, OpenRouter</td><td>~250</td></tr>
+      <tr><td>Infrastructure</td><td>Terraform, Ansible, Kubernetes, Helm, Flux</td><td>~150</td></tr>
+      <tr><td>Monitoring</td><td>Datadog, New Relic, Splunk, Sumo Logic, Loggly, Honeycomb, Lightstep, Grafana, Prometheus, Elastic APM, Sentry, Rollbar, Bugsnag, Airbrake</td><td>~200</td></tr>
+      <tr><td>CRM</td><td>Salesforce, HubSpot, Pipedrive, Zendesk, Intercom, SendGrid, Mailchimp, Mailgun, Postmark, Twilio</td><td>~150</td></tr>
+      <tr><td>Crypto</td><td>Bitcoin, Ethereum, Solana, mnemonic phrases</td><td>~50</td></tr>
+      <tr><td>Auth</td><td>Firebase, Auth0, Okta, Keycloak, Ping Identity</td><td>~100</td></tr>
+      <tr><td>Internal</td><td>API keys, employee IDs, feature flags, base64/hex secrets, JWT, credit cards, IBAN, emails, phones</td><td>~200</td></tr>
+    </table>
+    <p>Total: 2000+ patterns across 15 categories. Each pattern includes regex, category, severity, confidence score, entropy thresholds, file extensions, and example matches.</p>
+    <p><strong>API:</strong> <code>GET /api/builtin-patterns</code>, <code>GET /api/builtin-patterns/categories</code>, <code>GET /api/builtin-patterns/stats</code></p>
+    </appendix>
+
+    <!-- Appendix D: API Reference -->
+    <appendix>
+    <h1>Appendix D: API Reference (Enterprise Endpoints)</h1>
+    <p>Base URL: <code>http://localhost:8080/api</code> | Auth: <code>Authorization: Bearer &lt;token&gt;</code></p>
+
+    <h2>Custom Rules</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>GET</td><td>/custom-rules</td><td>List all custom rules</td></tr>
+      <tr><td>GET</td><td>/custom-rules/templates</td><td>Get rule templates</td></tr>
+      <tr><td>GET</td><td>/custom-rules/stats</td><td>Get statistics</td></tr>
+      <tr><td>GET</td><td>/custom-rules/{id}</td><td>Get specific rule</td></tr>
+      <tr><td>POST</td><td>/custom-rules</td><td>Create new rule</td></tr>
+      <tr><td>PUT</td><td>/custom-rules/{id}</td><td>Update rule</td></tr>
+      <tr><td>DELETE</td><td>/custom-rules/{id}</td><td>Delete rule</td></tr>
+      <tr><td>POST</td><td>/custom-rules/{id}/enable</td><td>Enable rule</td></tr>
+      <tr><td>POST</td><td>/custom-rules/{id}/disable</td><td>Disable rule</td></tr>
+      <tr><td>POST</td><td>/custom-rules/test</td><td>Test pattern against content</td></tr>
+      <tr><td>POST</td><td>/custom-rules/export</td><td>Export rules to file</td></tr>
+      <tr><td>POST</td><td>/custom-rules/import</td><td>Import rules from file</td></tr>
+    </table>
+
+    <h2>Secret Scanning</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>GET</td><td>/secret-scanning/rules</td><td>List built-in patterns</td></tr>
+      <tr><td>GET</td><td>/secret-scanning/categories</td><td>Get categories</td></tr>
+      <tr><td>POST</td><td>/secret-scanning/scan</td><td>Scan content for secrets</td></tr>
+      <tr><td>POST</td><td>/secret-scanning/scan/file</td><td>Scan uploaded file</td></tr>
+    </table>
+
+    <h2>Built-in Patterns</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>GET</td><td>/builtin-patterns</td><td>List all patterns</td></tr>
+      <tr><td>GET</td><td>/builtin-patterns/categories</td><td>Get categories</td></tr>
+      <tr><td>GET</td><td>/builtin-patterns/stats</td><td>Get statistics</td></tr>
+    </table>
+
+    <h2>Git History</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>POST</td><td>/git-history/analyze</td><td>Analyze commit history</td></tr>
+      <tr><td>GET</td><td>/git-history/contributors</td><td>Get contributor stats</td></tr>
+    </table>
+
+    <h2>Staged Files</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>POST</td><td>/staged-files/scan</td><td>Scan staged files</td></tr>
+      <tr><td>GET</td><td>/staged-files/status</td><td>Get staged status</td></tr>
+    </table>
+
+    <h2>Compliance</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>GET</td><td>/compliance/reports</td><td>List reports</td></tr>
+      <tr><td>POST</td><td>/compliance/report</td><td>Generate report</td></tr>
+      <tr><td>GET</td><td>/compliance/reports/{id}</td><td>Get report</td></tr>
+    </table>
+
+    <h2>Download Tracking</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>GET</td><td>/download-tracking</td><td>List configurations</td></tr>
+      <tr><td>POST</td><td>/download-tracking</td><td>Create honeytoken</td></tr>
+      <tr><td>GET</td><td>/download-tracking/{id}</td><td>Get config</td></tr>
+      <tr><td>POST</td><td>/download-tracking/{id}/record</td><td>Record download</td></tr>
+    </table>
+
+    <h2>Leak Attribution</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>POST</td><td>/leak-attribution/investigate</td><td>Investigate leak</td></tr>
+      <tr><td>GET</td><td>/leak-attribution/history</td><td>Get history</td></tr>
+    </table>
+
+    <h2>Enterprise Secrets</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>POST</td><td>/enterprise-secrets/scan</td><td>Scan repository</td></tr>
+      <tr><td>GET</td><td>/enterprise-secrets/status</td><td>Get scan status</td></tr>
+    </table>
+
+    <h2>Dark Web</h2>
+    <table>
+      <tr><th style="width:100px;">Method</th><th style="width:250px;">Endpoint</th><th>Description</th></tr>
+      <tr><td>GET</td><td>/dark-web/alerts</td><td>List alerts</td></tr>
+      <tr><td>POST</td><td>/dark-web/import</td><td>Import IOCs</td></tr>
+      <tr><td>POST</td><td>/dark-web/correlate</td><td>Run correlation</td></tr>
+      <tr><td>GET</td><td>/dark-web/export/csv</td><td>Export CSV</td></tr>
+      <tr><td>GET</td><td>/dark-web/export/stix</td><td>Export STIX</td></tr>
+      <tr><td>GET</td><td>/dark-web/export/misp</td><td>Export MISP</td></tr>
+      <tr><td>GET</td><td>/dark-web/export/yara</td><td>Export YARA</td></tr>
+      <tr><td>GET</td><td>/dark-web/actors</td><td>List threat actors</td></tr>
+    </table>
+
+    <h2>Demo Tokens</h2>
+    <table>
+      <tr><th>Token</th><th>Role</th><th>Access</th></tr>
+      <tr><td>irm-super-admin-token</td><td>Super Admin</td><td>Full access</td></tr>
+      <tr><td>irm-admin-token</td><td>Admin</td><td>Manage rules, users, config</td></tr>
+      <tr><td>irm-analyst-token</td><td>Analyst</td><td>Triage, investigate, remediate</td></tr>
+      <tr><td>irm-viewer-token</td><td>Viewer</td><td>Read-only</td></tr>
+    </table>
+    </appendix>
+
+    <footer>
+      GitShield Platform © 2026 &nbsp;|&nbsp; Enterprise Ready &nbsp;|&nbsp; SOC-Grade<br>
+      Document Version 2.1 &nbsp;|&nbsp; December 2026<br>
+      <a href="/guide" style="color: #0ea5e9;">Online Version</a> &nbsp;|&nbsp; <a href="/IRM-dashboard" style="color: #0ea5e9;">Open Dashboard</a>
+    </footer>
+
+  </div>
+</body>
+</html>

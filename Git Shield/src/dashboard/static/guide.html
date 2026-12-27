@@ -399,6 +399,7 @@
         </ul>
       </li>
       <li><a href="#darkweb-features">Dark Web Intelligence</a></li>
+      <li><a href="#gsai">gsAI Assistant</a></li>
       <li><a href="#api-reference">API Reference</a></li>
     </ul>
   </nav>
@@ -818,6 +819,47 @@
         <li>Custom alert scripts (Python/JS)</li>
         <li>Hunting queries and playbooks</li>
         <li>Landscape metrics and reporting</li>
+      </ul>
+    </section>
+
+    <section id="gsai" class="guide-section">
+      <h2>gsAI Assistant</h2>
+      <p>Every IRM/Analyst/Viewer dashboard has <strong>gsAI</strong> built in — the floating shield-and-sparkle button in the bottom-right corner (or press <code>Ctrl+Shift+A</code>). It answers two kinds of questions:</p>
+
+      <h3>Platform knowledge — instant, no network</h3>
+      <p>A curated 53-topic knowledge base (<code>static/gsai_kb.js</code>, versioned with the code) covers the platform end-to-end:</p>
+      <ul>
+        <li><strong>Architecture &amp; code</strong> — data flow, tech stack, directory structure, module map</li>
+        <li><strong>Detection</strong> — regex rules, entropy analysis, ML detection, false-positive tuning, risk scoring</li>
+        <li><strong>Workflows</strong> — monitored users, offboarding, incidents, SLA/on-call, remediation, post-incident reviews</li>
+        <li><strong>Integrations</strong> — SIEM (Splunk/Sentinel/Elastic/generic), Slack, Teams, Jira, ServiceNow, dark-web/MISP/STIX, GitHub webhooks</li>
+        <li><strong>Operations</strong> — env &amp; YAML configuration, CLI commands, Docker/Kubernetes/Helm, CI/CD, push protection, exports, compliance (GDPR/SOC2/HIPAA), security model, troubleshooting</li>
+      </ul>
+      <p>Examples: <em>"How does detection work?"</em> · <em>"Explain the architecture"</em> · <em>"How do I integrate SIEM?"</em> · <em>"Show env configuration"</em> · <em>"How do I deploy with Helm?"</em></p>
+
+      <h3>Live data — real numbers from your database</h3>
+      <p>Questions about <em>your</em> instance are answered from the same role-gated APIs the dashboards use:</p>
+      <ul>
+        <li><em>"How many findings?"</em> / <em>"How many critical findings?"</em> — totals and severity breakdown</li>
+        <li><em>"Recent leaks"</em> — latest findings with severity and location</li>
+        <li><em>"Scan stats"</em> — repositories, files, and coverage</li>
+      </ul>
+
+      <h3>How to use it</h3>
+      <table>
+        <thead><tr><th>Action</th><th>How</th></tr></thead>
+        <tbody>
+          <tr><td>Open / close</td><td>Click the button, or <code>Ctrl+Shift+A</code> (<code>Esc</code> closes)</td></tr>
+          <tr><td>One-click questions</td><td>Eight suggestion chips under the greeting (5 platform, 3 live-data)</td></tr>
+          <tr><td>Send</td><td>Type and press <code>Enter</code> (or the Send button)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Honesty guarantees</h3>
+      <ul>
+        <li>Platform answers come from a curated, version-controlled file — never invented on the fly</li>
+        <li>Live answers come from your database via the same permissions as your role (a Viewer sees only Viewer data)</li>
+        <li>gsAI informs and points you to the right workflow — it never silently executes actions (no unattended ticket creation, credential rotation, or report generation)</li>
       </ul>
     </section>
 

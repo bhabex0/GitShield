@@ -1653,6 +1653,12 @@
         var search = byId('globalSearchInput');
         if (search) search.focus();
       }
+      // Ctrl/Cmd+Shift+A toggles gsAI (documented in the User Guide - this
+      // makes the documentation true)
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'A' || e.key === 'a')) {
+        e.preventDefault();
+        toggleGsAI();
+      }
       if (e.key === 'Escape') {
         closeModal();
         var ai = byId('gsaiPanel');

@@ -1,0 +1,1474 @@
+% GitShield Complete User Guide
+% Version 2.1 | December 2026
+% For: Security Engineers, DevSecOps, SOC Analysts, Engineering Managers, Super Admins
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{tocloft}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{wrapfig}
+\usepackage{multicol}
+\usepackage{adjustbox}
+
+% Colors
+\definecolor{gitshieldblue}{HTML}{0EA5E9}
+\definecolor{gitshieldpurple}{HTML}{8B5CF6}
+\definecolor{gitshielddark}{HTML}{0A0F1A}
+\definecolor{gitshieldpanel}{HTML}{0F172A}
+\definecolor{critical}{HTML}{EF4444}
+\definecolor{high}{HTML}{F97316}
+\definecolor{medium}{HTML}{EAB308}
+\definecolor{low}{HTML}{22C55E}
+\definecolor{info}{HTML}{38BDF8}
+\definecolor{textmuted}{HTML}{94A3B8}
+\definecolor{codebg}{HTML}{1E293B}
+
+% Page setup
+\geometry{margin=1in, top=1.2in, bottom=1.2in}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gitshieldblue}{GitShield User Guide v2.1}}
+\fancyhead[R]{\small\textcolor{textmuted}{CONFIDENTIAL}}
+\fancyfoot[C]{\thepage\ of \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+
+% Title formatting
+\titleformat{\section}{\Large\bfseries\color{gitshieldblue}}{\thesection}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{gitshieldpurple}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{gitshieldblue}}{\thesubsubsection}{0.5em}{}
+
+% Code listing style
+\lstdefinestyle{gitshield}{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small\color{white},
+    keywordstyle=\color{gitshieldblue},
+    commentstyle=\color{textmuted},
+    stringstyle=\color{medium},
+    numberstyle=\tiny\color{textmuted},
+    frame=single,
+    framerule=0.5pt,
+    rulecolor=\color{gitshieldblue},
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=2,
+    showstringspaces=false,
+    language=bash,
+}
+
+% Table style
+\newcommand{\headercolor}{\rowcolor{gitshieldblue}\color{white}}
+
+% Custom commands
+\newcommand{\badge}[2]{\textcolor{#1}{\textbf{#2}}}
+\newcommand{\criticalbadge}{\badge{critical}{CRITICAL}}
+\newcommand{\highbadge}{\badge{high}{HIGH}}
+\newcommand{\mediumbadge}{\badge{medium}{MEDIUM}}
+\newcommand{\lowbadge}{\badge{low}{LOW}}
+\newcommand{\infobadge}{\badge{info}{INFO}}
+
+\begin{document}
+
+% ============================================================
+% TITLE PAGE
+% ============================================================
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Huge\bfseries\color{gitshieldblue} GitShield Platform}\\[0.5cm]
+{\Large\bfseries\color{gitshieldpurple} Complete User Guide}\\[1cm]
+{\large Version 2.1 \textbar\ December 2026}\\[2cm]
+{\normalsize\color{textmuted}
+\textbf{Real-Time Data Leakage Detection \& Response Platform}\\[0.5cm]
+SOC-Grade \textbar\ AI-Powered \textbar\ Real-Time\\[2cm]
+\textit{For: Security Engineers, DevSecOps, SOC Analysts, Engineering Managers, Super Admins}\\[1cm]
+\vfill
+{\small\color{textmuted}
+GitShield Platform \textcopyright 2026 \textbar\ Enterprise Ready \textbar\ SOC-Grade\\[0.2cm]
+Document Version 2.1 \textbar\ December 2026
+}
+\end{titlepage}
+
+% ============================================================
+% TABLE OF CONTENTS
+% ============================================================
+\tableofcontents
+\newpage
+
+% ============================================================
+% QUICK START CARD
+% ============================================================
+\section*{Quick Start Card}
+\addcontentsline{toc}{section}{Quick Start Card}
+
+\begin{center}
+\begin{tabular}{>{\bfseries}lp{10cm}}
+\toprule
+\textbf{Access URL} & \texttt{http://gitshield.localhost:8102} \\
+\textbf{Login} & SSO (Microsoft/GitHub) or Bearer Token \\
+\textbf{Default Workspace} & IRM (Full Security Operations) \\
+\textbf{Global Search} & \texttt{Ctrl+K} \\
+\textbf{gsAI Toggle} & \texttt{Ctrl+Shift+A} \\
+\textbf{Theme Toggle} & User Menu $\rightarrow$ Toggle Theme \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{1em}
+\noindent\textbf{Severity Badges:}
+\quad \criticalbadge{} Critical \quad \highbadge{} High \quad \mediumbadge{} Medium \quad \lowbadge{} Low \quad \infobadge{} Info
+
+\vspace{1em}
+\noindent\textbf{Workspaces:}
+\quad \badge{gitshieldblue}{IRM} Full Security Operations \quad 
+\badge{gitshieldpurple}{Analyst} Triage Workflows \quad 
+\badge{info}{Viewer} Read-Only \quad 
+\badge{high}{Monitor} GitHub Leak Monitoring \quad 
+\badge{critical}{Super Admin} Platform Administration
+
+\newpage
+
+% ============================================================
+% CHAPTER 1: GETTING STARTED
+% ============================================================
+\section{Getting Started}
+
+\subsection{1.1 System Requirements}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Browser:} Chrome 110+, Firefox 110+, Edge 110+, Safari 16+
+    \item \textbf{Network:} HTTP access to GitShield instance (default port 8102)
+    \item \textbf{Source Control:} Admin access to GitHub/GitLab/Azure DevOps org
+    \item \textbf{Auth:} SSO (Microsoft Entra ID, GitHub, OIDC) or Bearer Token
+    \item \textbf{Optional:} Docker (self-hosted), GitShield CLI (\texttt{gitshield})
+\end{itemize}
+
+\subsection{1.2 First Login}
+\begin{enumerate}[leftmargin=*]
+    \item Navigate to your GitShield URL: \texttt{http://gitshield.localhost:8102}
+    \item Choose authentication:
+    \begin{itemize}
+        \item \textbf{SSO:} Click "Sign in with Microsoft/GitHub/Company SSO"
+        \item \textbf{Bearer Token:} Enter token in field, click "Sign In"
+        \item \textbf{Demo:} Click role button (Admin/Analyst/Viewer) then "Sign In"
+    \end{itemize}
+    \item Select workspace from dropdown (auto-selects by role)
+    \item Dashboard loads with your personalized view
+\end{enumerate}
+
+\subsection{1.3 Dashboard Overview}
+\begin{table}[H]
+\centering
+\begin{tabular}{>{\bfseries}p{3.5cm}p{11cm}}
+\toprule
+\textbf{Area} & \textbf{Description} \\
+\midrule
+Top Bar & Workspace badge, Global Search (Ctrl+K), Notifications, User Menu \\
+Left Sidebar & 38 sections in 4 categories: Monitoring, Operations, Security \& Intelligence, Administration \\
+Metric Cards & Total Findings, Critical, High, Medium, Dark Web Correlations, Avg Risk Score \\
+Center Panel & Scan Staged Content (ad-hoc), Quick Actions, Recent Activity \\
+Right Panel & Notifications, User Menu, Theme Toggle \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{1.4 Workspace Selection}
+\begin{itemize}[leftmargin=*]
+    \item Click workspace badge (top-left) or User Menu $\rightarrow$ Switch Workspace
+    \item \badge{gitshieldblue}{IRM} -- Full security operations (default for admins/analysts)
+    \item \badge{gitshieldpurple}{Analyst} -- Triage-focused, hides admin sections
+    \item \badge{info}{Viewer} -- Read-only, scan actions disabled
+    \item \badge{high}{Monitor} -- GitHub leak monitoring specialized dashboard
+    \item \badge{critical}{Super Admin} -- Platform administration, user management, RBAC
+\end{itemize}
+
+\subsection{1.5 User Roles \& Permissions ⭐ UPDATED}
+\begin{longtable}{>{\bfseries}p{2.5cm}p{2cm}p{3cm}p{8cm}}
+\toprule
+\textbf{Role} & \textbf{Level} & \textbf{Scope} & \textbf{Capabilities} \\
+\midrule
+Viewer & 0 & Read-only & Read-only dashboards, findings, reports. No scan actions. \\
+Analyst & 1 & Workspace & Triage findings, run scans, manage policies, create incidents. \\
+Admin & 2 & Workspace & Full control: settings, integrations, push protection. Cannot manage user accounts. \\
+API Service & 0 & Machine & Machine-to-machine, read-only API access. \\
+Super Admin & 3 & Platform & User management, RBAC, feature grants, platform settings, all IRM capabilities. \\
+\bottomrule
+\end{longtable}
+
+\textbf{Key Separation:} Admin (level 2) controls settings, integrations, and push protection but
+\textbf{cannot} create, edit, delete, or rename user accounts. Only Super Admin (level 3) has
+full account CRUD and RBAC management authority.
+
+\newpage
+
+% ============================================================
+% CHAPTER 2: SOURCE CONTROL INTEGRATION
+% ============================================================
+\section{Source Control Integration}
+
+\subsection{2.1 Setup Wizard Overview}
+Access via Dashboard banner "Complete Setup" or Settings $\rightarrow$ Integrations $\rightarrow$ Setup Wizard.
+
+\subsection{2.2 GitHub Enterprise (Recommended: GitHub App)}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Create GitHub App:}
+    \begin{itemize}
+        \item GitHub $\rightarrow$ Settings $\rightarrow$ Developer settings $\rightarrow$ GitHub Apps $\rightarrow$ New
+        \item Name: \texttt{GitShield}, Homepage: \texttt{https://gitshield.company.com}
+        \item Callback URL: \texttt{https://gitshield.company.com/api/auth/github/callback}
+    \end{itemize}
+    \item \textbf{Permissions:}
+    \begin{tabular}{ll}
+    Repository & Contents (Read), Metadata (Read), Pull Requests (Read), \\
+    & Commit Statuses (Read), Vulnerability Alerts (Read) \\
+    Organization & Members (Read), Administration (Read) \\
+    \end{tabular}
+    \item \textbf{Events:} Push, Pull Request, Repository
+    \item \textbf{Generate:} Private Key (download), note App ID
+    \item \textbf{In GitShield:} Paste App ID, upload Private Key, click Connect
+\end{enumerate}
+
+\subsection{2.3 GitHub Cloud (Personal Access Token)}
+\begin{enumerate}[leftmargin=*]
+    \item GitHub $\rightarrow$ Settings $\rightarrow$ Developer settings $\rightarrow$ Personal Access Tokens $\rightarrow$ Classic
+    \item Scopes: \texttt{repo}, \texttt{admin:org}, \texttt{admin:repo\_hook}, \texttt{read:org}
+    \item In GitShield: Select "GitHub Cloud", paste token
+\end{enumerate}
+
+\subsection{2.4 GitLab Cloud / Self-Hosted}
+\begin{enumerate}[leftmargin=*]
+    \item GitLab $\rightarrow$ Preferences $\rightarrow$ Access Tokens
+    \item Scopes: \texttt{api}, \texttt{read\_repository}, \texttt{read\_user}
+    \item In GitShield: Select "GitLab Cloud" or "GitLab Self-Hosted", enter URL + token
+\end{enumerate}
+
+\subsection{2.5 Azure DevOps}
+\begin{enumerate}[leftmargin=*]
+    \item Azure DevOps $\rightarrow$ User Settings $\rightarrow$ Personal Access Tokens
+    \item Scopes: Code (Read), Project \& Team (Read), Service Connections (Read)
+    \item In GitShield: Enter Organization URL (\texttt{https://dev.azure.com/{org}}) + PAT
+\end{enumerate}
+
+\subsection{2.6 Repository Selection Strategy}
+\begin{itemize}[leftmargin=*]
+    \item Filter by: Language, Last Push Date, Repository Size, Archive/Fork status
+    \item \textbf{Best Practice:} Start with production repos, exclude forks/archives/low-activity
+    \item Use "Select All Visible" after filtering
+    \item Typical: 60-80\% of total repos selected initially
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPTER 3: DETECTION CONFIGURATION
+% ============================================================
+\section{Detection Configuration}
+
+\subsection{3.1 Four-Layer Detection Engine}
+GitShield uses a sequential pipeline:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Regex Patterns (Layer 1)} -- 200+ built-in patterns for AWS, GitHub, Slack, Stripe, JWT, Private Keys, Database URLs, etc. Fast, deterministic.
+    \item \textbf{Entropy Analysis (Layer 2)} -- Shannon entropy calculation. Flags strings with high randomness ($>$ threshold bits/char). Catches obfuscated/encoded secrets.
+    \item \textbf{ML/BERT Detector (Layer 3)} -- Fine-tuned transformer model. Understands code context: distinguishes \texttt{password = "test123"} (test fixture) from \texttt{aws\_secret = os.getenv("PROD\_KEY")} (production).
+    \item \textbf{Semantic Analysis (Layer 4)} -- Abstract Syntax Tree (AST) taint tracking. Tracks user input $\rightarrow$ sanitization? $\rightarrow$ sink (DB, exec, HTTP). Finds unsanitized flows.
+\end{enumerate}
+
+\subsection{3.2 Configuration (Settings $\rightarrow$ Security)}
+
+\begin{longtable}{>{\bfseries}p{3.5cm}p{3.5cm}p{9cm}}
+\toprule
+\textbf{Setting} & \textbf{Default} & \textbf{Guidance} \\
+\midrule
+Entropy Threshold & 4.5 bits/char & Lower = more findings/FPs. Higher = fewer findings, may miss obfuscated. Range 3.0-6.0. Most teams: 4.0-5.0. \\
+ML Detector & Enabled & Keep enabled for production. Disable only if CPU constrained. \\
+Custom Regex & 0 patterns & Add org-specific: internal API keys, proprietary tokens, DB connection strings. \\
+Allowlist & Empty & Paths (test/fixtures), repos, secret value hashes. \\
+Suppression Rules & Default & Dedup, severity gating, rate limits (10 alerts/repo/hr), circuit breakers. \\
+\bottomrule
+\end{longtable}
+
+\subsection{3.3 Custom Regex Patterns}
+Navigate: Settings $\rightarrow$ Security $\rightarrow$ Custom Patterns $\rightarrow$ Add Pattern
+
+\begin{tabular}{>{\bfseries}lp{11cm}}
+Name & Descriptive: \texttt{Internal-API-Key} \\
+Regex & \texttt{internal-api-[a-z0-9]\{32\}} \\
+Description & Internal service-to-service API keys \\
+Severity & \criticalbadge{} Critical / \highbadge{} High / \mediumbadge{} Medium / \lowbadge{} Low \\
+Test & Paste sample code $\rightarrow$ validates match/no-match \\
+\end{tabular}
+
+\subsection{3.4 Allowlisting \& Suppression}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Allowlist:} File paths (\texttt{test/fixtures/**}), entire repos, secret value hashes (SHA256)
+    \item \textbf{Suppression Rules:}
+    \begin{itemize}
+        \item \textbf{Dedup:} Identical finding (same secret, file, repo) $\rightarrow$ single alert
+        \item \textbf{Severity Gating:} Only alert on \criticalbadge/\highbadge (configurable)
+        \item \textbf{Rate Limits:} Max 10 alerts/repo/hour (configurable)
+        \item \textbf{Circuit Breakers:} Pause alerts during known deployments (via webhook/calendar)
+    \end{itemize}
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPTER 4: ALERTING \& NOTIFICATIONS
+% ============================================================
+\section{Alerting \& Notifications}
+
+\subsection{4.1 Channel Overview (Settings $\rightarrow$ Integrations)}
+\begin{longtable}{>{\bfseries}p{2.5cm}p{3.5cm}p{10cm}}
+\toprule
+\textbf{Channel} & \textbf{Use Case} & \textbf{Setup} \\
+\midrule
+Slack & Team channels, real-time & OAuth install, channel per severity \\
+Microsoft Teams & Enterprise chat & OAuth, channel mapping \\
+Email & Stakeholders, digests & SMTP/OAuth, immediate + daily digest \\
+PagerDuty & On-call escalation & Events API v2, severity $\rightarrow$ urgency mapping \\
+Jira & Ticket tracking & OAuth, project mapping, bi-directional sync \\
+Webhook (Generic) & SIEM, custom & HMAC signed, JSON payload, retry logic \\
+Splunk & SIEM integration & HEC endpoint, index/sourcetype config \\
+\bottomrule
+\end{longtable}
+
+\subsection{4.2 Slack Integration (Recommended First)}
+\begin{enumerate}[leftmargin=*]
+    \item Settings $\rightarrow$ Integrations $\rightarrow$ Slack $\rightarrow$ Add
+    \item OAuth install to workspace, grant permissions
+    \item Map channels:
+    \begin{itemize}
+        \item \criticalbadge{} Critical $\rightarrow$ \#security-critical (immediate)
+        \item \highbadge{} High $\rightarrow$ \#security-alerts (immediate)
+        \item \mediumbadge{} Medium $\rightarrow$ \#security-alerts (batched 15min)
+        \item \lowbadge{} Low $\rightarrow$ \#security-digest (daily 8AM)
+    \end{itemize}
+    \item Customize message template (Jinja2):
+    \begin{lstlisting}[style=gitshield]
+{{ severity_emoji }} *{{ finding.severity|upper }}* in {{ finding.repo }}
+Type: {{ finding.type }} | File: {{ finding.file }}:{{ finding.line }}
+<{{ finding.url }}|View in GitShield>
+    \end{lstlisting}
+    \item Test: Click "Send Test Notification"
+\end{enumerate}
+
+\subsection{4.3 PagerDuty Escalation}
+\begin{enumerate}[leftmargin=*]
+    \item PagerDuty $\rightarrow$ Services $\rightarrow$ Add Service $\rightarrow$ Events API v2
+    \item Copy Integration Key $\rightarrow$ GitShield Settings $\rightarrow$ PagerDuty
+    \item Severity $\rightarrow$ Urgency mapping:
+    \begin{tabular}{lll}
+    \criticalbadge{} Critical & $\rightarrow$ & P1 (Immediate, pages on-call) \\
+    \highbadge{} High & $\rightarrow$ & P2 (15 min, pages on-call) \\
+    \mediumbadge{} Medium & $\rightarrow$ & P3 (1 hour, queues) \\
+    \lowbadge{} Low & $\rightarrow$ & P4 (4 hours, queues) \\
+    \end{tabular}
+    \item Escalation Policy: On-call $\rightarrow$ Team Lead (15min) $\rightarrow$ Manager (30min)
+\end{enumerate}
+
+\subsection{4.4 Jira Integration}
+\begin{enumerate}[leftmargin=*]
+    \item Jira $\rightarrow$ Apps $\rightarrow$ Manage Apps $\rightarrow$ GitShield (or OAuth in Settings)
+    \item Project: \texttt{SEC} (or your security project)
+    \item Field Mapping:
+    \begin{tabular}{ll}
+    Summary & \texttt{[GitShield] \{severity\} \{type\} in \{repo\}} \\
+    Description & Finding details + evidence links + remediation steps \\
+    Labels & \texttt{gitshield, auto-triage, \{severity\}} \\
+    Assignee & Auto-assign to component lead or leave unassigned \\
+    \end{tabular}
+    \item Status Sync: Jira "Done" $\leftrightarrow$ GitShield "Resolved"
+\end{enumerate}
+
+\subsection{4.5 Email \& Webhook}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Email:} Immediate for \criticalbadge/\highbadge, Daily digest (8AM) for all
+    \item \textbf{Webhook:} POST JSON to your SIEM (Splunk/Elastic/Datadog)
+    \begin{lstlisting}[style=gitshield]
+{
+  "finding_id": "fnd_abc123",
+  "severity": "critical",
+  "type": "aws_access_key",
+  "repo": "github-org/prod-api",
+  "file": "config/prod.yaml",
+  "line": 4,
+  "secret_hash": "sha256:abc123...",
+  "evidence_url": "https://gitshield.company.com/findings/fnd_abc123",
+  "detected_at": "2026-12-19T10:23:45Z"
+}
+    \end{lstlisting}
+    \item HMAC-SHA256 signature in \texttt{X-GitShield-Signature} header for verification
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPTER 5: PUSH PROTECTION
+% ============================================================
+\section{Push Protection}
+
+\subsection{5.1 Overview}
+Push Protection prevents secrets from entering your codebase at multiple layers:
+
+\begin{center}
+\begin{tabular}{>{\bfseries}p{3cm}p{4cm}p{8cm}}
+\toprule
+\textbf{Layer} & \textbf{Tool} & \textbf{When} \\
+\midrule
+Local & Pre-commit Hook & Before commit (developer machine) \\
+CI/CD & Pipeline Scan & On push, PR, schedule (build server) \\
+Server & Pre-receive Hook & At push (Git server, cannot bypass) \\
+Runtime & Auto-Remediation & Post-detection (auto-rotate/revoke) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{5.2 Pre-commit Hook (Developer Machine)}
+\begin{lstlisting}[style=gitshield]
+# Install
+gitshield install-hook
+
+# Output: Added pre-commit hook to .git/hooks/pre-commit
+
+# Developer experience:
+$ git commit -m "Update config"
+ERROR: AWS Access Key detected in config/prod.yaml:4
+       Run: gitshield scan --fix --file config/prod.yaml
+       Or: git commit --no-verify (audited bypass)
+</lstlisting>
+
+\subsection{5.3 CI/CD Pipeline Integration}
+
+\subsubsection{GitHub Actions}
+\begin{lstlisting}[style=gitshield,language=yaml]
+# .github/workflows/gitshield-scan.yml
+name: GitShield Scan
+on: [push, pull_request, schedule]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gitshield/scan-action@v2
+        with:
+          token: ${{ secrets.GITSHIELD_TOKEN }}
+          fail-on: critical,high
+          sarif: true
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: gitshield-results.sarif
+</lstlisting>
+
+\subsubsection{GitLab CI}
+\begin{lstlisting}[style=gitshield,language=yaml]
+# .gitlab-ci.yml
+gitshield_scan:
+  image: gitshield/cli:latest
+  script:
+    - gitshield scan --token $GITSHIELD_TOKEN --fail-on critical,high --sarif results.sarif
+  artifacts:
+    reports:
+      sast: results.sarif
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+</lstlisting>
+
+\subsubsection{Azure Pipelines}
+\begin{lstlisting}[style=gitshield,language=yaml]
+# azure-pipelines.yml
+- task: Bash@3
+  displayName: 'GitShield Scan'
+  inputs:
+    targetType: 'inline'
+    script: |
+      gitshield scan --token $(GITSHIELD_TOKEN) --fail-on critical,high --sarif results.sarif
+  env:
+    GITSHIELD_TOKEN: $(GITSHIELD_TOKEN)
+</lstlisting>
+
+\subsection{5.4 Pre-receive Hook (Server-Side, Cannot Bypass)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{GitHub Enterprise:} Settings $\rightarrow$ Hooks $\rightarrow$ Pre-receive $\rightarrow$ Upload \texttt{gitshield-pre-receive.tar.gz}
+    \item \textbf{GitLab Self-Hosted:} Place script in \texttt{/opt/gitlab/embedded/service/gitlab-shell/hooks/pre-receive.d/gitshield}
+    \item \textbf{Azure DevOps:} Branch Policies $\rightarrow$ Require Pre-receive Hook
+    \item \textbf{Effect:} Blocks push at server level. Developer cannot bypass with \texttt{--no-verify}.
+\end{itemize}
+
+\subsection{5.4 Auto-Remediation}
+Navigate: Settings $\rightarrow$ Security $\rightarrow$ Auto-Remediation
+
+\begin{tabular}{>{\bfseries}lp{11cm}}
+AWS Keys & Rotate via AWS STS $\rightarrow$ Revoke old, create new, update Secrets Manager \\
+GitHub Tokens & Revoke via GitHub API $\rightarrow$ Create new, update repo secrets \\
+Cloud Provider Keys & GCP/Azure/AWS specific rotation APIs \\
+Custom & Webhook endpoint for internal rotation logic \\
+\end{tabular}
+
+\textbf{Requirements:} Cloud credentials stored in GitShield Vault (AES-256-GCM encrypted). Audit trail records every rotation with before/after hashes.
+
+\newpage
+
+% ============================================================
+% CHAPTER 6: FINDINGS WORKFLOW
+% ============================================================
+\section{Findings Workflow}
+
+\subsection{6.1 Findings Dashboard (Monitoring $\rightarrow$ Findings)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Metric Bar:} 20 New | \criticalbadge{} 3 | \highbadge{} 7 | \mediumbadge{} 8 | \mediumbadge{} 2
+    \item \textbf{Toolbar:} Search (type, repo, file, secret), Severity Filter, Status Filter, Export CSV
+    \item \textbf{Table Columns:} ID, Severity Badge, Type, File:Line, Repo, Status, Detected, Actions
+    \item \textbf{Row Click:} Opens Detail Panel (right side)
+    \item \textbf{Bulk Actions:} Select rows $\rightarrow$ Change Status, Assign, Add Note, Export, Dismiss
+\end{itemize}
+
+\subsection{6.2 Search \& Filter Syntax}
+\begin{tabular}{>{\bfseries}lp{11cm}}
+\texttt{type:aws} & Filter by secret type \\
+\texttt{repo:prod-api} & Filter by repository \\
+\texttt{file:config/*} & Glob pattern on file path \\
+\texttt{severity:critical} & \criticalbadge{} Critical only \\
+\texttt{status:open} & Open findings only \\
+\texttt{assignee:me} & Assigned to current user \\
+\texttt{date:>7d} & Detected within 7 days \\
+\texttt{secret:AKIA} & Search in secret value (hashed) \\
+\end{tabular}
+
+\textbf{Saved Views:} Click star icon $\rightarrow$ Name view $\rightarrow$ Access from dropdown
+
+\subsection{6.3 Triage Process (Step-by-Step)}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Click finding row} $\rightarrow$ Detail panel opens
+    \item \textbf{Review Evidence Tab:}
+    \begin{itemize}
+        \item Code snippet with context (5 lines before/after)
+        \item Entropy score, ML confidence, regex matches
+        \item Git blame: author, commit, date
+        \item Commit history: when secret was added/modified
+    \end{itemize}
+    \item \textbf{Verify:} Real secret vs test data vs placeholder?
+    \item \textbf{Set Status:} \texttt{Open} $\rightarrow$ \texttt{Triaged} $\rightarrow$ \texttt{In Progress} $\rightarrow$ \texttt{Resolved} $\rightarrow$ \texttt{Dismissed}
+    \item \textbf{Assign:} Self or team member (dropdown)
+    \item \textbf{Add Notes:} Context for team (e.g., "False positive: test fixture")
+    \item \textbf{Link:} Create Jira ticket / PagerDuty incident / Link existing
+    \item \textbf{Save:} Auto-saves, timestamps recorded
+\end{enumerate}
+
+\subsection{6.4 Bulk Operations}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Selection:} Click checkbox, Shift+Click range, Ctrl+Click individual
+    \item \textbf{Select All Visible:} After filtering, click header checkbox
+    \item \textbf{Actions:}
+    \begin{itemize}
+        \item Change Status (bulk triage/dismiss)
+        \item Assign to user/team
+        \item Add Note (same note to all)
+        \item Export CSV (selected only)
+        \item Dismiss with reason
+    \end{itemize}
+    \item \textbf{Example:} Filter \texttt{file:test/*} $\rightarrow$ Select All $\rightarrow$ Dismiss $\rightarrow$ Reason: "Test Fixture"
+\end{itemize}
+
+\subsection{6.5 Finding Detail Tabs}
+\begin{longtable}{>{\bfseries}p{2.5cm}p{13cm}}
+\toprule
+\textbf{Tab} & \textbf{Content} \\
+\midrule
+Overview & Metadata: ID, severity, type, repo, file, line, detected, status, assignee \\
+Code & Snippet with syntax highlighting, context lines, secret highlighted (masked) \\
+Evidence & PCAP download, CloudTrail logs, Git blame, Commit history, Related findings \\
+Timeline & Detection $\rightarrow$ Triaged $\rightarrow$ Assigned $\rightarrow$ In Progress $\rightarrow$ Resolved \\
+Related & Same secret in other repos, Same repo other findings, Dark Web correlations \\
+\bottomrule
+\end{longtable}
+
+\subsection{6.6 Keyboard Shortcuts (Findings)}
+\begin{tabular}{>{\bfseries}lp{11cm}}
+\texttt{/} & Focus search \\
+\texttt{f} & Open filters \\
+\texttt{r} & Refresh \\
+\texttt{t} & Triaged selected \\
+\texttt{d} & Dismiss selected \\
+\texttt{a} & Assign selected \\
+\texttt{e} & Export selected CSV \\
+\texttt{?} & Show all shortcuts \\
+\end{tabular}
+
+\newpage
+
+% ============================================================
+% CHAPTER 7: ENTERPRISE DARK WEB \& THREAT TRACKING ⭐ NEW
+% ============================================================
+\section{Enterprise Dark Web \& Threat Tracking}
+
+\subsection{7.1 Dark Web Dashboard (Monitoring $\rightarrow$ Dark Web)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Stats Bar:} Total Alerts, Critical, Matched, New 24h, Actors Tracked
+    \item \textbf{Live Threat Feed:} Real-time IOCs from imported threat intelligence
+    \item \textbf{Alerts Table:} Provider, Alert ID, Type, Matched Finding, Confidence, Actions
+    \item \textbf{Correlate:} Match dark web alerts against findings and monitored users
+\end{itemize}
+
+\subsection{7.2 Importing Threat Intelligence}
+Navigate: Dark Web $\rightarrow$ Import Intel
+
+Supported formats:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{CSV:} Comma-separated values with headers (provider, alert\_id, indicator\_type, indicator\_value, confidence)
+    \item \textbf{MISP JSON:} MISP event or event list JSON
+    \item \textbf{STIX 2.1:} STIX 2.1 bundle or objects
+\end{itemize}
+
+Import wizard: Select format $\rightarrow$ Paste content $\rightarrow$ Preview $\rightarrow$ Import
+
+\subsection{7.3 Correlation Engine}
+Navigate: Dark Web $\rightarrow$ Correlate All
+
+Matches dark web alerts against:
+\begin{itemize}[leftmargin=*]
+    \item Email, GitHub username, domain, file hash, API key, password
+    \item Monitored users (identity match)
+    \item Findings (indicator match via file hash or evidence content)
+\end{itemize}
+
+Creates correlation records with reason (e.g., \texttt{identity\_match:user@example.com}).
+
+\subsection{7.4 Threat Actor Dossiers ⭐ NEW}
+Navigate: Dark Web $\rightarrow$ Click actor in table → Threat Actor Profile
+
+Each actor dossier includes:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Identity:} Name, aliases, confidence, motivation, origin
+    \item \textbf{MITRE ATT\&CK TTPs:} Technique tags (e.g., T1071, T1021, T1566)
+    \item \textbf{Infrastructure:} IP addresses, domains, C2 servers
+    \item \textbf{Victimology:} Targeted industries, regions, organizations
+    \item \textbf{Campaigns:} Linked attack campaigns with status
+    \item \textbf{IOCs:} Linked indicators of compromise
+\end{itemize}
+
+\subsection{7.5 IOC \& Campaign Tracking ⭐ NEW}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{IOCs (Indicators of Compromise):} Type, value, source, confidence, tags, first/last seen
+    \item \textbf{Campaigns:} Name, actor, status (active/closed), description, start/end dates
+    \item \textbf{Campaign Events:} Timeline of events within each campaign
+    \item \textbf{Actor-IOC Mapping:} Link IOCs to specific threat actors
+\end{itemize}
+
+\subsection{7.6 Watchlist: Track \& Untrack Attackers ⭐ NEW}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Track:} Add high-priority actors to watchlist. Tracked actors appear with "tracked" badge.
+    \item \textbf{Untrack:} Remove actors from watchlist.
+    \item \textbf{Filter:} View only tracked actors in the threat actor table.
+    \item \textbf{Persistence:} Watchlist state persists across sessions.
+\end{itemize}
+
+\subsection{7.7 Export: STIX, MISP, YARA, CSV ⭐ NEW}
+Navigate: Dark Web $\rightarrow$ Export
+
+\begin{tabular}{>{\bfseries}p{3cm}p{3cm}p{9cm}}
+\toprule
+\textbf{Format} & \textbf{Use Case} & \textbf{Description} \\
+\midrule
+CSV & Spreadsheet analysis & provider, alert\_id, indicator\_type, value, confidence, status \\
+STIX 2.1 & Threat intel sharing & STIX 2.1 bundle with indicator objects \\
+MISP JSON & MISP integration & MISP event format with attributes \\
+YARA & Malware detection & YARA rules matching indicator values \\
+\bottomrule
+\end{tabular}
+
+\newpage
+
+% ============================================================
+% CHAPTER 8: ADVANCED THREAT INTELLIGENCE ⭐ NEW
+% ============================================================
+\section{Advanced Threat Intelligence}
+
+\subsection{8.1 Threat Intelligence Feeds}
+Navigate: Dark Web $\rightarrow$ Threat Intel Feeds
+
+GitShield supports importing and managing threat intelligence from external sources:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{MISP:} Import MISP events and events lists
+    \item \textbf{STIX 2.1:} Import STIX 2.1 bundles and objects
+    \item \textbf{CSV:} Import comma-separated indicator lists
+    \item \textbf{Custom API:} Connect to custom threat intelligence providers
+\end{itemize}
+
+Each feed source includes:
+\begin{itemize}[leftmargin=*]
+    \item Provider type and API endpoint
+    \item Trust score (0-100)
+    \item Poll interval (how often to refresh)
+    \item Last polled / last success timestamps
+    \item Error tracking for failed fetches
+\end{itemize}
+
+\subsection{8.2 Threat Enrichment}
+Navigate: Dark Web $\rightarrow$ Threat Enrichment
+
+GitShield automatically enriches IOCs with data from 12+ external sources:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{WHOIS:} Registrar information, registration/expiration dates
+    \item \textbf{Passive DNS:} Historical DNS resolution records
+    \item \textbf{Malware Sandbox:} Analysis from Any.run, Hybrid Analysis
+    \item \textbf{AbuseIPDB:} IP reputation scores and categories
+    \item \textbf{URLhaus:} Malware distribution URLs
+    \item \textbf{Spamhaus:} Known spam and malware sources
+\end{itemize}
+
+Each enrichment includes confidence scoring and source attribution.
+
+\subsection{8.3 Actor Infrastructure}
+Navigate: Dark Web $\rightarrow$ Actor $\rightarrow$ Infrastructure
+
+Track attacker infrastructure components:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{C2 Servers:} Command and control servers
+    \item \textbf{Domains:} Malicious and phishing domains
+    \item \textbf{IP Addresses:} Known malicious IP addresses
+    \item \textbf{Registrars:} Domain registration providers
+    \item \textbf{ASNs:} Autonomous System Numbers
+    \item \textbf{Hosting Providers:} Bulletproof hosting services
+\end{itemize}
+
+Each infrastructure item tracks first/last seen, confidence, and source.
+
+\subsection{8.4 Actor Victimology}
+Navigate: Dark Web $\rightarrow$ Actor $\rightarrow$ Victimology
+
+Track which organizations, sectors, countries, and industries each actor targets:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Victim Type:} Organization, individual, sector, country
+    \item \textbf{Sector:} Technology, finance, government, healthcare, etc.
+    \item \textbf{Country:} Geographic targeting
+    \item \textbf{Impact Level:} Low, medium, high, critical
+    \item \textbf{Compromise Dates:} First and last compromise timestamps
+\end{itemize}
+
+\subsection{8.5 Campaign Targets}
+Navigate: Dark Web $\rightarrow$ Campaign $\rightarrow$ Targets
+
+Track which organizations each campaign targets:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Priority:} Low, medium, high, critical
+    \item \textbf{Status:} Targeted, compromised, remediated
+    \item \textbf{Sector/Countries:} Industry and geographic targeting
+\end{itemize}
+
+\subsection{8.6 MITRE ATT\&CK Mapping}
+Navigate: Dark Web $\rightarrow$ Actor $\rightarrow$ TTPs
+
+Map each actor to MITRE ATT\&CK techniques:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Technique ID \& Name:} Standard MITRE identifiers
+    \item \textbf{Tactic:} Initial Access, Credential Access, Lateral Movement, etc.
+    \item \textbf{Confidence:} Confidence in the attribution
+    \item \textbf{First/Last Seen:} When the TTP was observed
+\end{itemize}
+
+\subsection{8.7 Actor Relationships}
+Navigate: Dark Web $\rightarrow$ Actor $\rightarrow$ Relationships
+
+Map relationships between threat actors:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Relationship Types:} Collaboration, attribution, infrastructure sharing
+    \item \textbf{Confidence:} Confidence in the relationship
+    \item \textbf{First/Last Seen:} When the relationship was observed
+\end{itemize}
+
+\subsection{8.7 Actor Notes}
+Navigate: Dark Web $\rightarrow$ Actor $\rightarrow$ Notes
+
+Add analyst notes to actor dossiers:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Note Types:} Observation, hypothesis, confirmation
+    \item \textbf{Created By:} Analyst who created the note
+    \item \textbf{Timestamp:} When the note was created
+\end{itemize}
+
+\subsection{8.8 Threat Intel Reports}
+Navigate: Dark Web $\rightarrow$ Reports
+
+Generate comprehensive threat intelligence reports:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Report Types:} Executive summary, technical deep-dive, IOC summary
+    \item \textbf{Parameters:} Date range, actor filter, severity filter
+    \item \textbf{Export:} PDF for executives, JSON for automation
+\end{itemize}
+
+\subsection{8.9 Threat Intel Alerts}
+Navigate: Dark Web $\rightarrow$ Alerts
+
+Configure proactive alerting for threat intelligence events:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Alert Types:} New IOC, actor activity, campaign correlation
+    \item \textbf{Conditions:} Custom JSON-based conditions
+    \item \textbf{Severity:} Low, medium, high, critical
+    \item \textbf{History:} View past alert trigger events
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPTER 8: INCIDENT RESPONSE
+% ============================================================
+\section{Incident Response}
+
+\subsection{8.1 Creating Incidents (Operations $\rightarrow$ Incidents)}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{From Findings:} Select findings $\rightarrow$ Bulk Actions $\rightarrow$ Create Incident
+    \item \textbf{Manual:} Incidents $\rightarrow$ Create Incident
+    \item \textbf{Fields:}
+    \begin{tabular}{>{\bfseries}lp{11cm}}
+    Title & Descriptive: "AWS Key Leak in prod-api - Dec 2024" \\
+    Severity & \criticalbadge{} Critical / \highbadge{} High / \mediumbadge{} Medium \\
+    Type & Credential Leak / Supply Chain / Insider Threat / Vulnerability / Other \\
+    Assignee & Analyst or team \\
+    Linked Findings & Auto-populated from selection \\
+    Tags & \texttt{aws, credential-leak, prod, pii} \\
+    \end{tabular}
+\end{enumerate}
+
+\subsection{8.2 Incident Timeline \& Evidence}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Auto-Events:} Detection, Triaged, Assigned, Status Changes
+    \item \textbf{Manual Entries:} Analyst notes, Evidence Capture, Containment Actions
+    \item \textbf{Evidence Locker:} Drag-drop PCAPs, Memory Dumps, Logs, Screenshots
+    \item \textbf{Chain of Custody:} Each file $\rightarrow$ SHA256 hash + timestamp + analyst ID
+    \item \textbf{Export Evidence Package:} Tamper-evident ZIP with manifest (for legal/law enforcement)
+\end{itemize}
+
+\subsection{8.3 SLA Tracking (Operations $\rightarrow$ SLA \& Readiness)}
+\begin{longtable}{>{\bfseries}p{2.5cm}p{3.5cm}p{10cm}}
+\toprule
+\textbf{Severity} & \textbf{SLA} & \textbf{Escalation} \\
+\midrule
+\criticalbadge{} Critical & 1 hour & 30min $\rightarrow$ Team Lead $\rightarrow$ Manager \\
+\highbadge{} High & 4 hours & 2hr $\rightarrow$ Team Lead $\rightarrow$ Manager \\
+\mediumbadge{} Medium & 24 hours & 12hr $\rightarrow$ Team Lead \\
+\lowbadge{} Low & 72 hours & 48hr $\rightarrow$ Team Lead \\
+\bottomrule
+\end{longtable}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Dashboard:} MTTR Trend, SLA Breach Rate, On-Call Rotation
+    \item \textbf{Alerts:} 50\% $\rightarrow$ 75\% $\rightarrow$ 90\% of SLA elapsed
+    \item \textbf{Escalation:} Auto-notify escalation contact at each threshold
+\end{itemize}
+
+\subsection{8.4 Post-Incident Review (Operations $\rightarrow$ Post-Incident Review)}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Create PIR:} From Incident $\rightarrow$ Create Post-Incident Review
+    \item \textbf{Template:}
+    \begin{itemize}
+        \item What Happened? (Summary)
+        \item Root Cause (5 Whys Analysis)
+        \item Timeline (Key Events)
+        \item What Went Well?
+        \item What Didn't Go Well?
+        \item Action Items (Owner, Due Date, Status)
+    \end{itemize}
+    \item \textbf{Publish:} Export to Confluence/Notion/Google Docs
+    \item \textbf{Track:} Action items linked to Jira/GitHub Issues with due dates
+\end{enumerate}
+
+\newpage
+
+% ============================================================
+% CHAPTER 9: COMPLIANCE \& REPORTING
+% ============================================================
+\section{Compliance \& Reporting}
+
+\subsection{9.1 Framework Reports (Compliance $\rightarrow$ Generate Report)}
+\begin{longtable}{>{\bfseries}p{2.5cm}p{3.5cm}p{10cm}}
+\toprule
+\textbf{Framework} & \textbf{Controls} & \textbf{Key Requirements} \\
+\midrule
+GDPR & Art. 32, 33, 34 & Data protection by design, breach notification (72hr), DPIA \\
+SOC 2 & CC6.1, CC7.2, CC7.3 & Logical access, monitoring, incident response \\
+HIPAA & 164.308, 164.312 & Access control, audit controls, transmission security \\
+PCI DSS & Req 8, 10, 11, 12 & Identify/authenticate, audit trails, vulnerability mgmt \\
+ISO 27001 & A.9, A.12, A.16 & Access control, operations security, incident mgmt \\
+\bottomrule
+\end{longtable}
+
+\begin{enumerate}[leftmargin=*]
+    \item Select Framework $\rightarrow$ Date Range $\rightarrow$ Repositories
+    \item Report includes: Executive Summary, Findings Summary, Remediation Status, Evidence References, Control Mappings
+    \item Formats: PDF (executive), JSON (automation), STIX (threat intel sharing)
+    \item Schedule: Daily/Weekly/Monthly via Compliance $\rightarrow$ Schedule Reports
+\end{enumerate}
+
+\subsection{9.2 Evidence Packages (Compliance $\rightarrow$ Evidence Package)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Contents:} Findings, PCAPs, Logs, Chain of Custody, Analyst Notes, Timeline, Remediation Proof
+    \item \textbf{Integrity:} SHA256 Manifest, Tamper-evident ZIP, Digital Signature (cosign)
+    \item \textbf{Legal Hold:} Prevents deletion during investigation/audit
+    \item \textbf{Export:} For Auditors, Law Enforcement, Insurance, Board
+\end{itemize}
+
+\subsection{9.3 SBOM Generation (Evidence \& SBOM $\rightarrow$ Generate SBOM)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Format:} CycloneDX 1.5 (SPDX also supported)
+    \item \textbf{Components:} Dependencies, Licenses, Vulnerabilities (via OSV), Secrets Found
+    \item \textbf{Signing:} cosign keyless signing $\rightarrow$ SBOM attestation
+    \item \textbf{Upload:} GitHub Dependency Graph, Dependency Track, Internal Tracker
+\end{itemize}
+
+\subsection{9.4 Audit Trail (Administration $\rightarrow$ Audit Trail)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Immutable Log:} Every action - Login, Finding Triage, Setting Change, User Create/Delete, Report Generation, Token Rotation
+    \item \textbf{Filters:} User, Action, Resource, Date Range, Severity
+    \item \textbf{Export:} CSV/JSON for SOC2/ISO Auditors
+    \item \textbf{Retention:} 7 years default (configurable)
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPTER 10: SUPER ADMIN \& RBAC ⭐ UPDATED
+% ============================================================
+\section{Super Admin \& RBAC}
+
+\subsection{10.1 Accessing Super Admin}
+\begin{itemize}[leftmargin=*]
+    \item Requires \textbf{Super Admin} role
+    \item Navigate: User Menu $\rightarrow$ Super Admin Dashboard
+    \item Or direct: \texttt{/super-admin-dashboard}
+\end{itemize}
+
+\textbf{Note:} Admin role (level 2) can view users/roles/features/settings but \textbf{cannot} create, edit, delete, or rename accounts. Only Super Admin (level 3) has full account CRUD authority.
+
+\subsection{10.2 User Management ⭐ UPDATED}
+Navigate: Super Admin $\rightarrow$ Users \& Roles
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Create User:} Username, Name, Email, Role (Viewer/Analyst/Editor/Admin/API Service/Super Admin)
+    \item \textbf{Bulk Import:} CSV with columns: \texttt{username, name, email, role}
+    \item \textbf{Actions per User:}
+    \begin{itemize}
+        \item Edit (name, email, role, status, features, restrictions)
+        \item Rotate Token (generates new bearer token)
+        \item Offboard/Reactivate (retains history, excludes from scans)
+        \item Delete (hard delete - use with caution)
+    \end{itemize}
+    \item \textbf{Offboarded Users:} Retain findings history, excluded from active scans
+\end{enumerate}
+
+\subsection{10.3 Feature Grants \& Per-User Overrides ⭐ UPDATED}
+Navigate: Super Admin $\rightarrow$ Features \& Grants
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{38 Granular Features:}
+    \begin{tabular}{ll}
+    \texttt{dashboard.view} & \texttt{findings.view} / \texttt{findings.manage} \\
+    \texttt{scans.view} / \texttt{scans.manage} & \texttt{users.view} / \texttt{users.manage} \\
+    \texttt{compliance.view} / \texttt{compliance.manage} & \texttt{rbac.manage} \\
+    \texttt{settings.view} / \texttt{settings.manage} & \texttt{policy.view} / \texttt{policy.manage} \\
+    \texttt{attackpaths.view} / \texttt{attackpaths.manage} & \texttt{aspm.view} / \texttt{aspm.manage} \\
+    \texttt{enterprise.view} & \texttt{service:gitshield} / \texttt{service:monitor} \\
+    \end{tabular}
+    \item \textbf{Three States per User/Feature:}
+    \begin{itemize}
+        \item \texttt{Inherit} (from role default)
+        \item \texttt{Allow} (explicit grant)
+        \item \texttt{Deny} (explicit revoke)
+    \end{itemize}
+    \item \textbf{Example:} Contractor $\rightarrow$ Inherit Analyst defaults, Deny \texttt{findings.manage}, Deny \texttt{rbac.manage}
+\end{itemize}
+
+\subsection{10.4 Role Configuration ⭐ UPDATED}
+Navigate: Super Admin $\rightarrow$ Features \& Grants $\rightarrow$ Roles
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Built-in Roles:} Viewer, Analyst, Editor (alias), Admin, API Service, Super Admin
+    \item \textbf{Custom Roles:} Create "Auditor" = \texttt{dashboard.view} + \texttt{findings.view} + \texttt{audit.view} + \texttt{compliance.view} only
+    \item \textbf{Edit Role:} Modify default feature grants for all users with that role
+\end{itemize}
+
+\subsection{10.5 Registry \& Audit (Super Admin $\rightarrow$ Registry)}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Settings Registry:} All platform settings with version history
+    \item \textbf{Audit Log:} All admin actions (user CRUD, feature grants, role edits, settings changes)
+    \item \textbf{Export:} For compliance audits
+    \item \textbf{Immutable:} Cannot be deleted by any role
+\end{itemize}
+
+\newpage
+
+% ============================================================
+% CHAPTER 11: MONITOR WORKSPACE ⭐ NEW
+% ============================================================
+\section{Monitor Workspace}
+
+\subsection{11.1 Accessing Monitor}
+Navigate: \texttt{/monitor} or click "Monitor" workspace from workspace switcher.
+
+\subsection{11.2 Monitor Dashboard}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Stats Bar:} Total Findings, Critical, Dark Web Alerts, Avg Risk Score
+    \item \textbf{Recent Findings Table:} Severity, Finding, Repo, File, Rule, Status, First Seen
+    \item \textbf{Refresh:} Reload monitor data
+\end{itemize}
+
+\subsection{11.3 Running Leak Scans}
+\begin{enumerate}[leftmargin=*]
+    \item Click "New Scan" button
+    \item Configure: Entropy Threshold, ML Detection, Verify Credentials, External Scanners, Min Severity
+    \item Click "Run Scan"
+    \item View results in Recent Findings table
+\end{enumerate}
+
+\subsection{11.4 Monitor Settings (Admin Only)}
+Navigate: Monitor $\rightarrow$ Settings section
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Entropy Threshold:} Default 4.5 bits/char
+    \item \textbf{ML Detection:} Enabled/Disabled
+    \item \textbf{Verify Credentials:} Enabled/Disabled
+    \item \textbf{External Scanners:} Enabled/Disabled
+    \item \textbf{Min Severity for Alerts:} Low/Medium/High/Critical
+\end{itemize}
+
+\textbf{Note:} Only Admin and Super Admin roles can modify monitor settings.
+
+\newpage
+
+% ============================================================
+% CHAPTER 12: GSAI ASSISTANT
+% ============================================================
+\section{gsAI Assistant}
+
+\subsection{12.1 Overview}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Location:} Floating shield-and-sparkle button, bottom-right corner of every IRM/Analyst/Viewer dashboard
+    \item \textbf{Toggle:} Click the button or \texttt{Ctrl+Shift+A}; \texttt{Escape} closes the panel
+    \item \textbf{Two answer modes:} (1) \textbf{Platform knowledge} - answered instantly from a built-in, curated knowledge base (no network round-trip); (2) \textbf{Live data} - real numbers queried from your GitShield database through the same role-gated APIs the dashboards use
+    \item \textbf{Suggestion chips:} Eight one-click questions (five platform topics, three live-data) shown under the greeting
+\end{itemize}
+
+\subsection{12.2 Platform Knowledge (instant)}
+The knowledge base (\texttt{src/dashboard/static/gsai\_kb.js}, versioned with the code, 53 curated topics) covers:
+\begin{itemize}[leftmargin=*]
+    \item Architecture, tech stack, code structure and module map
+    \item Detection engines: regex rules, entropy analysis, ML detection, false-positive tuning, risk scoring, hash tracking
+    \item Workflows: monitored users, offboarding, incidents/campaigns, SLA/on-call, remediation, post-incident reviews
+    \item Integrations: SIEM (Splunk/Sentinel/Elastic/generic), Slack, Teams, Jira, ServiceNow, dark-web/MISP/STIX, GitHub webhooks
+    \item Operations: environment and YAML configuration, CLI, Docker/Kubernetes/Helm, CI/CD, push protection, exports, compliance (GDPR/SOC2/HIPAA), security model, troubleshooting
+\end{itemize}
+Examples: \texttt{"How does detection work?"}, \texttt{"Explain the architecture"}, \texttt{"How do I integrate SIEM?"}, \texttt{"Show env configuration"}, \texttt{"How do I deploy with Helm?"}
+
+\subsection{12.3 Live Data Questions}
+\begin{tabular}{>{\bfseries}lp{11cm}}
+\texttt{"How many findings?"} & Totals + severity breakdown from \texttt{/api/stats} \\
+\texttt{"How many critical findings?"} & Critical/high counts, most recent findings \\
+\texttt{"Recent leaks"} & Latest findings with severity and file location \\
+\texttt{"Scan stats"} & Repositories scanned, files, findings \\
+\end{tabular}
+Live answers require sign-in and respect your role: a Viewer token sees only Viewer-permitted data (the same 403s the UI enforces).
+
+\subsection{12.4 Honesty Guarantees}
+\begin{itemize}[leftmargin=*]
+    \item Platform answers come from a curated, version-controlled knowledge base - never improvised
+    \item Live answers come from your database via role-gated APIs - never simulated
+    \item gsAI informs and points you to the right workflow; it does \emph{not} silently execute actions (no unattended ticket creation, credential rotation, or report generation)
+    \item When ML or an external scanner is unavailable, the platform (and gsAI) says so instead of faking results
+\end{itemize}
+
+\subsection{12.5 Keyboard Shortcuts}
+\begin{tabular}{>{\bfseries}lp{11cm}}
+\texttt{Ctrl+Shift+A} & Toggle gsAI widget \\
+\texttt{Enter} (in input) & Send query \\
+\texttt{Escape} & Close widget \\
+\end{tabular}
+
+\newpage
+
+% ============================================================
+% CHAPTER 13: HOW GITSHIELD WORKS STEP-BY-STEP ⭐ NEW
+% ============================================================
+\section{How GitShield Platform Works}
+
+\subsection{13.1 Overview: End-to-End Data Leak Protection}
+GitShield is a self-hosted Insider Risk Management (IRM) and Data Leak Security Platform. It operates across three critical layers:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Prevention:} Block secrets before they enter code repositories via push protection, pre-commit hooks, and cloud scanning.
+    \item \textbf{Detection:} Continuously scan repositories, dark web, and public sources for exposed secrets and credentials.
+    \item \textbf{Response:} Triage findings, remediate exposed secrets, correlate with attacker intelligence, and generate compliance reports.
+\end{enumerate}
+
+\subsection{13.2 How Repositories Connect to GitShield}
+GitShield connects to your source control platforms to continuously scan for exposed secrets and sensitive information:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Step 1 - Connect Source Control:}
+    Navigate to Settings $\rightarrow$ Integrations $\rightarrow$ Setup Wizard. Select your platform (GitHub Enterprise, GitLab Cloud/Self-Hosted, or Azure DevOps).
+    
+    \item \textbf{Step 2 - Authenticate:}
+    Provide authentication credentials:
+    \begin{itemize}
+        \item \textbf{GitHub:} GitHub App ID and private key, or Personal Access Token with \texttt{repo}, \texttt{admin:org}, \texttt{admin:repo\_hook} scopes.
+        \item \textbf{GitLab:} Personal Access Token with \texttt{api}, \texttt{read\_repository}, \texttt{read\_user} scopes.
+        \item \textbf{Azure DevOps:} Personal Access Token with Code (Read), Project \& Team (Read) scopes.
+    \end{itemize}
+
+    \item \textbf{Step 3 - Repository Selection:}
+    Select repositories to monitor. Best practice: Start with production repos, exclude forks/archives/low-activity repos. You can select individual repos or use "Select All Visible" after filtering.
+
+    \item \textbf{Step 4 - Initial Scan:}
+    GitShield performs an initial full scan of all selected repositories. This may take several minutes depending on repository count and size.
+
+    \item \textbf{Step 5 - Continuous Monitoring:}
+    Once configured, GitShield continuously monitors for new commits, pull requests, and repository changes. New findings are detected within minutes of being pushed.
+\end{enumerate}
+
+\subsection{13.3 How to Secure Company Git Repo}
+To secure your company's Git repositories with GitShield:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Step 1 - Connect All Repositories:}
+    Add all company repositories to GitShield monitoring. Do not exclude production repos.
+    
+    \item \textbf{Step 2 - Enable Push Protection:}
+    Navigate to Settings $\rightarrow$ Security $\rightarrow$ Push Protection. Enable:
+    \begin{itemize}
+        \item Pre-commit hook (developers install locally)
+        \item CI/CD pipeline integration (scan on every push/PR)
+        \item Pre-receive hook (server-side enforcement for GitHub Enterprise/GitLab Self-Hosted)
+    \end{itemize}
+
+    \item \textbf{Step 3 - Configure Detection Settings:}
+    Navigate to Settings $\rightarrow$ Security:
+    \begin{itemize}
+        \item Set Entropy Threshold to 4.5 (adjust based on false positive rate)
+        \item Enable ML Detector for production repositories
+        \item Add custom regex patterns for organization-specific secrets (internal API keys, proprietary tokens)
+        \item Add allowlist entries for test fixtures and example configs
+    \end{itemize}
+
+    \item \textbf{Step 4 - Configure Alerting:}
+    Navigate to Settings $\rightarrow$ Integrations:
+    \begin{itemize}
+        \item Configure Slack/Teams for critical/high severity alerts
+        \item Configure Email for medium/low severity digests
+        \item Configure Webhook for SIEM integration
+    \end{itemize}
+
+    \item \textbf{Step 5 - Review Findings Daily:}
+    Check Findings dashboard daily. Triage critical/high findings immediately. Assign to security team members for remediation.
+\end{enumerate}
+
+\subsection{13.6 How to Protect Sensitive Employee Information from Threats/Attackers}
+GitShield protects employee information from exposure both inside company servers and externally on the public internet/dark web:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Step 1 - Scan All Repositories for Secrets:}
+    Run initial scan across all repositories to find exposed secrets including:
+    \begin{itemize}
+        \item Employee personal information (SSN, phone numbers, addresses)
+        \item Employee credentials (passwords, API keys, tokens)
+        \item Employee PII (Personally Identifiable Information)
+        \item Employee contracts, offers, tax documents
+    \end{itemize}
+
+    \item \textbf{Step 2 - Enable Dark Web Monitoring:}
+    Navigate to Dark Web $\rightarrow$ Import Intel. Import approved threat intelligence to correlate your employees' exposed information on dark web sites, paste sites, and forums.
+
+    \item \textbf{Step 3 - Set Up Watchlist for Key Employees:}
+    Add high-profile employees (executives, developers, security team) to the watchlist. GitShield will prioritize monitoring for their exposed information.
+
+    \item \textbf{Step 4 - Enable Push Protection:}
+    Prevent employees from accidentally pushing secrets to repositories. Force-push protection prevents bypass.
+
+    \item \textbf{Step 5 - Correlate Findings with Dark Web:}
+    Run correlation to match dark web alerts against your findings and monitored users. GitShield will show you if employee credentials found on dark web match findings in your repositories.
+\end{enumerate}
+
+\subsection{13.7 Protection Inside Company Server (Internal Protection)}
+GitShield provides defense-in-depth inside your company network:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Pre-commit Hook:} Developers install \texttt{gitshield install-hook} locally. Scans before commit, blocks if secrets found.
+    \item \textbf{CI/CD Pipeline Integration:} Scan on every push and pull request. Fails pipeline if secrets found.
+    \item \textbf{Pre-receive Hook:} Server-side enforcement for GitHub Enterprise/GitLab Self-Hosted. Cannot be bypassed by developers.
+    \item \textbf{Auto-Remediation:} Automatically rotate exposed credentials via cloud APIs (AWS, GCP, Azure, GitHub).
+    \item \textbf{RBAC Controls:} Role-based access control ensures only authorized users can view/manage findings.
+\end{itemize}
+
+\subsection{13.8 Protection Against Publicly Exposed/Dark Web Exposure}
+GitShield protects against external exposure:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Dark Web Monitoring:} Continuously monitors Tor onion services, paste sites, Telegram channels, GitHub Gists for exposed credentials.
+    \item \textbf{IOC Import:} Import threat intelligence from MISP, CSV, STIX 2.1 sources to correlate with your findings.
+    \item \textbf{Actor Tracking:} Track threat actors targeting your organization. View MITRE ATT\&CK TTPs, infrastructure, victimology.
+    \item \textbf{Campaign Tracking:} Track attack campaigns targeting your organization or industry.
+    \item \textbf{Watchlist:} Track high-priority threat actors. Get notified when new IOCs are detected.
+    \item \textbf{Export:} Export IOCs as STIX 2.1, MISP JSON, YARA rules, or CSV for SIEM/SOAR integration.
+\end{itemize}
+
+\subsection{13.9 Complete Workflow Example: Detecting and Responding to a Leaked Secret}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Step 1: Detection} - Developer accidentally pushes AWS secret key to repository. Push protection blocks push. Developer notified immediately.
+    \item \textbf{Step 2: Detection (if pushed)} - If push bypasses protection, GitShield scans repository within minutes, detects exposed secret, creates finding with CRITICAL severity.
+    \item \textbf{Step 3: Correlation} - Dark Web monitor correlates finding with dark web alerts. If credential found on paste site, severity escalated to CRITICAL.
+    \item \textbf{Step 4: Triage} - Analyst reviews finding, verifies credential is active, marks as "Triaged", assigns to security engineer.
+    \item \textbf{Step 5: Remediation} - Security engineer rotates exposed credential via AWS STS, revokes old key, creates new key, updates repository.
+    \item \textbf{Step 6: Verification} - Scan repository again to confirm secret removed. Mark finding as "Remediated".
+    \item \textbf{Step 7: Documentation} - Document incident in Post-Incident Review. Create audit trail entry. Export evidence package if needed for compliance.
+\end{enumerate}
+
+\newpage
+
+% ============================================================
+% CHAPTER 13: BEST PRACTICES \& OPERATIONAL GUIDES
+% ============================================================
+\section{Best Practices \& Operational Guides}
+
+\subsection{13.1 Detection Tuning Checklist}
+\begin{itemize}[leftmargin=*]
+    \item [ ] Run initial full scan on all repos
+    \item [ ] Review findings: categorize True Positive / False Positive
+    \item [ ] Add False Positive paths to Allowlist (test/fixtures, example configs)
+    \item [ ] Add org-specific Custom Regex patterns
+    \item [ ] Tune Entropy Threshold (start 4.5, adjust based on FP rate)
+    \item [ ] Enable ML Detector for production
+    \item [ ] Configure Severity Gating (alert only Critical/High)
+    \item [ ] Set up Suppression Rules (dedup, rate limits, circuit breakers)
+\end{itemize}
+
+\subsection{13.2 Alert Fatigue Prevention}
+\begin{itemize}[leftmargin=*]
+    \item Route \criticalbadge/\highbadge to Slack/PagerDuty (immediate)
+    \item Route \mediumbadge/\lowbadge to Email Digest (daily 8AM)
+    \item Use Jira for tracking (not Slack)
+    \item Enable Dedup + Rate Limits (10 alerts/repo/hour)
+    \item Configure Circuit Breakers for deployment windows
+    \item Weekly alert review: tune thresholds, add allowlist entries
+\end{itemize}
+
+\subsection{13.3 Incident Response Playbook}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Detect:} Alert fires $\rightarrow$ Auto-enrichment $\rightarrow$ Finding created
+    \item \textbf{Triage (15min):} Analyst claims $\rightarrow$ Reviews evidence $\rightarrow$ Sets status
+    \item \textbf{Contain (30min):} Rotate key $\rightarrow$ Revoke access $\rightarrow$ Update secrets
+    \item \textbf{Eradicate (1hr):} Scan all repos for same secret $\rightarrow$ Remediate
+    \item \textbf{Recover:} Verify remediation $\rightarrow$ Update monitoring
+    \item \textbf{Lessons Learned:} PIR within 48hrs $\rightarrow$ Action items with owners
+\end{enumerate}
+
+\subsection{13.4 GitShield CLI (gitshield)}
+\begin{lstlisting}[style=gitshield]
+# Install
+pip install gitshield-cli  # or: brew install gitshield
+
+# Auth
+gitshield auth login --token $GITSHIELD_TOKEN
+
+# Scan
+gitshield scan --repo myorg/myrepo --fail-on critical,high
+gitshield scan --file config/prod.yaml --fix  # Auto-remediate
+gitshield scan --dir ./src --sarif results.sarif
+
+# Findings
+gitshield findings list --repo myorg/myrepo --severity critical
+gitshield findings get fnd_abc123 --format json
+
+# Incidents
+gitshield incidents create --title "AWS Key Leak" --findings fnd_1,fnd_2
+gitshield incidents list --status open
+
+# Monitoring
+gitshield monitor repos add myorg/myrepo
+gitshield monitor scan --repo myorg/myrepo
+</lstlisting>
+
+\subsection{13.5 API Reference (Key Endpoints)}
+\begin{longtable}{>{\bfseries}p{3cm}p{3cm}p{10cm}}
+\toprule
+\textbf{Endpoint} & \textbf{Method} & \textbf{Description} \\
+\midrule
+/api/auth/login & POST & Token authentication \\
+/api/auth/me & GET & Current user info \\
+/api/findings & GET & List findings (filterable) \\
+/api/findings/{id} & GET & Finding details \\
+/api/findings & POST & Bulk actions (triage, dismiss) \\
+/api/incidents & GET/POST & List/Create incidents \\
+/api/scans & POST & Trigger scan \\
+/api/users & GET/POST & User management (Super Admin) \\
+/api/rbac/users & POST & Create user with grants (Super Admin) \\
+/api/rbac/users/{id} & PATCH/DELETE & Update/Delete user (Super Admin) \\
+/api/rbac/roles & GET & List roles \\
+/api/rbac/features & GET & List features/grants \\
+/api/dark-web/alerts & GET & List dark web alerts \\
+/api/dark-web/import & POST & Import threat intelligence \\
+/api/dark-web/export/csv & GET & Export dark web alerts as CSV \\
+/api/dark-web/export/stix & GET & Export as STIX 2.1 \\
+/api/dark-web/export/misp & GET & Export as MISP JSON \\
+/api/dark-web/export/yara & GET & Export as YARA rules \\
+/api/dark-web/mitre-techniques & GET/POST & MITRE ATT\&CK technique catalog \\
+/api/dark-web/attack-phases & GET/POST & Attack phase (kill chain) management \\
+/api/dark-web/campaign-phases & GET/POST & Campaign-phase linkage \\
+/api/dark-web/ioc-relationships & GET/POST & IOC relationship graph \\
+/api/dark-web/feed-sources & GET/POST & Threat feed source management \\
+/api/dark-web/feed-items & GET/POST & Individual IOC feed items \\
+/api/dark-web/attribution-scores & GET/POST & Actor confidence scoring \\
+/api/dark-web/hunting-queries & GET/POST & Saved threat hunting queries \\
+/api/dark-web/playbook-executions & GET/POST & Automated response playbooks \\
+/api/dark-web/landscape-metrics & GET/POST & Aggregated threat landscape metrics \\
+/api/dark-web/actor-infrastructure & GET/POST & Actor C2/domain/IP infrastructure \\
+/api/dark-web/actor-victims & GET/POST & Actor victimology tracking \\
+/api/dark-web/campaign-targets & GET/POST & Campaign targeting details \\
+/api/dark-web/threat-enrichment & GET/POST & IOC enrichment with 12+ sources \\
+/api/dark-web/threat-intel-feeds & GET/POST & Aggregated threat intel feeds \\
+/api/dark-web/actor-relationships & GET/POST & Actor-to-actor relationships \\
+/api/dark-web/actor-notes & GET/POST & Analyst notes per actor \\
+/api/dark-web/threat-intel-reports & GET & Threat intel reports \\
+/api/dark-web/threat-intel-alerts & GET/POST & Proactive alerting rules \\
+/api/dark-web/threat-intel-alert-events & GET & Alert trigger events \\
+/api/compliance/report & POST & Generate framework report \\
+\bottomrule
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% CHAPTER 14: TROUBLESHOOTING
+% ============================================================
+\section{Troubleshooting}
+
+\subsection{14.1 Common Issues}
+
+\begin{longtable}{>{\bfseries}p{4cm}p{12cm}}
+\toprule
+\textbf{Issue} & \textbf{Solution} \\
+\midrule
+"Invalid bearer token" & Check token expiration, regenerate in Super Admin $\rightarrow$ Users $\rightarrow$ Rotate Token \\
+SSO login fails & Verify IdP config (redirect URI, scopes), check GitShield logs \\
+GitHub App not syncing & Verify App permissions, private key format (PKCS8), App ID correct \\
+Pre-commit not blocking & Check .git/hooks/pre-commit exists, run \texttt{gitshield install-hook --force} \\
+CI/CD scan fails & Verify GITSHIELD\_TOKEN secret, check network egress to GitShield URL \\
+Slack notifications not sending & Re-install Slack app, check channel permissions, test with "Send Test" \\
+PagerDuty not paging & Verify Integration Key, check Escalation Policy, check service urgency mapping \\
+Jira tickets not creating & Check OAuth permissions, project exists, field mappings valid \\
+High false positives & Add paths to Allowlist, increase Entropy Threshold, add Custom Regex for known patterns \\
+Scan taking too long & Exclude large binary files, increase timeout, use incremental scan mode \\
+Cannot create/edit/delete users & Only Super Admin can manage user accounts. Admin role is view-only for users. \\
+\bottomrule
+\end{longtable}
+
+\subsection{14.2 Log Access}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Application Logs:} Settings $\rightarrow$ System $\rightarrow$ Logs (last 10,000 lines)
+    \item \textbf{Scan Logs:} Findings $\rightarrow$ Click finding $\rightarrow$ Evidence $\rightarrow$ Scan Log
+    \item \textbf{API Logs:} Settings $\rightarrow$ System $\rightarrow$ API Access Logs
+    \item \textbf{Export:} All logs downloadable as JSON/CSV
+\end{itemize}
+
+\subsection{14.3 Support Channels}
+\begin{tabular}{>{\bfseries}lp{11cm}}
+Documentation & \texttt{https://docs.gitshield.io} \\
+API Reference & \texttt{https://api.gitshield.io/docs} \\
+Community & \texttt{https://discord.gg/gitshield} \\
+Email Support & \texttt{support@gitshield.io} (Enterprise: 4hr SLA) \\
+Status Page & \texttt{https://status.gitshield.io} \\
+Security Issues & \texttt{security@gitshield.io} (PGP: \texttt{0xABCD1234}) \\
+\end{tabular}
+
+\newpage
+
+% ============================================================
+% APPENDIX A: KEYBOARD SHORTCUTS MASTER LIST
+% ============================================================
+\section*{Appendix A: Keyboard Shortcuts Master List}
+\addcontentsline{toc}{section}{Appendix A: Keyboard Shortcuts}
+
+\begin{longtable}{>{\bfseries}p{3.5cm}p{12cm}}
+\toprule
+\textbf{Shortcut} & \textbf{Action} \\
+\midrule
+\texttt{Ctrl+K} & Global Search \\
+\texttt{Ctrl+Shift+A} & Toggle gsAI \\
+\texttt{/} & Focus Search (Findings) \\
+\texttt{f} & Open Filters \\
+\texttt{r} & Refresh Current View \\
+\texttt{t} & Triaged Selected \\
+\texttt{d} & Dismiss Selected \\
+\texttt{a} & Assign Selected \\
+\texttt{e} & Export Selected CSV \\
+\texttt{?} & Show Shortcuts Help \\
+\texttt{Escape} & Close Modal/gsAI \\
+\texttt{Ctrl+Click} & Multi-select Rows \\
+\texttt{Shift+Click} & Range Select Rows \\
+\bottomrule
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% APPENDIX B: SEVERITY DEFINITIONS
+% ============================================================
+\section*{Appendix B: Severity Definitions}
+\addcontentsline{toc}{section}{Appendix B: Severity Definitions}
+
+\begin{longtable}{>{\bfseries}p{2cm}p{3cm}p{11cm}}
+\toprule
+\textbf{Severity} & \textbf{SLA} & \textbf{Definition} \\
+\midrule
+\criticalbadge{} Critical & 1 hour & Active exploitation risk: Valid production credentials, exposed PII, active C2 communication, ransomware indicators \\
+\highbadge{} High & 4 hours & High-value secrets: Cloud provider keys, database passwords, payment tokens, unencrypted private keys \\
+\mediumbadge{} Medium & 24 hours & Internal tokens, development credentials, config with secrets, exposed internal endpoints \\
+\lowbadge{} Low & 72 hours & Test fixtures, placeholder values, expired/revoked keys, informational findings \\
+\infobadge{} Info & None & Coverage gaps, configuration drift, policy violations without direct secret exposure \\
+\bottomrule
+\end{longtable}
+
+\newpage
+
+% ============================================================
+% APPENDIX C: SECRET TYPES REFERENCE
+% ============================================================
+\section*{Appendix C: Built-in Secret Types (200+ Patterns)}
+\addcontentsline{toc}{section}{Appendix C: Secret Types Reference}
+
+\begin{multicols}{2}
+\begin{itemize}[leftmargin=*]
+    \item AWS Access Key / Secret Key
+    \item AWS Session Token
+    \item GitHub Personal Access Token
+    \item GitHub OAuth Token
+    \item GitHub App Private Key
+    \item GitLab Personal Access Token
+    \item Azure DevOps PAT
+    \item Bitbucket App Password
+    \item Slack Bot/User Token
+\end{itemize}
+\end{multicols}
+
+\end{document}
