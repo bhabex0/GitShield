@@ -897,8 +897,15 @@
     var sidebar = byId('sidebar');
     var overlay = byId('sidebarOverlay');
     if (sidebar) sidebar.classList.toggle('open');
-    if (overlay) overlay.classList.toggle('open');
+    // The overlay CSS contract is hidden-based (.sidebar-overlay:hidden in
+    // the markup + :not(.hidden){display:block}) - toggling a nonexistent
+    // 'open' class left the full-screen blur veil permanently ON.
+    if (overlay) overlay.classList.toggle('hidden', !(sidebar && sidebar.classList.contains('open')));
   }
+  // The markup calls toggleSidebar() from inline onclick handlers (overlay,
+  // both hamburger buttons) - expose it or those handlers throw ReferenceError
+  // and the id-less drawer button never worked at all.
+  window.toggleSidebar = toggleSidebar;
 
   function toggleNotifications() {
     var panel = byId('notificationsPanel') || byId('notificationsDropdown');
@@ -1585,13 +1592,9 @@
       });
     });
 
-    // Sidebar toggle
-    var sidebarToggle = byId('sidebarToggle');
-    if (sidebarToggle) sidebarToggle.addEventListener('click', toggleSidebar);
-
-    // Sidebar overlay
-    var sidebarOverlay = byId('sidebarOverlay');
-    if (sidebarOverlay) sidebarOverlay.addEventListener('click', toggleSidebar);
+    // Sidebar toggle + overlay are wired via their inline onclick handlers
+    // (window.toggleSidebar) - extra listeners here double-fired them
+    // (open+close = net no-op), same pattern as the notification bell fix.
 
     // Theme toggle
     var themeToggle = byId('themeToggle');

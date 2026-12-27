@@ -589,7 +589,9 @@
     var overlay = byId('sidebarOverlay');
     if (!sidebar) return;
     var open = sidebar.classList.toggle('open');
-    if (overlay) overlay.classList.toggle('open', open);
+    // hidden-based CSS contract (matches :not(.hidden){display:block}) -
+    // the old 'open' toggle left the blur veil permanently visible
+    if (overlay) overlay.classList.toggle('hidden', !open);
     var toggles = $$('.sidebar-toggle');
     toggles.forEach(function (t) { t.setAttribute('aria-expanded', open ? 'true' : 'false'); });
   }
