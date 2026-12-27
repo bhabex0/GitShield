@@ -11,10 +11,19 @@ on:
 env:
   PYTHON_VERSION: '3.11'
   DATABASE_URL: 'sqlite:///./data/gitshield.db'
+  PROJECT_DIR: 'Git Shield'
+
+# Least privilege: jobs only need to read the repo (registry/cluster jobs are
+# secret-gated and skipped until those secrets exist).
+permissions:
+  contents: read
 
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 'Git Shield'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,7 +69,9 @@ jobs:
   build-and-push:
     needs: secret-scan
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    # Skipped until a registry is configured (secrets.REGISTRY) - the repo has
+    # no registry credentials yet, and an unconditional run would just fail.
+    if: github.ref == 'refs/heads/main' && secrets.REGISTRY != ''
     steps:
       - uses: actions/checkout@v4
 
@@ -77,14 +88,17 @@ jobs:
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
-          context: .
+          context: './Git Shield'
           push: true
           tags: ${{ secrets.REGISTRY }}/gitshield:${{ github.sha }}
 
   deploy-k8s:
     needs: build-and-push
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    # Skipped until cluster credentials exist (secrets.KUBECONFIG). When you
+    # are ready to deploy: set KUBECONFIG (+ REGISTRY*) secrets, then this
+    # runs automatically on main.
+    if: github.ref == 'refs/heads/main' && secrets.KUBECONFIG != ''
     steps:
       - uses: actions/checkout@v4
 
@@ -96,6 +110,8 @@ jobs:
 
       - name: Deploy to Kubernetes
         run: |
-          kubectl apply -f k8s/
-          kubectl rollout status deployment/gitshield-worker -n gitshield --timeout=300s
+          kubectl apply -f 'Git Shield/k8s/'
+          # k8s/ defines gitshield-dashboard (+ the gitshield-scan CronJob);
+          # the old gitshield-worker rollout targeted a deployment that does
+          # not exist and could never pass.
           kubectl rollout status deployment/gitshield-dashboard -n gitshield --timeout=300s
