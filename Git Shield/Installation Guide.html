@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitShield Installation Guide</title>
+  <style>
+    :root{--bg:#0f1117;--card:#181b24;--soft:#1e2230;--text:#e8eaed;--muted:#9aa0a6;--border:#2d3348;--accent:#14b8a6;--accent2:#3b82f6;}
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
+    .wrap{max-width:980px;margin:0 auto;padding:28px 20px 48px}
+    .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+    .brand{font-size:13px;color:var(--accent);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+    h1{margin:6px 0 6px;font-size:32px;line-height:1.2} .sub{color:var(--muted);margin:0}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{display:inline-flex;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--soft);color:var(--text);text-decoration:none;font-size:13px;font-weight:600}
+    .btn.primary{background:var(--accent);color:#052e2b;border-color:var(--accent)}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px}
+    h2{margin:28px 0 10px;font-size:22px} h3{margin:20px 0 8px;font-size:17px} p{margin:10px 0;color:#d7dbe3}
+    ul,ol{margin:10px 0 10px 22px;padding:0} li{margin:6px 0;color:#d7dbe3}
+    code{background:#11141c;border:1px solid #2a2f42;padding:1px 5px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.92em}
+    pre{background:#0b0d13;border:1px solid #2a2f42;border-radius:10px;padding:14px;overflow:auto;margin:12px 0}
+    pre code{background:none;border:none;padding:0;color:#dbe7ff}
+    blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid var(--accent);background:#121722;color:#d7dbe3;border-radius:6px}
+    .footer{margin-top:18px;color:var(--muted);font-size:12px}
+    @media (max-width:700px){.wrap{padding:18px 14px 32px} h1{font-size:26px} .card{padding:16px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="brand">GitShield Documentation</div>
+        <h1>Installation Guide</h1>
+        <p class="sub">Local, Docker, and production setup for GitShield.</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/">Home</a>
+        <a class="btn" href="/guide">User Guide</a>
+        <a class="btn primary" href="/login">Login</a>
+      </div>
+    </div>
+    <div class="card">
+      <h1>GitShield Installation Guide</h1>
+<p>This guide covers local, Docker, and production-style installation for GitShield.</p>
+<h2>1. Prerequisites</h2>
+<ul>
+<li><strong>Python 3.11+</strong> (recommended)</li>
+<li><strong>pip</strong> and virtual environment support</li>
+<li><strong>Git</strong></li>
+<li>A <strong>GitHub Personal Access Token</strong> (fine-grained, read access to repos you monitor) for real scans</li>
+<li>Optional: <strong>Docker / Docker Compose</strong> for container deployment</li>
+<li>Optional: <strong>PostgreSQL</strong> for production (SQLite works for local/dev)</li>
+</ul>
+<h2>2. Quick Local Install (Windows / Linux / macOS)</h2>
+<h3>2.1 Clone and enter project</h3>
+<pre><code class="lang-bash">git clone https://github.com/bhabex0/GitShield.git
+cd GitShield</code></pre>
+<h3>2.2 Create and activate virtual environment</h3>
+<p><strong>Windows (PowerShell):</strong></p>
+<pre><code class="lang-powershell">python -m venv .venv
+.\.venv\Scripts\Activate.ps1</code></pre>
+<p><strong>Linux/macOS:</strong></p>
+<pre><code class="lang-bash">python -m venv .venv
+source .venv/bin/activate</code></pre>
+<h3>2.3 Install dependencies</h3>
+<pre><code class="lang-bash">pip install -r requirements.txt</code></pre>
+<h3>2.4 Configure environment</h3>
+<pre><code class="lang-bash"># Windows PowerShell
+Copy-Item .env.example .env
+
+# Linux/macOS
+cp .env.example .env</code></pre>
+<p>Edit <code>.env</code> and set at minimum:</p>
+<ul>
+<li><code>GITHUB_TOKEN=</code> your GitHub token (for real GitHub scans)</li>
+<li><code>DEMO_MODE=true</code> (optional, for local demo without real integrations)</li>
+<li><code>DASHBOARD_HOST=127.0.0.1</code></li>
+<li><code>DASHBOARD_PORT=8080</code></li>
+</ul>
+<blockquote>Never commit <code>.env</code> or real tokens.</blockquote>
+<h2>3. Initialize Database</h2>
+<pre><code class="lang-bash"># Recommended
+make init
+
+# Or direct
+python -m src.main --init-db --config src/config.example.yaml</code></pre>
+<p>For default local setup, GitShield uses SQLite (<code>data/gitshield.db</code>) unless configured otherwise.</p>
+<h2>4. Run GitShield</h2>
+<h3>4.1 Start dashboard/server</h3>
+<pre><code class="lang-bash">python start_server.py</code></pre>
+<p>Open:</p>
+<ul>
+<li>Homepage: <code>http://localhost:8080/</code></li>
+<li>Login: <code>http://localhost:8080/login</code></li>
+<li>IRM Dashboard: <code>http://localhost:8080/IRM-dashboard</code></li>
+<li>Analyst Dashboard: <code>http://localhost:8080/Analyst-dashboard</code></li>
+<li>Viewer Dashboard: <code>http://localhost:8080/viewer-dashboard</code></li>
+<li>Super Admin Dashboard: <code>http://localhost:8080/super-admin-dashboard</code></li>
+<li>Monitor Dashboard: <code>http://localhost:8080/monitor</code></li>
+<li>User Guide: <code>http://localhost:8080/guide</code></li>
+</ul>
+<h3>4.2 Demo login tokens (local/demo mode)</h3>
+<ul>
+<li><code>irm-super-admin-token</code> (Super Admin)</li>
+<li><code>irm-admin-token</code> (Admin)</li>
+<li><code>irm-analyst-token</code> (Analyst)</li>
+<li><code>irm-viewer-token</code> (Viewer)</li>
+</ul>
+<h2>5. Run a Scan</h2>
+<h3>Demo scan (no GitHub token required)</h3>
+<pre><code class="lang-bash">python -m src.main --demo --config src/config.example.yaml</code></pre>
+<h3>Real scan</h3>
+<pre><code class="lang-bash">python -m src.main --scan --config src/config.example.yaml</code></pre>
+<h2>6. Docker Installation</h2>
+<h3>6.1 Docker Compose (recommended)</h3>
+<pre><code class="lang-bash"># Copy env first
+cp .env.example .env
+# Edit .env
+
+# Start
+docker compose up -d --build</code></pre>
+<p>Check logs:</p>
+<pre><code class="lang-bash">docker compose logs -f</code></pre>
+<p>Stop:</p>
+<pre><code class="lang-bash">docker compose down</code></pre>
+<h3>6.2 Docker only</h3>
+<pre><code class="lang-bash">docker build -t gitshield .
+docker run --env-file .env -p 8080:8080 gitshield</code></pre>
+<h2>7. Production Notes</h2>
+<ul>
+<li>Set strong secrets (<code>JWT_SECRET</code>, tokens, DB credentials).</li>
+<li>Use PostgreSQL for production.</li>
+<li>Run behind HTTPS (reverse proxy / ingress).</li>
+<li>Set <code>DEMO_MODE=false</code> in production.</li>
+<li>Restrict CORS/origins and dashboard exposure.</li>
+<li>Configure SMTP/Slack/Teams/webhook credentials only via environment/secret manager.</li>
+<li>Enable backups for DB and audit logs.</li>
+</ul>
+<h2>8. Kubernetes / Helm (Optional)</h2>
+<p>Project includes <code>k8s/</code> and <code>helm/</code> assets.</p>
+<p>Typical flow:</p>
+<pre><code class="lang-bash"># Review values/config first
+# then deploy with your cluster tooling
+kubectl apply -f k8s/
+# or
+helm install gitshield ./helm</code></pre>
+<p>Adjust image, secrets, ingress, and storage for your environment before deploying.</p>
+<h2>9. Troubleshooting</h2>
+<h3>Port already in use</h3>
+<ul>
+<li>Change <code>DASHBOARD_PORT</code> in <code>.env</code>, or stop the process using port 8080.</li>
+</ul>
+<h3><code>ModuleNotFoundError</code></h3>
+<ul>
+<li>Ensure venv is activated and run <code>pip install -r requirements.txt</code>.</li>
+</ul>
+<h3>GitHub API rate limit / auth errors</h3>
+<ul>
+<li>Verify <code>GITHUB_TOKEN</code> is valid and has required read permissions.</li>
+<li>Wait for rate limit reset or use a token with adequate quota.</li>
+</ul>
+<h3>DB errors on startup</h3>
+<ul>
+<li>Run DB init/migrations as needed.</li>
+<li>For local reset (dev only), back up and recreate <code>data/gitshield.db</code>.</li>
+</ul>
+<h3>Dashboard loads but APIs fail</h3>
+<ul>
+<li>Check server console logs.</li>
+<li>Confirm <code>.env</code> is loaded and server started from project root.</li>
+<li>Verify token/auth header for protected endpoints.</li>
+</ul>
+<h2>10. Useful Commands</h2>
+<pre><code class="lang-bash"># Start server
+python start_server.py
+
+# Initialize DB
+python -m src.main --init-db --config src/config.example.yaml
+
+# Demo scan
+python -m src.main --demo --config src/config.example.yaml
+
+# Real scan
+python -m src.main --scan --config src/config.example.yaml</code></pre>
+<h2>11. Security Reminder</h2>
+<ul>
+<li>Do not store real secrets in git.</li>
+<li>Use demo tokens only in local/dev.</li>
+<li>Rotate tokens/credentials regularly.</li>
+</ul>
+      <div class="footer">GitShield Installation Guide ? For local/dev use demo tokens only.</div>
+    </div>
+  </div>
+</body>
+</html>
