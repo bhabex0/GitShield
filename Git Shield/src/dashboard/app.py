@@ -296,6 +296,16 @@ if REACT_DIST_DIR.exists():
     app.mount("/assets", StaticFiles(directory=str(REACT_DIST_DIR / "assets")), name="react-assets")
 
 
+@app.get("/favicon.svg", include_in_schema=False)
+async def favicon_svg():
+    """Vite public/favicon.svg - the React shell's <link rel=icon> referenced
+    it but only /assets was mounted, so every /app load logged a 404."""
+    page = REACT_DIST_DIR / "favicon.svg"
+    if page.exists():
+        return FileResponse(page, media_type="image/svg+xml")
+    raise HTTPException(status_code=404, detail="favicon.svg not built")
+
+
 @app.get("/react", response_class=HTMLResponse)
 async def react_frontend():
     """Mounted React (Vite) frontend — alternative dashboard UI."""

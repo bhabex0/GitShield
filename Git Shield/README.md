@@ -279,6 +279,7 @@ The FastAPI dashboard provides:
 14. **Post-Incident Reviews** - Document lessons learned
 15. **gsAI Assistant** - Instant platform-knowledge answers + live-data Q&A (floating widget, `Ctrl+Shift+A`)
 16. **Super Admin Control Plane** - Users/roles/feature grants, service registry, gateway URLs, workspace hub (`/super-admin-dashboard`)
+17. **Threat Popups** - Live finding/attack notifications on every dashboard (IRM/Analyst/Viewer, Super Admin, Monitor, React app): transparent green terminal-style toasts, severity-framed (`[!!] ATTACK DETECTED` for critical), 5-second auto-dismiss
 
 ## Architecture
 

@@ -11,6 +11,9 @@
   </head>
   <body class="h-full bg-dark-bg text-dark-text antialiased">
     <div id="root" class="h-full"></div>
+    <!-- Live threat popups: framework-agnostic module from the shared static
+         tree (same origin, same localStorage token keys as the React app). -->
+    <script src="/static/threat_popups.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
