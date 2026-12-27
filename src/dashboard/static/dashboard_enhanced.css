@@ -1637,6 +1637,8 @@ tr:hover td { background: var(--bg-hover); }
 
 .sa-footer-copy { font-size: 10px; color: var(--text-secondary); }
 .sa-footer-dev { font-size: 9.5px; color: var(--text-muted); margin-top: 2px; }
+/* compact footer chips - the footer link row should read small */
+.sa-footer-links .sa-btn { height: 20px; padding: 0 8px; font-size: 9.5px; border-radius: 6px; }
 
 .sa-footer-links {
   display: flex;
