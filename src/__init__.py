@@ -1,1 +1,0 @@
-"""GitShield MVP package."""

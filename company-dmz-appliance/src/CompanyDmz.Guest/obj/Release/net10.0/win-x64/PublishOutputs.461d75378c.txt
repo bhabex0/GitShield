@@ -1,3 +1,0 @@
-C:\Users\bhabe\Documents\PROJECTS\company-dmz-appliance\artifacts\payload\win-x64\CompanyDmz.Guest.pdb
-C:\Users\bhabe\Documents\PROJECTS\company-dmz-appliance\artifacts\payload\win-x64\aspnetcorev2_inprocess.dll
-C:\Users\bhabe\Documents\PROJECTS\company-dmz-appliance\artifacts\payload\win-x64\CompanyDmz.Guest.exe
