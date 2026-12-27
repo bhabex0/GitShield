@@ -1722,7 +1722,11 @@
         <!-- gsAI Assistant Widget -->
         <div id="gsai-widget" class="gsai-widget" role="dialog" aria-label="gsAI Assistant">
             <button class="gsai-toggle" onclick="toggleGsAI()" aria-label="Toggle gsAI" aria-expanded="false">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 12.5l5.18-6.38L12 2z"></path></svg>
+                <!-- gsAI brand mark: GitShield shield x AI sparkle -->
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2.8l6.8 2.7v4.9c0 4.4-2.9 7.6-6.8 9.7-3.9-2.1-6.8-5.3-6.8-9.7V5.5l6.8-2.7z"></path>
+                    <path fill="currentColor" stroke="none" d="M12 8.2c.23 1.43.61 2.33 1.24 2.96.63.63 1.53 1.02 2.96 1.24-1.43.23-2.33.61-2.96 1.24-.63.63-1.02 1.53-1.24 2.96-.23-1.43-.61-2.33-1.24-2.96-.63-.63-1.53-1.02-2.96-1.24 1.43-.23 2.33-.61 2.96-1.24.63-.63 1.02-1.53 1.24-2.96z"></path>
+                </svg>
             </button>
             <div class="gsai-panel hidden" id="gsaiPanel" role="document">
                 <div class="gsai-header">
@@ -1731,7 +1735,12 @@
                 </div>
                 <div class="gsai-messages" id="gsaiMessages" role="log" aria-live="polite">
                     <div class="gsai-message gsai-bot">
-                        <div class="gsai-avatar">🤖</div>
+                        <div class="gsai-avatar gsai-avatar-bot" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2.8l6.8 2.7v4.9c0 4.4-2.9 7.6-6.8 9.7-3.9-2.1-6.8-5.3-6.8-9.7V5.5l6.8-2.7z"></path>
+                                <path fill="currentColor" stroke="none" d="M12 8.2c.23 1.43.61 2.33 1.24 2.96.63.63 1.53 1.02 2.96 1.24-1.43.23-2.33.61-2.96 1.24-.63.63-1.02 1.53-1.24 2.96-.23-1.43-.61-2.33-1.24-2.96-.63-.63-1.53-1.02-2.96-1.24 1.43-.23 2.33-.61 2.96-1.24.63-.63 1.02-1.53 1.24-2.96z"></path>
+                            </svg>
+                        </div>
                         <div class="gsai-text">Hi! I'm gsAI — I know the GitShield platform inside out (architecture, code, detection, integrations, config, deployment) <b>and</b> your live data (findings, scans, posture). Ask me anything.</div>
                     </div>
                 </div>

@@ -1431,14 +1431,20 @@
     }
   };
 
+  // gsAI brand mark (shield x sparkle) + user icon - static SVG strings,
+  // never user input, safe for innerHTML.
+  var GSAI_MARK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l6.8 2.7v4.9c0 4.4-2.9 7.6-6.8 9.7-3.9-2.1-6.8-5.3-6.8-9.7V5.5l6.8-2.7z"></path><path fill="currentColor" stroke="none" d="M12 8.2c.23 1.43.61 2.33 1.24 2.96.63.63 1.53 1.02 2.96 1.24-1.43.23-2.33.61-2.96 1.24-.63.63-1.02 1.53-1.24 2.96-.23-1.43-.61-2.33-1.24-2.96-.63-.63-1.53-1.02-2.96-1.24 1.43-.23 2.33-.61 2.96-1.24.63-.63 1.02-1.53 1.24-2.96z"></path></svg>';
+  var GSAI_USER_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>';
+
   function appendGsAIMessage(text, kind) {
     var messages = byId('gsaiMessages');
     if (!messages) return;
     var row = document.createElement('div');
     row.className = 'gsai-message ' + (kind === 'user' ? 'gsai-user' : 'gsai-bot');
     var avatar = document.createElement('div');
-    avatar.className = 'gsai-avatar';
-    avatar.textContent = kind === 'user' ? '👤' : '🤖';
+    avatar.className = 'gsai-avatar ' + (kind === 'user' ? 'gsai-avatar-user' : 'gsai-avatar-bot');
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.innerHTML = kind === 'user' ? GSAI_USER_SVG : GSAI_MARK_SVG;
     var body = document.createElement('div');
     body.className = 'gsai-text';
     body.textContent = text;
