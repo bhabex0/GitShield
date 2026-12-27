@@ -120,12 +120,9 @@ ignore_missing_imports = true
 module = "sklearn*"
 ignore_missing_imports = true
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = "test_*.py"
-python_classes = "Test*"
-python_functions = "test_*"
-addopts = "-v --tb=short --cov=src --cov-report=term-missing --cov-fail-under=90"
+# NOTE: pytest configuration lives in pytest.ini (single source of truth,
+# consolidated 2026-12-26 audit). A duplicate [tool.pytest.ini_options]
+# section here was silently overridden by pytest.ini all along.
 
 [tool.bandit]
 exclude_dirs = ["tests", "mobile", "browser-extension", "demo", "scripts", "docs", "reports", "slides"]
