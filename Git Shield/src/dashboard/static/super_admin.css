@@ -1354,9 +1354,11 @@ body.restricted .content > .access-denied { display: block !important; }
   gap: 16px;
   flex-wrap: wrap;
 }
-.footer-meta { font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; gap: 2px; }
-.footer-dev { font-size: 10px; color: var(--text-muted); opacity: 0.8; }
-.footer-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.footer-meta { font-size: 10px; color: var(--text-muted); display: flex; flex-direction: column; gap: 2px; }
+.footer-dev { font-size: 9.5px; color: var(--text-muted); opacity: 0.8; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 6px; }
+/* compact footer chips - the footer link row should read small */
+.footer-links .sa-btn { height: 20px; padding: 0 8px; font-size: 9.5px; border-radius: 6px; }
 .sa-btn {
   display: inline-flex;
   align-items: center;

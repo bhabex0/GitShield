@@ -44,8 +44,19 @@
     knownNotifs: null,
     stack: null,
     cssReady: false,
-    started: false
+    started: false,
+    hidden: !!document.hidden // page may load in a background tab
   };
+
+  // Pause polling in background tabs: N open dashboards = N pollers, which
+  // tripped the per-IP rate limit (429s) whenever several tabs sat in the
+  // background. Only the visible surface polls; a returning tab resyncs at
+  // once (and pops nothing for findings that arrived while it was away -
+  // the baseline diff still fires exactly once per new finding).
+  document.addEventListener('visibilitychange', function () {
+    state.hidden = !!document.hidden;
+    if (!state.hidden && state.timer) { pollFindings(); pollNotifications(); }
+  });
 
   /* --------------------------------------------------------------- helpers */
 
@@ -259,6 +270,7 @@
   /* --------------------------------------------------------------- polling */
 
   function pollFindings() {
+    if (state.hidden) return;
     if (!token()) return; // not signed in yet - silent
     apiGet(config.findingsUrl).then(function (payload) {
       var rows = payload.findings || payload.items || [];
@@ -295,6 +307,7 @@
   var INTEL_RE = /attack|dark|breach|correlat|alert|intrusion|threat/i;
 
   function pollNotifications() {
+    if (state.hidden) return;
     if (!config.pollNotifications || !token()) return;
     apiGet(config.notificationsUrl).then(function (payload) {
       var items = payload.items || [];

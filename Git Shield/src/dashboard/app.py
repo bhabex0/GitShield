@@ -242,6 +242,14 @@ async def security_headers_middleware(request, call_next):
         )
     # Strict Transport Security
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    # Cache policy: the dashboards iterate fast and browsers' heuristic
+    # caching (10% of Last-Modified age) served STALE css/js/html for hours -
+    # this exact trap shipped a full-screen blur veil and stale footers.
+    # no-cache = always revalidate; unchanged assets answer 304 in ~0ms.
+    _ctype = (response.headers.get("content-type") or "").lower()
+    if any(t in _ctype for t in ("text/html", "text/css", "javascript")) or \
+            path.endswith((".js", ".css", ".html", ".svg")):
+        response.headers["Cache-Control"] = "no-cache"
     # X-Frame-Options: allow the Monitor shell to be embedded in the
     # same-origin Super Admin control plane, deny framing everywhere else.
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
