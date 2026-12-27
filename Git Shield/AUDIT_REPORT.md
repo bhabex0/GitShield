@@ -232,3 +232,27 @@ curl -s http://localhost:8080/IRM-dashboard | grep "dashboard_enhanced_v2"
 **Features Verified Working**: 15+ core features + 10 new enterprise sections (UI ready, APIs needed)
 
 The platform is **functional for core use cases** (IRM dashboard, dark web monitoring, findings management, compliance). The new v2 dashboard UI is fully served with all 10 enterprise sections accessible via sidebar navigation, but requires backend API implementation for the new sections to display data.
+
+---
+
+## Addendum — December 28, 2026 Full Re-Audit
+
+A second full-project audit was executed after the workspace cleanup (root now contains only `Git Shield/` + repo infrastructure). Results:
+
+### Issues found & fixed
+| # | Issue | Severity | Fix |
+|---|---|---|---|
+| 1 | `jira_integration.py` **SyntaxError** (unterminated `payload = {` dict, line 256) — module unimportable; ticket creation would crash | High | Closing brace added in both trees; all 5 source trees compile clean |
+| 2 | **Enterprise endpoints 500** (`/api/custom-rules*`, `/api/builtin-patterns*` — 6 routes) | High | Root cause: `security_audit.storage.repository` imported `asyncpg` eagerly, so the whole detection package was unimportable on SQLite-only deployments (no PostgreSQL driver installed) → `NameError: PatternCategory` at request time. Fix: lazy `asyncpg` import + clear `RuntimeError` from `initialize()` only when PostgreSQL is actually used. All 6 endpoints verified 200; startup warning gone |
+| 3 | **Brand fonts never loaded** — every page declared Inter/JetBrains Mono but only one ever fetched them; machines without Inter installed silently rendered Segoe UI | Medium | Self-hosted variable fonts (`static/fonts/`, 78 KB) + `fonts.css` wired into all 12 HTML pages; Google Fonts CDN reference removed (zero third-party font calls, air-gap friendly); threat map upgraded to the Inter design system |
+| 4 | **Homepage nav overflow** at 761–980px viewports (CTA pushed past the viewport edge) | Medium | Nav collapses to its hamburger menu below 980px; verified zero horizontal overflow |
+
+### Verified clean (no change needed)
+- **APIs**: all 35 frontend-called endpoints 200; every internal href and static asset ref resolves; 0 console errors across all 10 pages
+- **Auth** (AST scan, 482 route handlers): fail-closed — anonymous and demo tokens both 401 when `DEMO_MODE=false`; demo-mode anonymous = read-only viewer by design; `hmac.compare_digest` token comparison; expiry enforced; GitHub webhook properly HMAC-verified (`X-Hub-Signature-256`) and 503s when unconfigured; export endpoints role-gated
+- **SQL**: 41 f-string SQL occurrences reviewed — hardcoded table tuples, allowlist-validated literals, `?` placeholders; zero user-input interpolation; zero suspicious `FileResponse` path handling
+- **Headers/CORS**: CSP, HSTS, X-Frame-Options, nosniff, referrer-policy, permissions-policy present; no CORS middleware (same-origin only); no cookies (bearer tokens)
+- **Rate limiting**: global per-client middleware active
+- **Secrets**: only GitHub-allowlisted AWS doc-example keys in test fixtures
+- **Threat map**: real intelligence only (CISA KEV + Feodo C2 + internal sources) — simulation layer deleted; honest empty states
+- **Tests**: 196 passed, 0 failed

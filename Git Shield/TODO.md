@@ -108,17 +108,18 @@
 
 ---
 
-## Validation Status
-- Tests: 4 passing
-- Demo: 4 findings, dark-web correlation simulated
-- Dashboard: all endpoints 200 OK
+## Validation Status (updated 2026-12-28)
+- Tests: **196 passing** (full suite, `Git Shield/` dir)
+- Demo: 4 demo findings + real external intel feeds (CISA KEV, Feodo C2) on the Global Threat Map — real data only, nothing simulated
+- Dashboard: all endpoints 200 OK (35 frontend-called endpoints verified live; enterprise detection endpoints fixed via lazy asyncpg import)
 - No commercial dependencies in code
 - Renamed from "GitHub Leak Monitor" to "GitShield"
 - Zero remaining references to old name
 - All files renamed to GitShield
+- Full re-audit passed: fail-closed auth (482 handlers AST-scanned), SQL-injection scan clean, security headers present, self-hosted brand fonts, zero console errors (see AUDIT_REPORT.md addendum)
 
 ## Final Deliverable Location
-**C:\Users\bhabe\Documents\PROJECTS\Git Shield\git-shield**
+**C:\Users\bhabe\Documents\PROJECTS\Git Shield** (canonical tree; `Git Shield/git-shield/` is the nested monitor-workspace repo)
 
 ### Quick Start
 ```powershell

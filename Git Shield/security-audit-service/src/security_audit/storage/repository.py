@@ -20,7 +20,16 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncGenerator, Dict, List, Optional, Set, AsyncContextManager
 
-import asyncpg
+try:
+    import asyncpg
+except ImportError:  # pragma: no cover - optional driver
+    # asyncpg is only needed for the PostgreSQL storage backend. The rest of
+    # security_audit (detection engine, custom rules, pattern matching) works
+    # without it - importing it eagerly here made the whole detection package
+    # unimportable on SQLite-only deployments (dashboard enterprise endpoints
+    # 500'd with NameError). initialize() raises a clear error instead.
+    asyncpg = None
+
 from pydantic import BaseModel
 
 from security_audit.core.config import get_config, Config
@@ -45,6 +54,11 @@ class DatabaseConnection:
     
     async def initialize(self):
         """Initialize connection pool."""
+        if asyncpg is None:
+            raise RuntimeError(
+                "asyncpg is required for PostgreSQL storage - "
+                "install it with: pip install asyncpg"
+            )
         db_config = self.config.storage.database
         
         self.pool = await asyncpg.create_pool(

@@ -1005,6 +1005,26 @@ gitshield_scan:<br>
       <li>Optimized for monitoring wall displays</li>
     </ul>
 
+    <h2>11.4 Global Threat Map</h2>
+    <p>Access: <code>/threat-map</code> or the monitor host root (<code>monitor.localhost:8080</code>).</p>
+    <p><strong>Real intelligence only.</strong> GitShield never displays simulated attacks or invented events. The map plots real data and, when a data source is absent, it says so and points you at the import path (MISP/STIX/CSV intel) instead of fabricating activity.</p>
+    <ul>
+      <li><strong>Actor origins:</strong> pulsing diamond markers for real tracked threat actors, with country attribution from your intelligence imports</li>
+      <li><strong>Stats bar:</strong> findings, tracked actors, dark-web alerts, and live incident counts from your real database</li>
+      <li><strong>Honest empty states:</strong> no intel imported yet? The overlay tells you exactly what to import — nothing is ever simulated</li>
+    </ul>
+
+    <h2>11.5 Live Attack &amp; Incident Feed</h2>
+    <p>The feed panel beside the map streams real events, every entry source-tagged:</p>
+    <ul>
+      <li><code>CISA KEV</code> — US-Catalog of Known Exploited Vulnerabilities (actively exploited CVEs; server-side fetch, 6-hour cache)</li>
+      <li><code>C2</code> — abuse.ch Feodo Tracker live botnet C2 IP blocklist (malware family, online/offline, last-seen; 15-minute cache)</li>
+      <li><code>GITSHIELD</code> — your real findings, scans, and tracked actors</li>
+      <li><code>DARK WEB</code> — real dark-web alerts correlated to your environment</li>
+      <li><code>INCIDENT</code> — your real incident-response campaigns</li>
+    </ul>
+    <p>The feed header shows live health (e.g. <code>KEV ✓ · Feodo ✓</code>). If an external source is unreachable, GitShield posts an honest <code>STATUS</code> entry and retries — it never fills the gap with generated data. The feed refreshes at boot, every 5 minutes, and on tab focus; polling pauses while the tab is hidden.</p>
+
     <!-- Chapter 12: gsAI Assistant -->
     <h1 class="section">Chapter 12: gsAI Assistant</h1>
 
@@ -1012,7 +1032,7 @@ gitshield_scan:<br>
     <p>gsAI is GitShield's built-in assistant: the floating shield-and-sparkle button in the bottom-right corner of every IRM/Analyst/Viewer dashboard. Access: <code>Ctrl+Shift+A</code> or click the button (<code>Esc</code> closes). It answers two kinds of questions — <strong>platform knowledge</strong> (instant, from a built-in curated knowledge base) and <strong>live data</strong> (real numbers from your GitShield database).</p>
 
     <h2>12.2 Platform Knowledge (instant, no network)</h2>
-    <p>A curated 53-topic knowledge base (<code>src/dashboard/static/gsai_kb.js</code>, versioned with the code) covers:</p>
+    <p>A curated 54-topic knowledge base (<code>src/dashboard/static/gsai_kb.js</code>, versioned with the code) covers:</p>
     <ul>
       <li><strong>Architecture &amp; code</strong> — data flow, tech stack, directory structure, module map</li>
       <li><strong>Detection</strong> — regex rules, entropy analysis, ML detection, false-positive tuning, risk scoring, hash tracking</li>

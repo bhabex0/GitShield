@@ -400,6 +400,7 @@
         </ul>
       </li>
       <li><a href="#darkweb-features">Dark Web Intelligence</a></li>
+      <li><a href="#threat-map">Global Threat Map</a></li>
       <li><a href="#gsai">gsAI Assistant</a></li>
       <li><a href="#api-reference">API Reference</a></li>
     </ul>
@@ -823,12 +824,32 @@
       </ul>
     </section>
 
+    <section id="threat-map" class="guide-section">
+      <h2>Global Threat Map</h2>
+      <p>Real-intelligence-only operations view at <code>/threat-map</code> — also served at the monitor host root (<code>monitor.localhost:8080</code>). <strong>Nothing on this page is ever simulated:</strong> the map plots real tracked actor origins and, when intel is absent, shows honest import guidance (MISP/STIX/CSV) instead of invented events.</p>
+
+      <h3>Live Attack &amp; Incident Feed</h3>
+      <ul>
+        <li><strong>CISA KEV</strong> — Catalog of Known Exploited Vulnerabilities (actively exploited CVEs; server-side fetch, 6-hour cache)</li>
+        <li><strong>C2</strong> — abuse.ch Feodo Tracker live botnet C2 IP blocklist (malware family, online/offline, last-seen; 15-minute cache)</li>
+        <li><strong>GITSHIELD</strong> — your real findings, scans, tracked actors</li>
+        <li><strong>DARK WEB</strong> — real dark-web alerts correlated to your environment</li>
+        <li><strong>INCIDENT</strong> — your real incident-response campaigns</li>
+      </ul>
+      <p>Feed health is shown live (<code>KEV ✓ · Feodo ✓</code>). Unreachable sources post an honest <code>STATUS</code> entry and retry — gaps are never filled with generated data. Refresh: boot, every 5 minutes, on tab focus (paused while hidden).</p>
+
+      <h3>API</h3>
+      <ul>
+        <li><code>GET /api/threat-feed/external</code> — external intel (KEV + Feodo) with honest <code>ok / stale / unavailable</code> statuses and TTL-cached fetches</li>
+      </ul>
+    </section>
+
     <section id="gsai" class="guide-section">
       <h2>gsAI Assistant</h2>
       <p>Every IRM/Analyst/Viewer dashboard has <strong>gsAI</strong> built in — the floating shield-and-sparkle button in the bottom-right corner (or press <code>Ctrl+Shift+A</code>). It answers two kinds of questions:</p>
 
       <h3>Platform knowledge — instant, no network</h3>
-      <p>A curated 53-topic knowledge base (<code>static/gsai_kb.js</code>, versioned with the code) covers the platform end-to-end:</p>
+      <p>A curated 54-topic knowledge base (<code>static/gsai_kb.js</code>, versioned with the code) covers the platform end-to-end:</p>
       <ul>
         <li><strong>Architecture &amp; code</strong> — data flow, tech stack, directory structure, module map</li>
         <li><strong>Detection</strong> — regex rules, entropy analysis, ML detection, false-positive tuning, risk scoring</li>

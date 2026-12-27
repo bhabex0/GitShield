@@ -174,6 +174,12 @@
       answer: 'The Monitor workspace (/monitor, served from the git-shield nested tree) organizes GitShield into 26 sequenced modules in three groups: MONITORING (Dashboard, Findings, Dark Web, User Activity, Alert Suppression, Credential Rotation, Audit Log, Scan History), OPERATIONS (Incident Campaigns, SLA & On-call, Remediation, Integrations, Detection Rules, NHI Governance, Post-Incident Review, Evidence & SBOM, Coverage & Gaps, Observability, Push Protection, Mobile & Extension, CI/CD\u00b7API\u00b7SOC), ADMINISTRATION (Users, Offboarded, Settings, Compliance, Feature Cross-Check). The Super Admin embeds it as an iframe workspace with prev/next stepping.'
     },
     {
+      id: 'threat-map',
+      title: 'Global Threat Map & live feed',
+      keywords: ['threat map', 'global threat map', 'attack map', 'live feed', 'cisa', 'kev', 'feodo', 'c2', 'botnet', 'live attacks', 'threat feed'],
+      answer: 'The Global Threat Map (/threat-map, also served at monitor.localhost:8080) is a REAL-intelligence-only operations view. It plots real tracked actor origins (pulsing diamonds with country attribution) and streams a Live Attack & Incident Feed where every entry is source-tagged: CISA KEV (US-Catalog of Known Exploited Vulnerabilities, 6h server-side cache), C2 (abuse.ch Feodo Tracker live botnet IP blocklist with malware family + online/offline + last-seen, 15min cache), GITSHIELD (your real findings/scans/actors), DARK WEB (correlated alerts), INCIDENT (your campaigns). Backend: src/dashboard/threat_feed.py + GET /api/threat-feed/external with honest ok/stale/unavailable statuses, TTL caches, stale-on-error fallback. Nothing is ever simulated - unreachable feeds post an honest STATUS entry and retry; absent intel shows import guidance (MISP/STIX/CSV). Feed health shows in the header (KEV \u2713 \u00b7 Feodo \u2713); refresh at boot, every 5 min, and on tab focus.'
+    },
+    {
       id: 'env-config',
       title: 'Environment configuration',
       keywords: ['environment variables', 'env config', '.env', 'configuration variables', 'setup config', 'what env'],

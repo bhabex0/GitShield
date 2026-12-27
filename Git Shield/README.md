@@ -31,12 +31,13 @@ GitShield monitors public GitHub usernames for data leakage, detecting customer 
 - **Security campaigns** for coordinated response.
 
 ### Threat intel, governance & compliance
+- **Global Threat Map** (`/threat-map`, also served at `monitor.localhost:8080`): real-intelligence-only operations view. Plots real tracked actor origins, and streams a **Live Attack & Incident Feed** from REAL sources — CISA KEV (catalog of known exploited vulnerabilities, 6h cache) and abuse.ch Feodo Tracker (live botnet C2 IP blocklist, 15min cache) — plus internal findings, scans, dark-web alerts, and incident campaigns. Every entry is source-tagged (`CISA KEV` / `C2` / `GITSHIELD` / `DARK WEB` / `INCIDENT`). Nothing is ever simulated: unavailable feeds are reported honestly with retry status, and absent data shows import guidance instead of invented events.
 - **Dark web monitoring/correlation** using approved/open-source threat intel inputs (MISP/CSV/STIX) and hash correlation.
 - **NHI (Non-Human Identity) governance** for machine credentials (API keys/tokens/service accounts) with ownership/rotation context.
 - **Compliance reporting**: GDPR, SOC2 Type II, HIPAA report generation/evidence packages.
 - **Audit logging** (append-only audit trail for actions/events).
 - **RBAC dashboard** (Viewer/Analyst/Admin/Super Admin + API roles) with token-based auth; development demo mode supported.
-- **gsAI assistant** (every dashboard): instant platform-knowledge answers (53-topic built-in knowledge base — architecture, code, detection, integrations, config, deployment) plus live-data Q&A (findings, severity counts, recent leaks, scan stats) against your real database. Suggestion chips, `Ctrl+Shift+A` toggle, shield-and-sparkle brand mark.
+- **gsAI assistant** (every dashboard): instant platform-knowledge answers (54-topic built-in knowledge base — architecture, code, detection, integrations, config, deployment) plus live-data Q&A (findings, severity counts, recent leaks, scan stats) against your real database. Suggestion chips, `Ctrl+Shift+A` toggle, shield-and-sparkle brand mark.
 
 ### Integrations & exports
 - **SIEM integration** (generic webhook/SIEM endpoint).
@@ -280,6 +281,7 @@ The FastAPI dashboard provides:
 15. **gsAI Assistant** - Instant platform-knowledge answers + live-data Q&A (floating widget, `Ctrl+Shift+A`)
 16. **Super Admin Control Plane** - Users/roles/feature grants, service registry, gateway URLs, workspace hub (`/super-admin-dashboard`)
 17. **Threat Popups** - Live finding/attack notifications on every dashboard (IRM/Analyst/Viewer, Super Admin, Monitor, React app): transparent green terminal-style toasts, severity-framed (`[!!] ATTACK DETECTED` for critical), 5-second auto-dismiss
+18. **Global Threat Map** (`/threat-map`) - Real-intelligence-only world map + Live Attack & Incident Feed (CISA KEV exploited-CVE catalog, abuse.ch Feodo live C2 blocklist, internal findings/scans/dark-web/incidents, all source-tagged). Honest `ok/stale/unavailable` feed health; no simulated data, ever
 
 ## Architecture
 

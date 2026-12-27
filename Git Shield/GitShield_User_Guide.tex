@@ -1057,6 +1057,30 @@ Navigate: Monitor $\rightarrow$ Settings section
 
 \textbf{Note:} Only Admin and Super Admin roles can modify monitor settings.
 
+\subsection{11.5 Global Threat Map}
+Navigate: \texttt{/threat-map} or open the monitor host root (\texttt{monitor.localhost:8080}).
+
+\textbf{Real intelligence only.} GitShield never displays simulated attacks or invented events. The map plots real data and, when a data source is absent, it says so and points you at the import path (MISP/STIX/CSV intel) instead of fabricating activity.
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Actor origins:} Pulsing diamond markers for real tracked threat actors (from the dark-web actors table), with country attribution from your intelligence imports.
+    \item \textbf{Stats bar:} Findings, tracked actors, dark-web alerts, and live incident counts from your real database.
+    \item \textbf{Honest empty states:} No intel imported yet? The overlay tells you exactly what to import - nothing is ever simulated.
+\end{itemize}
+
+\subsection{11.6 Live Attack \& Incident Feed}
+The feed panel beside the map streams real events, every entry source-tagged:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{CISA KEV}} - US-Catalog of Known Exploited Vulnerabilities (actively exploited CVEs; server-side fetch, 6-hour cache).
+    \item \textbf{\texttt{C2}} - abuse.ch Feodo Tracker live botnet C2 IP blocklist (malware family, online/offline status, last-seen; 15-minute cache).
+    \item \textbf{\texttt{GITSHIELD}} - your real findings, scans, and tracked actors.
+    \item \textbf{\texttt{DARK WEB}} - real dark-web alerts correlated to your environment.
+    \item \textbf{\texttt{INCIDENT}} - your real incident-response campaigns.
+\end{itemize}
+
+The feed header shows live health (e.g.\ \texttt{KEV $\checkmark$ $\cdot$ Feodo $\checkmark$}). If an external source is unreachable, GitShield posts an honest \texttt{STATUS} entry and retries - it never fills the gap with generated data. The feed refreshes at boot, every 5 minutes, and when the tab regains focus; polling pauses while the tab is hidden.
+
 \newpage
 
 % ============================================================
