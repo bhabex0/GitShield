@@ -373,6 +373,18 @@ async def user_guide_ui():
     return _serve_irm_dashboard()
 
 
+@app.get("/gsai-demo", response_class=HTMLResponse)
+@app.get("/gsai-demo.html", response_class=HTMLResponse)
+async def gsai_demo_ui():
+    """gsAI video demo - playable scene-by-scene platform walkthrough
+    (deep-dive explanations + animated visuals). Linked from the homepage
+    footer; printable companion: /static/gsai_video_demo.pdf"""
+    page = STATIC_DIR / "gsai_video_demo.html"
+    if page.exists():
+        return FileResponse(page)
+    return _serve_irm_dashboard()
+
+
 @app.get("/installation-guide", response_class=HTMLResponse)
 @app.get("/installation-guide.html", response_class=HTMLResponse)
 @app.get("/install-guide", response_class=HTMLResponse)

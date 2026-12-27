@@ -247,6 +247,83 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+/* ============================================================================
+   DEEP-DIVE EXPLANATION LAYER + ADVANCED ANIMATION SYSTEM (2026-12-27)
+   - per-scene "What / Why / How GitShield does it" panels (honest internals)
+   - staggered scene-entry reveals, scan sweep, count-up stats
+   - autoplay mode with progress bar, keyboard 'A' toggle
+   ==========================================================================*/
+.scene-meta { margin-left:auto; display:flex; align-items:center; gap:10px; }
+.scene-progress { font:600 10.5px var(--font-ui); color:var(--text-dim); letter-spacing:.1em; white-space:nowrap; }
+.autoplay-btn {
+  font:600 11px var(--font-ui); color:var(--text-muted); background:transparent;
+  border:1px solid var(--panel-border); border-radius:8px; padding:6px 12px;
+  cursor:pointer; transition:all .2s var(--transition); white-space:nowrap;
+}
+.autoplay-btn:hover { color:var(--accent); border-color:var(--accent); }
+.autoplay-btn.on { color:#0f172a; background:var(--accent); border-color:var(--accent); font-weight:700; }
+#autoplay-bar {
+  position:fixed; top:0; left:0; height:3px; width:0; z-index:1200;
+  background:linear-gradient(90deg,var(--accent),#8b5cf6);
+  box-shadow:0 0 12px rgba(14,165,233,.8); transition:none;
+}
+/* Staggered scene-entry reveal */
+.reveal-in { animation: staggerIn .55s cubic-bezier(.22,.9,.35,1) both; }
+@keyframes staggerIn { from { opacity:0; transform:translateY(18px) scale(.985); } to { opacity:1; transform:none; } }
+/* Deep-dive explanation panel */
+.deep-dive {
+  margin:34px auto 0; max-width:1100px;
+  background:rgba(15,23,42,.72); border:1px solid rgba(14,165,233,.25);
+  border-radius:14px; backdrop-filter:blur(14px); overflow:hidden;
+  animation: staggerIn .6s .3s cubic-bezier(.22,.9,.35,1) both;
+}
+.deep-dive-head {
+  display:flex; align-items:center; gap:10px; padding:13px 18px;
+  background:linear-gradient(90deg,rgba(14,165,233,.12),rgba(139,92,246,.08));
+  border-bottom:1px solid rgba(14,165,233,.2); cursor:pointer; user-select:none;
+}
+.deep-dive-head h3 { font:700 12.5px var(--font-ui); letter-spacing:.12em; color:var(--accent); margin:0; }
+.deep-dive-head .dd-hint { margin-left:auto; font:500 10.5px var(--font-ui); color:var(--text-dim); }
+.deep-dive-body { padding:18px; display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+.deep-dive.collapsed .deep-dive-body { display:none; }
+.dd-col h4 { font:700 10.5px var(--font-ui); letter-spacing:.14em; margin:0 0 8px; }
+.dd-col p { font:400 12.5px/1.75 var(--font-ui); color:var(--text-muted); margin:0; }
+.dd-what h4 { color:var(--accent); }
+.dd-why h4 { color:var(--high,#f97316); }
+.dd-how h4 { color:#8b5cf6; }
+.dd-hood { grid-column:1/-1; border-top:1px dashed rgba(148,163,184,.2); padding-top:14px; }
+.dd-hood h4 { font:700 10.5px var(--font-ui); letter-spacing:.14em; color:var(--text); margin:0 0 8px; }
+.dd-hood ul { margin:0; padding-left:18px; }
+.dd-hood li { font:400 12px/1.85 var(--font-ui); color:var(--text-muted); }
+.dd-hood li code { font-family:ui-monospace,Consolas,monospace; font-size:11px; color:var(--accent); background:rgba(14,165,233,.08); padding:1px 5px; border-radius:4px; }
+.dd-note {
+  grid-column:1/-1; font:500 11.5px/1.65 var(--font-ui); color:var(--text-dim);
+  background:rgba(234,179,8,.07); border:1px solid rgba(234,179,8,.25);
+  border-radius:8px; padding:9px 12px;
+}
+/* Scene 2: scanning sweep over the code panel */
+.code-panel { position:relative; overflow:hidden; }
+.code-panel .scan-line {
+  position:absolute; left:0; right:0; top:0; height:56px; pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(14,165,233,.14),rgba(14,165,233,.34),transparent);
+  animation: sweepDown 4.2s ease-in-out infinite;
+}
+@keyframes sweepDown {
+  0% { transform:translateY(-60px); opacity:0; }
+  12% { opacity:1; } 88% { opacity:1; }
+  100% { transform:translateY(560px); opacity:0; }
+}
+.scene.active .code-panel .highlight { animation: hlPulse 4.2s ease-in-out infinite; }
+@keyframes hlPulse {
+  0%, 50%, 100% { filter:brightness(1); }
+  62%, 78% { filter:brightness(1.9); box-shadow:0 0 14px rgba(239,68,68,.55); }
+}
+.count-up { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-in, .deep-dive { animation:none; }
+  .code-panel .scan-line { display:none; }
+  .scene.active .code-panel .highlight { animation:none; }
+}
 </style>
 </head>
 <body>
@@ -265,7 +342,12 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
     <button class="scene-btn" role="tab" data-scene="7">7 SOC Dashboard</button>
     <button class="scene-btn" role="tab" data-scene="8">8 Attacker Dossier</button>
     <button class="scene-btn" role="tab" data-scene="9">9 Closing</button>
+    <span class="scene-meta">
+      <span class="scene-progress" id="scene-progress">SCENE 1 / 10</span>
+      <button class="autoplay-btn" id="autoplay-btn" onclick="toggleAutoplay()" aria-pressed="false" title="Auto-advance through scenes (A)">▶ Auto-play</button>
+    </span>
   </nav>
+  <div id="autoplay-bar" aria-hidden="true"></div>
 
   <!-- Scene 0: Title Card -->
   <section class="scene active" id="scene-0" role="tabpanel" aria-labelledby="scene-0-label">
@@ -295,7 +377,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <section class="scene" id="scene-1" role="tabpanel">
     <header style="margin-bottom:24px;">
       <h2 style="font:700 28px var(--font-ui);">Global Threat Intelligence Map</h2>
-      <p style="color:var(--text-muted);margin-top:4px;">Real-time attack visualization • 1,247 active threats • 89 critical</p>
+      <p style="color:var(--text-muted);margin-top:4px;">Real-time attack visualization • <span class="count-up" data-count="1247">1,247</span> active threats • <span class="count-up" data-count="89">89</span> critical</p>
     </header>
     <div class="panel threat-map">
       <svg class="map-svg" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
@@ -337,10 +419,10 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
         <text x="550" y="120" class="threat-label" fill="var(--low)" text-anchor="middle" font-size="10">LOW</text>
       </svg>
       <div style="position:absolute;bottom:20px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:rgba(15,23,42,0.9);border:1px solid var(--panel-border);border-radius:10px;backdrop-filter:blur(20px);font:12px var(--font-ui);">
-        <span>🔴 <strong>89</strong> Critical</span>
-        <span>🟠 <strong>312</strong> High</span>
-        <span>🟡 <strong>547</strong> Medium</span>
-        <span>🟢 <strong>299</strong> Low</span>
+        <span>🔴 <strong class="count-up" data-count="89">89</strong> Critical</span>
+        <span>🟠 <strong class="count-up" data-count="312">312</strong> High</span>
+        <span>🟡 <strong class="count-up" data-count="547">547</strong> Medium</span>
+        <span>🟢 <strong class="count-up" data-count="299">299</strong> Low</span>
         <span style="color:var(--accent);">Updated: <span id="live-time"></span></span>
       </div>
     </div>
@@ -918,6 +1000,8 @@ function goToScene(n) {
   scenes[n].classList.add('active');
   btns[n].classList.add('active');
   window.scrollTo(0, 0);
+  enhanceScene(n);        // deep-dive panel + staggered reveals + counters
+  resetAutoplayTimer();   // manual nav keeps autoplay alive (timer restarts)
 }
 btns.forEach((btn, i) => btn.addEventListener('click', () => goToScene(i)));
 
@@ -953,19 +1037,249 @@ document.querySelectorAll('.finding-row').forEach(row => {
   });
 });
 
-// Auto-advance for demo (optional)
-let autoAdvance = false;
-if (autoAdvance) {
-  let current = 0;
-  setInterval(() => { if (current < scenes.length-1) goToScene(++current); }, 8000);
-}
-
 // Initialize finding age
 document.getElementById('finding-age').textContent = '4';
 
+/* ============================================================================
+   DEEP-DIVE EXPLANATION SYSTEM (2026-12-27)
+   Every scene gets a "What you're seeing / Why it matters / How GitShield
+   does it" panel plus an "Under the hood" list referencing the REAL modules
+   and endpoints. Honesty notes flag any illustrative visuals.
+   ==========================================================================*/
+const SCENE_INFO = [
+  { // 0 - Title
+    what: 'A playable, scene-by-scene walkthrough of GitShield - the open-source GitHub data-leakage monitoring platform. Ten scenes: press ▶ Auto-play (or the A key) for a guided ~2.5-minute tour, or navigate at your own pace.',
+    why: 'GitShield watches the PUBLIC GitHub accounts of explicitly approved employees and catches leaked secrets, customer data and confidential files BEFORE they become incidents. Self-hosted, MIT-licensed, zero licensing cost - your data never leaves your infrastructure.',
+    how: 'FastAPI backend (~450 role-gated routes) + vanilla/React dashboards; the scanner pipeline lives in src/scanner/ (~90 modules); SQLite for dev, PostgreSQL for production; bearer-token RBAC from Viewer up to Super Admin.',
+    hood: [
+      'Navigate: ← → or Space between scenes, <code>A</code> toggles auto-play, click any tab to jump',
+      'Every scene carries a deep-dive panel (click its header to collapse) explaining what/why/how',
+      'Numbers and actors shown in this demo are ILLUSTRATIVE - your instance reports real data'
+    ]
+  },
+  { // 1 - Threat map
+    what: 'A global attack visualization: severity-coloured pulses (critical → info), animated attack vectors, and live counters that count up as the scene opens.',
+    why: 'Situational awareness drives prioritisation. Knowing WHERE leak activity originates and HOW it distributes by severity tells you what to triage first - a critical in a production repo beats fifty lows in fixtures.',
+    how: 'In real GitShield every finding lands in the findings table with a severity band and a 0-100 risk score (src/scanner/risk_scorer.py); dark-web correlation links findings to threat-intel indicators (threat_intel.py, dark_web_monitor.py). The map here is an illustrative render - the dashboards show real counts from /api/stats.',
+    hood: [
+      'Severity bands: critical / high / medium / low / info',
+      'Risk score 0-100 weights severity, exposure (public repo/branch), credential sensitivity, dark-web hits',
+      'Threat-intel inputs: MISP events, STIX 2.1 bundles, custom CSV imports',
+      'New critical findings flash across every dashboard as 5-second green threat popups'
+    ]
+  },
+  { // 2 - Code analysis
+    what: 'Side-by-side: a secrets scanner sweeping a production YAML (AWS keys, GitHub token, Slack webhook) with a scanning beam, plus an AST taint-tracking diagram showing an unsanitised path to a SQL sink.',
+    why: 'Most breaches start as one committed config file. Detection must catch BOTH known patterns (AKIA..., ghp_...) and high-entropy randomness that no regex fully describes.',
+    how: 'GitShield runs four layers per file: (1) REGEX - 50+ built-in patterns plus your custom rules; (2) ENTROPY - Shannon >= 3.5 bits/char over >= 20-char tokens with keyword context; (3) ML - optional TF-IDF + Random Forest (scikit-learn [ml] extra); (4) CONTEXTUAL - base64/hex decoding, secret-keyword proximity, DLP classifier. Findings are SHA-256 fingerprinted for dedup.',
+    note: 'Honesty note: the shipped ML engine is TF-IDF + Random Forest (the visual suggests BERT), and the AST/taint panel illustrates the "advanced contextual" concept - the shipped engines are regex + entropy + ML + context rules.',
+    hood: [
+      'Custom rules are ReDoS-protected: nested-quantifier pre-screen + isolated child process with a hard timeout',
+      'False positives: allowlist rules (rule/path/evidence) + one-click "Mark False Positive + Allowlist"',
+      'Push protection runs the same engines as a pre-commit/pre-push gate so leaks never get published'
+    ]
+  },
+  { // 3 - Kill chain
+    what: 'MITRE ATT&amp;CK attribution: Initial Access → Credential Access → Lateral Movement → Exfiltration, each stage with technique IDs (T1190, T1003, T1021, T1041...) and the infrastructure/attribution footer.',
+    why: 'A leaked credential alone is bad; a leaked credential mapped to an attack pattern tells you HOW FAR the attacker got. Attribution turns "rotate this key" into "stop this campaign".',
+    how: 'GitShield tracks threat actors, IOCs, campaigns and TTPs (threat_actors / iocs / campaigns tables + the campaign workflow). Correlation reasons are stored as ONE-WAY DIGESTS - raw indicator values are never persisted. The APT29 example is illustrative demo data.',
+    hood: [
+      'Campaigns group related findings into a tracked, assigned response effort',
+      'SLA tracker measures MTTD (detection→triage) and MTTR (triage→remediation) per finding',
+      'On-call rotations + escalation workflows drive the human side of response'
+    ]
+  },
+  { // 4 - Enrichment
+    what: 'Twelve enrichment cards fanning out for one indicator IP: WHOIS/registration age, passive DNS, and more - the context layer around a raw indicator.',
+    why: 'A bare IP or hash is useless without context. Registration age, infrastructure overlap and history decide whether an indicator is urgent noise or an active campaign.',
+    how: 'GitShield enriches from APPROVED, imported intelligence: MISP events, STIX bundles, custom CSV (CLI --import-misp / --import-custom-ti). Enrichment is indicator-based by design - authorized sources only, no unauthorized crawling of anything.',
+    note: 'Honesty note: the twelve live-source cards are illustrative - GitShield ships importer-based enrichment (MISP/STIX/CSV), not commercial OSINT feeds.',
+    hood: [
+      'Correlation matches file hashes and indicator values (domains/emails/hashes)',
+      'Dark-web alert events surface in the dashboard and route through IRM alerting',
+      'Imported indicators live in a separate threat-intel store (THREAT_INTEL_DB)'
+    ]
+  },
+  { // 5 - Dark web
+    what: 'The dark-web monitoring view: leaked-credential feeds, correlation hits against your findings, and the alert trail.',
+    why: 'Leaks usually surface on dark-web markets and paste sites BEFORE they are abused. Early warning is the difference between "rotate a key" and "contain a breach".',
+    how: 'dark_web_monitor.py + the correlation engine match findings against imported indicators (hashes/domains/values); run it via CLI --correlate-dark-web or the Dark Web page. Vendor feeds are honestly marked unavailable unless a real feed is configured - GitShield never fakes a crawl.',
+    hood: [
+      'auto_correlate + correlation_on_scan in config.yaml wire correlation into every scan',
+      'Correlation hits raise dark_web_alerts and feed the actor/campaign dossiers',
+      'Alerts route through IRM channels: email/SMTP, Slack, Teams, generic webhooks'
+    ]
+  },
+  { // 6 - Setup wizard
+    what: 'Five-step onboarding: connect sources, select approved users/repos, tune detection (the entropy slider), configure alerting, finish.',
+    why: 'Time-to-value decides adoption. A new security team should go from zero to monitored in minutes - with a CONSENT-FIRST model: only explicitly approved accounts are ever scanned.',
+    how: 'Real onboarding: approve monitored users (POST /api/monitored-users, bulk CSV import, GitHub profile preview via GET /api/github/profile/{username}); config lives in src/config.example.yaml (monitoring.users, detection.entropy_threshold: 3.5); alert channels configure in Settings. Only approved accounts + PUBLIC repos are touched.',
+    hood: [
+      'DB-approved users merge with config/CSV users at scan time',
+      'Offboarding flips status and tracks residual access (still-pushed commits, live tokens in leaks)',
+      'GitHub API client handles rate limits with exponential backoff and quota-aware pausing'
+    ]
+  },
+  { // 7 - SOC dashboard
+    what: 'The live SOC workspace: findings queue with severity filters, detail pane, and the operational chrome analysts actually use.',
+    why: 'This is where analysts live. Triage speed IS breach cost - every second a critical sits unclaimed is exposure time.',
+    how: 'Real GitShield surfaces: IRM / Analyst / Viewer workspaces, the Super Admin control plane, and the 26-module Monitor workspace. Findings table with filter/triage/bulk actions, risk heatmap, the gsAI assistant (Ctrl+Shift+A - platform knowledge instantly, live data from your DB), and green threat popups for new findings.',
+    hood: [
+      'RBAC: Viewer read-only, Analyst triage, Admin settings, Super Admin everything (tokens hashed, 30-day expiry)',
+      'Every sensitive action lands in the append-only, hash-chained audit ledger (tamper-evident)',
+      'gsAI never fabricates actions - it informs and points you to the right workflow'
+    ]
+  },
+  { // 8 - Attacker dossier
+    what: 'A per-actor dossier: infrastructure overlaps, IOC list, evidence chain, and one-click exports.',
+    why: 'Accountability and compliance need DEFENSIBLE evidence, not screenshots. Auditors (GDPR/SOC2/HIPAA) and incident reviews demand a verifiable trail.',
+    how: 'The evidence ledger hash-chains every entry (SHA-256 of payload + previous entry hash, optional HMAC) - tampering is detectable via /api/evidence/ledger/verify. Exports: JSON / CSV / SARIF 2.1.0 (uploads straight into GitHub code scanning). Compliance packs generate GDPR/SOC2/HIPAA reports + evidence ZIPs.',
+    hood: [
+      'Data minimisation: redacted evidence + raw-evidence digests only - secrets are never persisted',
+      'SLSA provenance verification does real cryptographic signature checks',
+      'Post-incident reviews capture timeline, root cause and follow-ups against the same trail'
+    ]
+  },
+  { // 9 - Closing
+    what: 'Detect. Investigate. Respond. - the full loop, and where to go from here.',
+    why: 'The loop only closes when detection, investigation, response and PROOF are one system: scanners find it, dashboards/gsAI explain it, alerting/ticketing/remediation fix it, the audit ledger proves it.',
+    how: 'Next steps: /guide (full user guide), /installation-guide, the README quickstart, the CLI (python -m src.main --demo), Docker/Kubernetes/Helm deployment. MIT licensed - github.com/bhabex0/GitShield.',
+    hood: [
+      'All numbers/actors in this walkthrough are illustrative - run a scan and watch real findings flow',
+      'Printable companion: /static/gsai_video_demo.pdf (same deep dives, offline)',
+      'Developed by BKD - GitShield v0.2.0'
+    ]
+  }
+];
+
+function renderDeepDive(n) {
+  const scene = scenes[n];
+  const info = SCENE_INFO[n];
+  if (!scene || !info || scene.querySelector('.deep-dive')) return;
+  const dd = document.createElement('div');
+  dd.className = 'deep-dive';
+  const head = document.createElement('div');
+  head.className = 'deep-dive-head';
+  head.innerHTML = '<h3>⌕ DEEP DIVE — SCENE ' + n + '</h3><span class="dd-hint">click to collapse</span>';
+  head.addEventListener('click', () => dd.classList.toggle('collapsed'));
+  dd.appendChild(head);
+  const body = document.createElement('div');
+  body.className = 'deep-dive-body';
+  body.innerHTML =
+    '<div class="dd-col dd-what"><h4>WHAT YOU\'RE SEEING</h4><p>' + info.what + '</p></div>' +
+    '<div class="dd-col dd-why"><h4>WHY IT MATTERS</h4><p>' + info.why + '</p></div>' +
+    '<div class="dd-col dd-how"><h4>HOW GITSHIELD DOES IT</h4><p>' + info.how + '</p></div>' +
+    (info.note ? '<div class="dd-note">⚠ ' + info.note + '</div>' : '') +
+    '<div class="dd-hood"><h4>UNDER THE HOOD</h4><ul>' +
+    info.hood.map(h => '<li>' + h + '</li>').join('') + '</ul></div>';
+  dd.appendChild(body);
+  scene.appendChild(dd);
+}
+
+function staggerReveal(scene) {
+  const targets = scene.querySelectorAll(
+    ':scope > header, :scope > .panel, :scope > .split-view, :scope > .enrichment-grid > .enrich-card, ' +
+    ':scope > .kill-chain > .chain-stage, :scope > .closing > *, :scope > svg, :scope > p, :scope > div > .panel'
+  );
+  let i = 0;
+  targets.forEach(el => {
+    el.classList.remove('reveal-in');
+    void el.offsetWidth; // restart the animation
+    el.style.animationDelay = (i * 70) + 'ms';
+    el.classList.add('reveal-in');
+    i++;
+  });
+}
+
+function runCounters(scene) {
+  scene.querySelectorAll('.count-up').forEach(el => {
+    const target = parseInt(el.dataset.count || '0', 10);
+    const t0 = performance.now();
+    const dur = 900;
+    function tick(t) {
+      const p = Math.min(1, (t - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(target * eased).toLocaleString();
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+function enhanceScene(n) {
+  const scene = scenes[n];
+  if (!scene) return;
+  renderDeepDive(n);
+  staggerReveal(scene);
+  runCounters(scene);
+  const prog = document.getElementById('scene-progress');
+  if (prog) prog.textContent = 'SCENE ' + (n + 1) + ' / ' + scenes.length;
+  // scene 2: inject the scanning beam once
+  if (n === 2) {
+    const codePanel = scene.querySelector('.code-panel');
+    if (codePanel && !codePanel.querySelector('.scan-line')) {
+      const beam = document.createElement('div');
+      beam.className = 'scan-line';
+      codePanel.appendChild(beam);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- autoplay */
+const AUTOPLAY_MS = 14000; // reading time for the deep-dive content
+const autoplay = { on: false, raf: null, start: 0 };
+const apBtn = document.getElementById('autoplay-btn');
+const apBar = document.getElementById('autoplay-bar');
+
+function currentScene() {
+  return Array.from(scenes).findIndex(s => s.classList.contains('active'));
+}
+function autoplayTick(t) {
+  if (!autoplay.on) return;
+  const p = Math.min(1, (t - autoplay.start) / AUTOPLAY_MS);
+  apBar.style.width = (p * 100) + '%';
+  if (p >= 1) {
+    const n = currentScene();
+    if (n < scenes.length - 1) { goToScene(n + 1); return; } // restarts the timer
+    setAutoplay(false); // end of the deck
+    return;
+  }
+  autoplay.raf = requestAnimationFrame(autoplayTick);
+}
+function setAutoplay(on) {
+  autoplay.on = on;
+  if (apBtn) {
+    apBtn.classList.toggle('on', on);
+    apBtn.textContent = on ? '⏸ Auto-play' : '▶ Auto-play';
+    apBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  if (autoplay.raf) cancelAnimationFrame(autoplay.raf);
+  if (on) {
+    autoplay.start = performance.now();
+    autoplay.raf = requestAnimationFrame(autoplayTick);
+  } else if (apBar) {
+    apBar.style.width = '0';
+  }
+}
+window.toggleAutoplay = function toggleAutoplay() { setAutoplay(!autoplay.on); };
+function resetAutoplayTimer() {
+  if (autoplay.on) { autoplay.start = performance.now(); }
+}
+
+// 'A' toggles auto-play; Home/End jump to first/last scene
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'a' || e.key === 'A') { setAutoplay(!autoplay.on); }
+  if (e.key === 'Home') { goToScene(0); }
+  if (e.key === 'End') { goToScene(scenes.length - 1); }
+});
+
+// Deep-dive the opening scene immediately
+enhanceScene(0);
+
 // Log ready
-console.log('GitShield Demo Ready — Use arrow keys or click nav to navigate scenes');
+console.log('GitShield Demo Ready — arrow keys / Space navigate, A toggles auto-play, Home/End jump');
 console.log('Scenes: 0=Title, 1=Threat Map, 2=Code Analysis, 3=Kill Chain, 4=Enrichment, 5=Dark Web, 6=Setup Wizard, 7=SOC Dashboard, 8=Attacker Dossier, 9=Closing');
+console.log('Each scene carries a DEEP DIVE panel: what you are seeing, why it matters, how GitShield does it.');
 </script>
 </body>
 </html>

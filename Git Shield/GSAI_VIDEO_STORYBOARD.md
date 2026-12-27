@@ -312,5 +312,8 @@ Fade to black.
 
 ## 🔧 TECHNICAL IMPLEMENTATION (for interactive demo)
 
-See `gsai_video_demo.html` for a playable browser version that demonstrates all scenes interactively.
+See the playable browser demo at **`/gsai-demo`** (`src/dashboard/static/gsai_video_demo.html`) —
+it demonstrates all scenes interactively with per-scene deep-dive explanation panels
+(what / why / how GitShield does it), auto-play mode, and advanced animations.
+Printable companion: `/static/gsai_video_demo.pdf`. Linked from the homepage footer..
 ```
