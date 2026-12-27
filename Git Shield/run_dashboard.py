@@ -34,12 +34,23 @@ print(f"Demo mode: {os.getenv('DEMO_MODE')}")
 print(f"Host: {os.getenv('DASHBOARD_HOST')}:{os.getenv('DASHBOARD_PORT')}")
 print("=" * 60)
 print()
-print("Login credentials (if DEMO_MODE=false):")
-print("  Bearer Token: irm-analyst-token   (Analyst - can triage)")
-print("  Bearer Token: irm-viewer-token    (Viewer - read-only)")
-print("  Bearer Token: api-service-token   (API - read-only)")
-print()
-print("Demo access: DEMO_MODE=true (no login required)")
+# The old banner printed the hardcoded demo tokens under "Login credentials
+# (if DEMO_MODE=false)" - they ONLY work when DEMO_MODE=true, so operators
+# following the docs either set useless tokens or published known strings.
+_demo_mode = os.getenv("DEMO_MODE", "").strip().lower() in {"1", "true", "yes"}
+if _demo_mode:
+    print("DEMO MODE is ACTIVE - development only:")
+    print("  * No login required (anonymous requests get the demo viewer)")
+    print("  * Hardcoded demo tokens are accepted, e.g. irm-analyst-token,")
+    print("    irm-viewer-token, irm-admin-token, irm-super-admin-token,")
+    print("    api-service-token")
+    print("  * NEVER run demo mode exposed to a network.")
+    print("  For production: DEMO_MODE=false + RBAC-issued tokens.")
+else:
+    print("Production mode: sign in with RBAC-issued tokens only")
+    print("  (Super Admin -> Users & Roles -> Create user; tokens are")
+    print("   shown once at creation).")
+    print("  The hardcoded demo tokens are NOT valid in this mode.")
 print("=" * 60)
 print()
 

@@ -182,8 +182,10 @@ class StagedFilesRequest(BaseModel):
 
 class ComplianceReportRequest(BaseModel):
     framework: str = "gdpr"
-    period_start: str
-    period_end: str
+    # Optional: empty defaults to the trailing 90 days (the generation
+    # endpoint computes it) - requiring them caused 422s for simple calls.
+    period_start: str = ""
+    period_end: str = ""
     include_evidence: bool = True
     format: str = "json"
 
@@ -464,25 +466,94 @@ async def disable_custom_rule(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# Review item H16: user-supplied regexes are compiled and executed against
-# user-supplied content. A pathological pattern ((a+)+$) blocks the event
-# loop forever inside an async def. Runs are therefore isolated in a small
-# worker pool with a hard timeout, input sizes are capped, and match output
-# is bounded. (A timed-out worker thread cannot be killed mid-backtrack; the
-# pool degrades to queued-but-timed-out requests rather than hanging anyone.)
-_REGEX_TEST_POOL = None
+# Review item H16: user-supplied regexes run against user-supplied content.
+# CPython's `re` holds the GIL while matching, so THREAD isolation does not
+# protect the event loop - a catastrophic pattern ((a+)+$) freezes the whole
+# process (verified live 2026-12-26: the server became unresponsive). The
+# defense is therefore:
+#   1. a nested-quantifier pre-screen (rejects the classic ReDoS shapes), and
+#   2. execution in a SEPARATE PROCESS with a hard 5s kill - the child has
+#      its own GIL and is terminated on timeout.
 _REGEX_TEST_TIMEOUT_S = 5.0
 _REGEX_TEST_MAX_CONTENT = 200_000
 _REGEX_TEST_MAX_PATTERN = 2_000
 _REGEX_TEST_MAX_MATCHES = 1_000
 
+def _looks_like_redos(pattern: str) -> bool:
+    # Practical check: scan for "quantifier inside a quantified group".
+    # Handles the common (a+)+ / (a|aa+)* shapes without a full parser.
+    try:
+        depth_stack = []  # True if the group at this depth saw a quantifier
+        i = 0
+        n = len(pattern)
+        while i < n:
+            ch = pattern[i]
+            if ch == "\\" and i + 1 < n:
+                i += 2  # skip escaped char (incl. escaped quantifiers)
+                continue
+            if ch == "(":
+                depth_stack.append(False)
+            elif ch == ")":
+                saw_quant = depth_stack.pop() if depth_stack else False
+                # quantifier directly after the group?
+                j = i + 1
+                if j < n and pattern[j] in "+*?{":
+                    if saw_quant:
+                        return True
+                elif saw_quant and j < n and pattern[j] == "|":
+                    pass  # alternation continuation - keep scanning
+            elif ch in "+*" and depth_stack:
+                depth_stack[-1] = True
+            elif ch == "{" and depth_stack:
+                m2 = re.match(r"\{\d+,\}", pattern[i:])
+                if m2:
+                    depth_stack[-1] = True
+                    i += m2.end() - 1
+            i += 1
+        return False
+    except Exception:
+        return False
 
-def _regex_test_pool():
-    global _REGEX_TEST_POOL
-    if _REGEX_TEST_POOL is None:
-        from concurrent.futures import ThreadPoolExecutor
-        _REGEX_TEST_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="regex-test")
-    return _REGEX_TEST_POOL
+
+_REGEX_WORKER_SOURCE = r"""
+import json, re, sys
+from itertools import islice
+try:
+    payload = json.loads(sys.stdin.read())
+except Exception as exc:
+    sys.stdout.write(json.dumps({"error": "bad payload: %s" % exc}))
+    sys.exit(0)
+try:
+    compiled = re.compile(payload["pattern"], re.IGNORECASE | re.MULTILINE)
+except re.error as exc:
+    sys.stdout.write(json.dumps({"invalid_pattern": str(exc)}))
+    sys.exit(0)
+matches = [m.group(0) for m in islice(compiled.finditer(payload["content"]),
+                                      payload["limit"] + 1)]
+sys.stdout.write(json.dumps({"matches": matches[:payload["limit"]],
+                             "over_limit": len(matches) > payload["limit"]}))
+"""
+
+
+def _run_regex_worker(pattern: str, content: str) -> dict:
+    """Run the user regex in a child process; hard-kill after the timeout."""
+    import subprocess
+    import sys as _sys
+    payload = json.dumps({"pattern": pattern, "content": content,
+                          "limit": _REGEX_TEST_MAX_MATCHES})
+    try:
+        proc = subprocess.run(
+            [_sys.executable, "-I", "-c", _REGEX_WORKER_SOURCE],
+            input=payload, capture_output=True, text=True,
+            timeout=_REGEX_TEST_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return {"timeout": True}
+    except Exception as exc:  # pragma: no cover - defensive
+        return {"error": f"worker failed to start: {exc}"}
+    try:
+        return json.loads(proc.stdout or "{}")
+    except json.JSONDecodeError:
+        return {"error": (proc.stderr or "worker produced no output").strip()[:300]}
 
 
 @router.post("/custom-rules/test")
@@ -491,44 +562,42 @@ async def test_custom_rule(
     content: str = Body(..., embed=True),
     current_user: dict = Depends(require_analyst)
 ):
-    """Test a custom rule pattern against content."""
-    import asyncio
-    import re
-    from itertools import islice
-
+    """Test a custom rule pattern against content (ReDoS-isolated)."""
     if len(pattern or "") > _REGEX_TEST_MAX_PATTERN:
         raise HTTPException(status_code=400,
                             detail=f"pattern too large (max {_REGEX_TEST_MAX_PATTERN} chars)")
     if len(content or "") > _REGEX_TEST_MAX_CONTENT:
         raise HTTPException(status_code=413,
                             detail=f"content too large (max {_REGEX_TEST_MAX_CONTENT} chars)")
+    if _looks_like_redos(pattern or ""):
+        raise HTTPException(
+            status_code=400,
+            detail="Pattern rejected: nested quantifiers (e.g. (a+)+) backtrack "
+                   "catastrophically (ReDoS). Restructure the pattern.")
 
-    def _run():
-        compiled = re.compile(pattern, re.IGNORECASE | re.MULTILINE)
-        return [m.group(0) for m in islice(compiled.finditer(content), _REGEX_TEST_MAX_MATCHES)]
+    import asyncio
+    loop = asyncio.get_event_loop()
+    # subprocess.run blocks its thread while WAITING (GIL released), so the
+    # event loop stays responsive; the child process absorbs any runaway match.
+    result = await loop.run_in_executor(None, _run_regex_worker, pattern, content)
 
-    try:
-        loop = asyncio.get_event_loop()
-        fut = loop.run_in_executor(_regex_test_pool(), _run)
-        matches = await asyncio.wait_for(fut, timeout=_REGEX_TEST_TIMEOUT_S)
-        return {
-            "matches": matches,
-            "match_count": len(matches),
-            "truncated": len(matches) >= _REGEX_TEST_MAX_MATCHES,
-            "valid_pattern": True
-        }
-    except asyncio.TimeoutError:
+    if result.get("timeout"):
         raise HTTPException(
             status_code=408,
-            detail=f"Pattern execution exceeded {_REGEX_TEST_TIMEOUT_S:.0f}s - "
-                   "it likely backtracks catastrophically (ReDoS). Simplify it.")
-    except re.error as e:
-        return {
-            "matches": [],
-            "match_count": 0,
-            "valid_pattern": False,
-            "error": str(e)
-        }
+            detail=f"Pattern execution exceeded {_REGEX_TEST_TIMEOUT_S:.0f}s and was "
+                   "killed - it likely backtracks catastrophically (ReDoS). Simplify it.")
+    if "invalid_pattern" in result:
+        return {"matches": [], "match_count": 0, "valid_pattern": False,
+                "error": result["invalid_pattern"]}
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    matches = result.get("matches") or []
+    return {
+        "matches": matches,
+        "match_count": len(matches),
+        "truncated": bool(result.get("over_limit")),
+        "valid_pattern": True,
+    }
 
 
 @router.post("/custom-rules/export")

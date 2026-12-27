@@ -1208,12 +1208,17 @@ def workspace_status(current_user: dict = Depends(require_viewer)):
 
 @app.get("/api/notifications/recent")
 def recent_notifications(
-    current_user: dict = Depends(require_viewer),
+    current_user: dict = Depends(require_analyst),
     limit: int = Query(
         20,
         ge=1,
         le=100)):
-    """Return recent operational and security notifications."""
+    """Return recent operational and security notifications.
+
+    Review item H2: this endpoint served RAW audit_log rows (actors, entity
+    ids, details) to any viewer. The audit trail is analyst+ now - consistent
+    with /api/audit and the evidence-package export.
+    """
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -1233,7 +1238,8 @@ async def health():
     return {
         "status": "healthy",
         "service": "GitShield",
-        "version": "0.2.0",
+        # single source of truth: src/__init__.__version__ (2026-12-26 audit)
+        "version": _GITSHIELD_VERSION,
         "database_exists": Path(db_path).exists(),
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
