@@ -7,7 +7,7 @@ that every locally running dashboard can be reached through a single port:
     http://gitshield.localhost:8102/          -> GitShield IRM dashboard (this app)
     http://audit.localhost:8102/              -> Security Audit Service dashboard
     http://app.localhost:8102/                -> GitShield React dashboard
-    http://monitor.localhost:8102/            -> Git Shield monitor dashboard
+    http://monitor.localhost:8102/            -> GitShield Global Threat Map
 
 Nothing existing is removed: the gateway only adds host based routing and a
 Super Admin page.  Services that are not running are reported honestly as
@@ -130,14 +130,13 @@ def _default_services() -> list[GatewayService]:
         ),
         GatewayService(
             key="monitor",
-            label="Git Shield",
-            description="Standalone GitHub leak-monitor frontend (Vite).",
+            label="GitShield Global Threat Map",
+            description="Global threat map + live security telemetry, served by this process (monitor.localhost).",
             subdomain="monitor",
-            host="localhost",
-            port=5173,
-            gateway_api=True,
-            icon="globe",
-            tags=["leak-monitor"],
+            self_hosted=True,
+            port=0,
+            icon="radar",
+            tags=["threat-map", "core"],
         ),
     ]
 

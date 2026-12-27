@@ -343,6 +343,11 @@ async def homepage_ui(request: Request = None):
         label = host.split(".")[0] if host.endswith(".localhost") else ""
         if label == "gitshield":
             return _serve_irm_dashboard()
+        if label == "monitor":
+            # monitor.localhost -> Global Threat Map (user-requested URL)
+            page = STATIC_DIR / "threat_map.html"
+            if page.exists():
+                return FileResponse(page)
     except Exception:
         pass
     page = STATIC_DIR / "homepage.html"
@@ -368,6 +373,19 @@ async def login_ui():
 async def user_guide_ui():
     """GitShield User Guide - Complete implementation documentation."""
     page = STATIC_DIR / "guide.html"
+    if page.exists():
+        return FileResponse(page)
+    return _serve_irm_dashboard()
+
+
+@app.get("/threat-map", response_class=HTMLResponse)
+@app.get("/threat-map.html", response_class=HTMLResponse)
+async def threat_map_ui():
+    """GitShield Global Threat Map (FortiGuard-style): REAL threat-actor
+    origins from imported intelligence + live platform stats, plus a
+    clearly-labeled SIMULATED attack-arc layer (GitShield monitors GitHub
+    data leakage, not network traffic). Served at monitor.localhost too."""
+    page = STATIC_DIR / "threat_map.html"
     if page.exists():
         return FileResponse(page)
     return _serve_irm_dashboard()
