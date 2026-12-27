@@ -260,6 +260,7 @@ class JiraIntegration:
                 'description': issue_data.get('description', ''),
                 'issuetype': {'name': issue_data['issuetype']}
             }
+        }
         
         # Optional fields
         if 'priority' in issue_data:

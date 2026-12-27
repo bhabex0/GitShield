@@ -16,6 +16,7 @@
 <meta name="developer" content="Securely designed & developed by Bhabesh Kumar Das (BKD)">
 <title>GitShield - Enterprise IRM & Data Leak Security Platform</title>
 <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/fonts.css?v=20261228">
 <style>
   /* ============================================================================
      GITSHIELD HOMEPAGE - ENTERPRISE SECURITY PLATFORM DESIGN
@@ -764,11 +765,11 @@
     .hero-stats { grid-template-columns: repeat(2, 1fr); }
     .mock-body { grid-template-columns: 1fr; }
     .mock-side { display: none; }
-  }
-  @media (max-width: 760px) {
+    /* Nav collapses to hamburger below 980px - the full link row + CTA
+       overflows the viewport between 761-980px otherwise (audit fix). */
+    .nav-inner { gap: 16px; }
     .nav-links { display: none; }
     .nav-toggle { display: block; }
-    .nav-cta { display: none; }
     .nav.open .nav-links {
       display: flex;
       position: absolute;
@@ -782,6 +783,9 @@
       gap: 2px;
     }
     .nav.open .nav-links a { padding: 12px; }
+  }
+  @media (max-width: 760px) {
+    .nav-cta { display: none; }
     .hero { padding: 56px 0 40px; }
     section.block { padding: 64px 0; }
     .cta-band { padding: 44px 24px; }

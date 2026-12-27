@@ -22,8 +22,8 @@
     --red: #f87171;
     --orange: #fb923c;
     --yellow: #eab308;
-    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, "Cascadia Code", Consolas, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -146,6 +146,7 @@
     .feed-item { animation: none; }
   }
 </style>
+<link rel="stylesheet" href="/static/fonts.css?v=20261228">
 </head>
 <body>
   <header>
@@ -654,7 +655,7 @@
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.font = '600 10px Segoe UI, system-ui, sans-serif';
+      ctx.font = '600 10px Inter, system-ui, sans-serif';
       ctx.fillStyle = '#e6edf7';
       ctx.textAlign = 'center';
       ctx.fillText(n.label, n.x, n.y - 14);
