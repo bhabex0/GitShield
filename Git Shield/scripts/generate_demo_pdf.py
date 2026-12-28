@@ -1,498 +1,270 @@
 #!/usr/bin/env python3
+"""Generate the printable GSAI video-demo companion PDF.
+
+Parses SCENE_INFO + STEP_INFO directly out of
+``src/dashboard/static/gsai_video_demo.html`` (single source of truth - the
+PDF can never drift from the web storyboard) and renders a clean A4 PDF with
+reportlab: cover, per-scene WHAT/WHY/HOW deep dives, the step-by-step
+sequences, under-the-hood references and honesty notes.
+
+Usage (from the "Git Shield" directory):
+    .\\git-shield\\.venv\\Scripts\\python.exe scripts\\generate_demo_pdf.py
 """
-Generate GitShield Demo PDF - Professional presentation document
-for executive review and IRM team presentation.
-"""
+from __future__ import annotations
 
-from reportlab.lib.pagesizes import letter, A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch
-from reportlab.lib import colors
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-    HRFlowable, PageBreak, Image, ListFlowable, ListItem
-)
-from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY, TA_RIGHT
-from datetime import datetime
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = ROOT / "src" / "dashboard" / "static" / "gsai_video_demo.html"
+OUT = ROOT / "src" / "dashboard" / "static" / "gsai_video_demo.pdf"
+
+# ----------------------------------------------------------------------------
+# Parsing helpers (the storyboard format is controlled, so targeted regexes
+# with proper escape handling are safe here)
+# ----------------------------------------------------------------------------
+
+def unesc(s: str) -> str:
+    """Resolve JS string escapes + HTML entities; strip tags for print."""
+    s = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), s)
+    s = re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), s)
+    s = s.replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n")
+    s = s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    s = re.sub(r"<[^>]+>", "", s)  # <code> etc. -> plain text
+    return s.replace("\\\\", "\\")
 
 
-def build_demo_pdf(output_path="GitShield_Demo_Report.pdf"):
-    """Generate a comprehensive PDF demo report."""
+def array_body(js: str, name: str) -> str:
+    """Return the text between the [ ... ] of `const NAME = [ ... ];`."""
+    m = re.search(r"const\s+" + name + r"\s*=\s*\[", js)
+    if not m:
+        raise SystemExit(f"could not locate const {name} in {HTML}")
+    start = m.end()
+    depth, i, in_str, quote = 1, start, False, ""
+    while i < len(js) and depth:
+        c = js[i]
+        if in_str:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                in_str = False
+        elif c in "'\"":
+            in_str, quote = True, c
+        elif c == "[":
+            depth += 1
+        elif c == "]":
+            depth -= 1
+        i += 1
+    return js[start:i - 1]
 
-    doc = SimpleDocTemplate(
-        output_path,
-        pagesize=A4,
-        leftMargin=0.7 * inch,
-        rightMargin=0.7 * inch,
-        topMargin=0.7 * inch,
-        bottomMargin=0.7 * inch,
-        title="GitShield - Demo Report",
-        author="Security Engineering Team",
+
+def str_field(block: str, key: str) -> str:
+    m = re.search(key + r":\s*'((?:[^'\\]|\\.)*)'", block)
+    return unesc(m.group(1)) if m else ""
+
+
+def str_list(block: str, key: str) -> list[str]:
+    m = re.search(key + r":\s*\[((?:[^\[\]]|\n)*)\]", block)
+    if not m:
+        return []
+    return [unesc(x) for x in re.findall(r"'((?:[^'\\]|\\.)*)'", m.group(1))]
+
+
+def parse_scenes(body: str) -> list[tuple[int, str, str]]:
+    parts = re.split(r"\{\s*//\s*(\d+)\s*-\s*([^\n]*)", body)
+    scenes = []
+    for i in range(1, len(parts) - 2, 3):
+        scenes.append((int(parts[i]), parts[i + 1].strip(), parts[i + 2]))
+    return scenes
+
+
+def parse_steps(body: str) -> list[list[tuple[str, str]]]:
+    """STEP_INFO = [ [ {t:'..',d:'..'}, ... ], ... ] -> list per scene."""
+    scenes = []
+    for inner in re.findall(r"\[((?:[^\[\]]|\n)*)\]", body):
+        steps = [
+            (unesc(t), unesc(d))
+            for t, d in re.findall(
+                r"\{\s*t:\s*'((?:[^'\\]|\\.)*)'\s*,\s*d:\s*'((?:[^'\\]|\\.)*)'\s*\}",
+                inner,
+            )
+        ]
+        scenes.append(steps)
+    return scenes
+
+
+# ----------------------------------------------------------------------------
+# PDF construction
+# ----------------------------------------------------------------------------
+
+def build_pdf() -> None:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import (
+        BaseDocTemplate, Frame, KeepTogether, PageBreak, PageTemplate,
+        Paragraph, Spacer, Table, TableStyle,
     )
 
-    styles = getSampleStyleSheet()
+    js = HTML.read_text(encoding="utf-8")
+    scenes = parse_scenes(array_body(js, "SCENE_INFO"))
+    steps = parse_steps(array_body(js, "STEP_INFO"))
+    if len(scenes) != 10:
+        raise SystemExit(f"expected 10 scenes, parsed {len(scenes)}")
 
-    title_style = ParagraphStyle(
-        "CustomTitle",
-        parent=styles["Title"],
-        fontSize=28,
-        textColor=colors.HexColor("#1A237E"),
-        spaceAfter=10,
-        alignment=TA_CENTER,
+    ACCENT = colors.HexColor("#0891b2")   # print-safe cyan-600
+    DARK = colors.HexColor("#0f172a")
+    MUTED = colors.HexColor("#475569")
+    FAINT = colors.HexColor("#94a3b8")
+    BG_SOFT = colors.HexColor("#f0f9ff")
+    BG_NOTE = colors.HexColor("#fefce8")
+    BORDER = colors.HexColor("#bae6fd")
+
+    st_title = ParagraphStyle("t", fontName="Helvetica-Bold", fontSize=26, leading=32, textColor=DARK)
+    st_sub = ParagraphStyle("s", fontName="Helvetica", fontSize=12.5, leading=18, textColor=MUTED)
+    st_scene = ParagraphStyle("sc", fontName="Helvetica-Bold", fontSize=15, leading=19, textColor=colors.white)
+    st_label = ParagraphStyle("l", fontName="Helvetica-Bold", fontSize=9, leading=12, textColor=ACCENT, spaceBefore=8, spaceAfter=2)
+    st_body = ParagraphStyle("b", fontName="Helvetica", fontSize=9.8, leading=14.5, textColor=DARK)
+    st_step_t = ParagraphStyle("st", fontName="Helvetica-Bold", fontSize=9.8, leading=13.5, textColor=DARK)
+    st_step_d = ParagraphStyle("sd", fontName="Helvetica", fontSize=9.2, leading=13.2, textColor=MUTED)
+    st_li = ParagraphStyle("li", fontName="Helvetica", fontSize=9.2, leading=13.4, textColor=DARK, leftIndent=10, bulletIndent=0)
+    st_note = ParagraphStyle("n", fontName="Helvetica-Oblique", fontSize=9, leading=13, textColor=colors.HexColor("#713f12"))
+    st_foot = ParagraphStyle("f", fontName="Helvetica", fontSize=7.6, leading=10, textColor=FAINT)
+
+    def footer(canvas, doc):
+        canvas.saveState()
+        canvas.setStrokeColor(BORDER)
+        canvas.setLineWidth(0.6)
+        canvas.line(20 * mm, 14 * mm, A4[0] - 20 * mm, 14 * mm)
+        canvas.setFont("Helvetica", 7.6)
+        canvas.setFillColor(FAINT)
+        canvas.drawString(20 * mm, 10 * mm,
+            "GitShield v0.2.0 - scripted storyboard: illustrative product walkthrough, not live attack data")
+        canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"Page {doc.page}")
+        canvas.restoreState()
+
+    doc = BaseDocTemplate(
+        str(OUT), pagesize=A4,
+        leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm,
+        title="GitShield - Threat Detection Tutorial (Video Storyboard Companion)",
+        author="Bhabesh Kumar Das (BKD)",
+        subject="GitShield platform walkthrough - printable companion to /gsai-demo",
     )
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="main")
+    doc.addPageTemplates([PageTemplate(id="all", frames=[frame], onPage=footer)])
 
-    subtitle_style = ParagraphStyle(
-        "Subtitle",
-        parent=styles["Heading2"],
-        fontSize=16,
-        textColor=colors.HexColor("#303F9F"),
-        alignment=TA_CENTER,
-        spaceAfter=20,
+    story: list = []
+
+    # ---- Cover ----
+    story.append(Spacer(1, 30 * mm))
+    story.append(Paragraph("GitShield", st_title))
+    story.append(Paragraph("Threat Detection Tutorial — Video Storyboard (Printable Companion)", st_sub))
+    story.append(Spacer(1, 6 * mm))
+    cover_tbl = Table(
+        [[Paragraph("<b>Version</b>", st_body), Paragraph("v0.2.0", st_body)],
+         [Paragraph("<b>Generated</b>", st_body), Paragraph(date.today().isoformat(), st_body)],
+         [Paragraph("<b>Interactive</b>", st_body), Paragraph("/gsai-demo (10 scenes, auto-play, step sequences)", st_body)],
+         [Paragraph("<b>Source</b>", st_body), Paragraph("github.com/bhabex0/GitShield — MIT licensed", st_body)],
+         [Paragraph("<b>Author</b>", st_body), Paragraph("Bhabesh Kumar Das (BKD)", st_body)]],
+        colWidths=[32 * mm, 108 * mm],
     )
+    cover_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), BG_SOFT),
+        ("BOX", (0, 0), (-1, -1), 0.8, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, BORDER),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+    ]))
+    story.append(cover_tbl)
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph(
+        "<b>Honesty statement.</b> This document is a <b>scripted product walkthrough</b>. "
+        "Every scene illustrates how GitShield works; the numbers, actors and attack visuals shown in the "
+        "interactive demo are <b>illustrative</b> and are labelled as such. GitShield's live surfaces "
+        "(dashboards, Global Threat Map, Live Attack &amp; Incident Feed) plot <b>real data only</b> — "
+        "CISA KEV, abuse.ch Feodo C2 blocklist, your findings and your imported intelligence — and never "
+        "simulate attacks or invent events.", st_body))
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph("<b>Contents</b>", st_label))
+    toc_items = [f"Scene {n} — {name}" for n, name, _ in scenes]
+    story.append(Paragraph("<br/>".join(toc_items), st_li))
+    story.append(PageBreak())
 
-    h1_style = ParagraphStyle(
-        "H1",
-        parent=styles["Heading1"],
-        fontSize=18,
-        textColor=colors.HexColor("#1A237E"),
-        spaceBefore=16,
-        spaceAfter=8,
-    )
-
-    h2_style = ParagraphStyle(
-        "H2",
-        parent=styles["Heading2"],
-        fontSize=14,
-        textColor=colors.HexColor("#303F9F"),
-        spaceBefore=12,
-        spaceAfter=6,
-    )
-
-    body_style = ParagraphStyle(
-        "Body",
-        parent=styles["BodyText"],
-        fontSize=10,
-        leading=14,
-        alignment=TA_JUSTIFY,
-        spaceAfter=8,
-    )
-
-    bullet_style = ParagraphStyle(
-        "Bullet",
-        parent=styles["BodyText"],
-        fontSize=10,
-        leading=14,
-        leftIndent=20,
-        bulletIndent=4,
-        spaceAfter=4,
-    )
-
-    small_style = ParagraphStyle(
-        "Small",
-        parent=styles["BodyText"],
-        fontSize=8,
-        color=colors.HexColor("#64748B"),
-        spaceAfter=4,
-    )
-
-    story = []
-
-    # Title Page
-    story.append(Paragraph("GitShield", title_style))
-    story.append(Spacer(1, 12))
-    story.append(
-        Paragraph(
-            "Enterprise Data Leakage Detection & IRM Alerting Platform",
-            subtitle_style,
+    # ---- Scenes ----
+    for idx, (n, name, block) in enumerate(scenes):
+        head = Table(
+            [[Paragraph(f"SCENE {n} &nbsp;·&nbsp; {unesc(name)}", st_scene)]],
+            colWidths=[doc.width],
         )
-    )
-    story.append(Spacer(1, 20))
+        head.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), DARK),
+            ("LEFTPADDING", (0, 0), (-1, -1), 10),
+            ("TOPPADDING", (0, 0), (-1, -1), 7),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ]))
+        parts: list = [head, Spacer(1, 3 * mm)]
 
-    demo_info = Table(
-        [
-            ["Project", "GitShield - Open Source Data Leakage Monitor"],
-            ["Version", "0.2.0"],
-            ["License", "Open Source (MIT)"],
-            ["Demo Date", datetime.now().strftime("%Y-%m-%d")],
-            ("Prepared by", "Security Engineering Team"),
-            ("Target Audience", "IRM Team, Security Leadership, Executive Leadership"),
-        ],
-        colWidths=[1.6 * inch, 4.9 * inch],
-    )
-    demo_info.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#303F9F")),
-                ("TEXTCOLOR", (0, 0), (0, -1), colors.white),
-                ("BACKGROUND", (1, 0), (1, -1), colors.HexColor("#F5F5F5")),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#BDBDBD")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("PADDING", (0, 0), (-1, -1), 8),
-            ]
-        )
-    )
-    story.append(demo_info)
-    story.append(Spacer(1, 30))
+        for label, text in (
+            ("WHAT YOU'RE SEEING", str_field(block, "what")),
+            ("WHY IT MATTERS", str_field(block, "why")),
+            ("HOW GITSHIELD DOES IT", str_field(block, "how")),
+        ):
+            if text:
+                parts.append(Paragraph(label, st_label))
+                parts.append(Paragraph(text, st_body))
 
-    story.append(HRFlowable(width="100%", thickness=2, color=colors.HexColor("#303F9F")))
-    story.append(Spacer(1, 20))
+        note = str_field(block, "note")
+        if note:
+            parts.append(Spacer(1, 2.5 * mm))
+            note_tbl = Table([[Paragraph("⚠ " + note, st_note)]], colWidths=[doc.width])
+            note_tbl.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), BG_NOTE),
+                ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#fde047")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 9),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]))
+            parts.append(note_tbl)
 
-    story.append(Paragraph("Executive Summary", h1_style))
-    story.append(
-        Paragraph(
-            "GitShield is an open-source, self-hosted platform that continuously monitors "
-            "company users' public GitHub accounts and repositories for customer data "
-            "exposure, company confidential information, secrets, and data leakage. "
-            "It alerts the IRM (Incident Response Management) team with full evidence, "
-            "SHA-256 file hashes, metadata, and audit logs—enabling fast detection, "
-            "triage, and remediation of data leaks before they become costly incidents.",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 10))
+        scene_steps = steps[n] if n < len(steps) else []
+        if scene_steps:
+            parts.append(Paragraph("STEP-BY-STEP SEQUENCE", st_label))
+            for i, (t, d) in enumerate(scene_steps, 1):
+                parts.append(Paragraph(f"<b>{i}. {t}</b> — {d}", st_body))
+                parts.append(Spacer(1, 1.1 * mm))
 
-    story.append(Paragraph("Key Capabilities", h2_style))
-    story.append(
-        Paragraph(
-            "Monitor approved company users' public GitHub accounts continuously<br/>"
-            "Detect customer data, company secrets, PII, and confidential information<br/>"
-            "SHA-256 file hash tracking for change detection and file integrity<br/>"
-            "Real-time IRM alerts via email, Slack, Teams, or SIEM webhook<br/>"
-            "Compliance reporting (GDPR, SOC2 Type II, HIPAA)<br/>"
-            "Mobile dashboard and browser extension for on-the-go triage",
-            bullet_style,
-        )
-    )
-    story.append(Spacer(1, 16))
+        hood = str_list(block, "hood")
+        if hood:
+            parts.append(Paragraph("UNDER THE HOOD", st_label))
+            for h in hood:
+                parts.append(Paragraph(f"• {h}", st_li))
 
-    # Problem Statement
-    story.append(Paragraph("The Problem", h1_style))
-    story.append(
-        Paragraph(
-            "Company users frequently publish public GitHub repositories containing "
-            "customer data, company confidential information, API keys, private keys, "
-            "and other sensitive information. Once published, this data persists in "
-            "git history indefinitely—even after files are deleted. Without active "
-            "monitoring, leaks can remain undetected for months, exposing customer "
-            "data, proprietary code, and credentials to malicious actors.",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 10))
+        parts.append(Spacer(1, 3 * mm))
+        parts.append(Paragraph(
+            f"Illustrative walkthrough content — GitShield's live surfaces report real data only. "
+            f"Scene {n} of 10.", st_foot))
 
-    story.append(Paragraph("Common Leak Scenarios", h2_style))
-    story.append(
-        Paragraph(
-            "AWS access keys and secret keys in environment files<br/>"
-            "GitHub personal access tokens in CI/CD configuration files<br/>"
-            "Customer IDs and account numbers in export scripts<br/>"
-            "Private keys (RSA, EC, OpenSSH) in configuration files<br/>"
-            "Customer emails and PII in export scripts and documentation<br/>"
-            "Internal domain names and API endpoints in documentation",
-            bullet_style,
-        )
-    )
-    story.append(Spacer(1, 16))
-
-    # Demo Findings Example
-    story.append(Paragraph("Demo Findings Example", h1_style))
-    story.append(
-        Paragraph(
-            "The following example demonstrates a typical scan result from the "
-            "GitShield demo environment. A monitored user accidentally committed "
-            "three files containing sensitive data to a public GitHub repository. "
-            "GitShield detected all four findings within seconds of the scan starting.",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 8))
-
-    findings_data = [
-        ["Severity", "Rule", "Repo", "File", "Evidence (Redacted)", "File Hash (SHA-256)"],
-        ["Critical", "AWS Access Key", "demo-user/public-scripts", "config/prod.env",
-         "AKIA****EXAMPLE", "a1b2c3d4..."],
-        ["High", "Customer ID Pattern", "demo-user/public-scripts", "scripts/export.py",
-         "CUST-****456", "9d966683..."],
-        ["Medium", "Email Address", "demo-user/public-scripts", "scripts/export.py",
-         "client@example.com", "d8aa7e85..."],
-        ["Medium", "Internal Domain", "demo-user/public-scripts", "README.md",
-         "api.internal.company.example", "b497ca6e..."],
-    ]
-
-    t = Table(
-        findings_data,
-        colWidths=[0.75 * inch, 1.1 * inch, 1.2 * inch, 1.4 * inch, 1.5 * inch, 1.2 * inch],
-    )
-    t.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1A237E")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F5F5F5")),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#90A4AE")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-    story.append(t)
-    story.append(Spacer(1, 16))
-
-    # Risk Assessment
-    story.append(Paragraph("Risk Assessment", h2_style))
-    risk_data = [
-        ["Severity", "Count", "Risk Level"],
-        ["Critical", "1", "Immediate action required"],
-        ["High", "1", "Action within 24 hours"],
-        ["Medium", "2", "Action within 72 hours"],
-        ["Low", "0", "No immediate action"],
-    ]
-
-    t2 = Table(risk_data, colWidths=[1.2 * inch, 0.8 * inch, 2.5 * inch])
-    t2.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1A237E")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F5F5F5")),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#90A4AE")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-    story.append(t2)
-    story.append(Spacer(1, 16))
-
-    # Key Features
-    story.append(Paragraph("Key Features", h1_style))
-
-    features = [
-        ("SHA-256 Hash Tracking",
-         "Every file is hashed with SHA-256. Changes, renames, and re-uploads are "
-         "detected automatically, providing tamper-evident tracking."),
-        ("Finding Fingerprint Deduplication",
-         "Each finding gets a stable fingerprint so repeat detections of the same "
-         "issue are consolidated, not duplicated."),
-        ("Change Detection",
-         "Snapshot states (new, unchanged, modified, deleted, renamed) track how "
-         "each file evolves across scans."),
-        ("IRM Notification Payload",
-         "Each alert includes identified company user, GitHub user, repo, file path, "
-         "commit SHA, redacted evidence, hash, first/last seen timestamps, and "
-         "recommended action."),
-        ("Dark Web Correlation",
-         "Approved threat intelligence providers (MISP, CSV, STIX) correlate GitHub "
-         "findings with dark web exposures."),
-        ("NHI Governance",
-         "Non-human identities (API keys, OAuth tokens, service accounts) are "
-         "tracked with ownership, rotation schedules, and revocation workflows."),
-    ]
-
-    for title_text, desc_text in features:
-        story.append(Paragraph(f"<b>{title_text}</b>", h2_style))
-        story.append(Paragraph(desc_text, body_style))
-        story.append(Spacer(1, 6))
-
-    # Compliance Reporting
-    story.append(Paragraph("Compliance Reporting", h1_style))
-    story.append(
-        Paragraph(
-            "GitShield includes built-in compliance report generators for major "
-            "regulatory frameworks. Each report includes findings summary, audit "
-            "trails, and recommendations.",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 8))
-
-    compliance_data = [
-        ["Framework", "Coverage", "Key Coverage Areas"],
-        ["GDPR", "Full", "Personal data exposure, breach notification, data minimization"],
-        ["SOC2 Type II", "Full", "Access controls, audit logging, security monitoring"],
-        ["HIPAA", "Full", "PHI detection, access controls, audit trails"],
-        ["PCI-DSS", "Planned", "Cardholder data protection, encryption key management"],
-        ["ISO 27001", "Planned", "Information security management, risk assessment"],
-    ]
-
-    t3 = Table(
-        compliance_data, colWidths=[1.5 * inch, 1 * inch, 4.2 * inch]
-    )
-    t3.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1A237E")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F5F5F5")),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#90A4AE")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-    story.append(t3)
-    story.append(Spacer(1, 20))
-
-    # Competitive Advantage
-    story.append(Paragraph("Competitive Advantage", h1_style))
-    story.append(
-        Paragraph(
-            "Compared to commercial DLP and secret scanning tools, GitShield offers "
-            "unique advantages at no cost:",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 8))
-
-    comp_data = [
-        ["Feature", "GitShield", "Commercial Tools"],
-        ["Personal GitHub Monitoring", "Yes", "No"],
-        ["SHA-256 Hash Tracking", "Yes", "No"],
-        ["Dark Web Correlation", "Yes (Open Source)", "Limited / Paid"],
-        ["Compliance Reports", "Yes (Included)", "Paid Add-on"],
-        ["License Cost", "$0", "$50-99/user/month"],
-        ["Deployment", "Self-hosted / Docker / K8s", "SaaS or Enterprise Install"],
-    ]
-
-    t4 = Table(
-        comp_data, colWidths=[1.7 * inch, 1.6 * inch, 2.4 * inch]
-    )
-    t4.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1A237E")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F5F5F5")),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#90A4AE")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-    story.append(t4)
-    story.append(Spacer(1, 20))
-
-    # Deployment Options
-    story.append(Paragraph("Deployment Options", h1_style))
-    story.append(
-        Paragraph(
-            "GitShield can be deployed in minutes using Docker, Kubernetes, or "
-            "directly on any Python-compatible host.",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 8))
-
-    deploy_data = [
-        ["Method", "Command", "Use Case"],
-        ["Docker", "docker build -t github-leak-monitor .\ndocker run -d github-leak-monitor", "Quick test, single host"],
-        ["Helm", "helm install github-leak-monitor ./helm", "Kubernetes cluster"],
-        ["Raw Python", "pip install -r requirements.txt\npython -m src.main --config config.yaml", "Development, small team"],
-    ]
-
-    t4 = Table(deploy_data, colWidths=[1.2 * inch, 2.6 * inch, 2.9 * inch])
-    t4.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1A237E")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F5F5F5")),
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#90A4AE")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-    story.append(t4)
-    story.append(Spacer(1, 20))
-
-    # Quick Start
-    story.append(Paragraph("Get Started in 5 Minutes", h1_style))
-    story.append(
-        Paragraph(
-            "1. Configure GitHub token and approved usernames in "
-            "src/config.example.yaml",
-            body_style,
-        )
-    )
-    story.append(
-        Paragraph(
-            "2. Initialize database: python -m src.main --init-db "
-            "--config src/config.example.yaml",
-            body_style,
-        )
-    )
-    story.append(
-        Paragraph(
-            "3. Run scan: python -m src.main --config src/config.example.yaml",
-            body_style,
-        )
-    )
-    story.append(
-        Paragraph(
-            "4. Start dashboard: uvicorn src.dashboard.app:app --port 8080",
-            body_style,
-        )
-    )
-    story.append(
-        Paragraph(
-            "5. Review findings at http://127.0.0.1:8080",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 16))
-
-    # Contact & Resources
-    story.append(Paragraph("Contact & Resources", h1_style))
-    story.append(
-        Paragraph(
-            "GitShield is open source and available for evaluation and production "
-            "use. For deployment assistance, rule customization, or enterprise "
-            "support, contact the Security Engineering team.",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 10))
-    story.append(
-        Paragraph(
-            "GitHub: github.com/company/github-leak-monitor  |  "
-            "Documentation: docs/  |  "
-            "Dashboard: http://127.0.0.1:8080",
-            body_style,
-        )
-    )
-    story.append(Spacer(1, 20))
-
-    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#90A4AE")))
-    story.append(Spacer(1, 10))
-    story.append(
-        Paragraph(
-            "GitShield v0.2.0 &copy; 2026 Security Engineering Team. "
-            "Confidential - For internal evaluation purposes only.",
-            small_style,
-        )
-    )
+        # keep the scene header together with its first content block
+        n_keep = min(4, len(parts))
+        if n_keep > 1:
+            story.append(KeepTogether(parts[:n_keep]))
+            story.extend(parts[n_keep:])
+        else:
+            story.extend(parts)
+        if idx < len(scenes) - 1:
+            story.append(Spacer(1, 4 * mm))
+            story.append(PageBreak())
 
     doc.build(story)
-    print(f"PDF generated: {output_path}")
+    print(f"wrote {OUT} ({OUT.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":
-    build_demo_pdf("GitShield_Demo_Report.pdf")
+    build_pdf()

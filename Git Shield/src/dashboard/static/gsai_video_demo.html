@@ -324,6 +324,48 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   background:rgba(234,179,8,.07); border:1px solid rgba(234,179,8,.25);
   border-radius:8px; padding:9px 12px;
 }
+/* Step-by-step sequence rail (2026-12-28 deepening pass) */
+.dd-steps { grid-column:1/-1; border-top:1px dashed rgba(148,163,184,.2); padding-top:14px; }
+.dd-steps-head { display:flex; align-items:center; gap:12px; margin-bottom:4px; }
+.dd-steps-head h4 { font:700 10.5px var(--font-ui); letter-spacing:.14em; color:var(--accent); margin:0; }
+.play-seq-btn {
+  margin-left:auto; font:600 10.5px var(--font-ui); color:var(--accent);
+  background:rgba(34,211,238,.08); border:1px solid rgba(34,211,238,.35);
+  border-radius:7px; padding:5px 11px; cursor:pointer; transition:all .2s;
+}
+.play-seq-btn:hover { background:rgba(34,211,238,.16); box-shadow:0 0 12px rgba(34,211,238,.25); }
+.steps-rail { position:relative; display:flex; flex-direction:column; gap:12px; margin-top:12px; padding-left:2px; }
+.steps-rail::before {
+  content:''; position:absolute; left:14px; top:14px; bottom:14px; width:2px;
+  background:rgba(34,211,238,.14); border-radius:2px;
+}
+.rail-fill {
+  position:absolute; left:14px; top:14px; width:2px; height:0; z-index:1;
+  background:linear-gradient(180deg,var(--accent),#8b5cf6);
+  border-radius:2px; box-shadow:0 0 10px rgba(34,211,238,.55);
+  transition:height .45s cubic-bezier(.22,.9,.35,1);
+}
+.step-item {
+  position:relative; z-index:2; display:flex; gap:12px; align-items:flex-start;
+  opacity:0; transform:translateX(-12px);
+  animation:stepIn .5s cubic-bezier(.22,.9,.35,1) both;
+}
+@keyframes stepIn { to { opacity:1; transform:none; } }
+.step-num {
+  flex-shrink:0; width:27px; height:27px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font:700 11px var(--font-mono); color:var(--accent);
+  background:var(--bg-elevated); border:1px solid rgba(34,211,238,.4);
+  transition:all .35s;
+}
+.step-body { padding-top:2px; }
+.step-title { font:600 12px var(--font-ui); color:var(--text); letter-spacing:.02em; transition:color .3s; }
+.step-desc { font:400 11.5px/1.7 var(--font-ui); color:var(--text-muted); margin-top:2px; }
+.step-item.active .step-num {
+  background:var(--accent); color:#06121a; border-color:var(--accent);
+  box-shadow:0 0 16px rgba(34,211,238,.65); transform:scale(1.12);
+}
+.step-item.active .step-title { color:var(--accent); }
 /* Scene 2: scanning sweep over the code panel */
 .code-panel { position:relative; overflow:hidden; }
 .code-panel .scan-line {
@@ -346,6 +388,8 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   .reveal-in, .deep-dive { animation:none; }
   .code-panel .scan-line { display:none; }
   .scene.active .code-panel .highlight { animation:none; }
+  .step-item { animation:none; opacity:1; transform:none; }
+  .rail-fill { transition:none; }
 }
 </style>
 </head>
@@ -1177,6 +1221,122 @@ const SCENE_INFO = [
   }
 ];
 
+/* ============================================================================
+   STEP-BY-STEP SEQUENCES (2026-12-28 deepening pass)
+   Parallel to SCENE_INFO: per-scene ordered stages rendered inside the
+   deep-dive panel as an animated rail. "Play sequence" walks the stages one
+   by one (glowing node + progress rail) so the mechanics of each scene are
+   understood stage by stage. Illustrative walkthrough content - the same
+   honesty rules apply: real modules/endpoints are referenced, and demo
+   numbers are labelled illustrative.
+   ==========================================================================*/
+const STEP_INFO = [
+  [ // 0 - Title: how to use this tutorial
+    { t: 'Start the guided tour', d: 'Press the ▶ Auto-play button (or the A key) and the ten scenes advance automatically - about 2.5 minutes end to end.' },
+    { t: 'Move at your own pace', d: 'Use the left/right arrow keys, Space, or click any scene tab in the top navigation to jump directly.' },
+    { t: 'Read the deep dive', d: 'Every scene carries a WHAT / WHY / HOW panel plus an UNDER THE HOOD list referencing the real modules and endpoints.' },
+    { t: 'Play the step sequences', d: 'Each scene ends with a STEP-BY-STEP breakdown - press Play sequence and watch the rail light up stage by stage.' },
+    { t: 'Take it offline', d: 'The printable companion PDF (linked from the homepage footer) carries the same explanations for reading away from the screen.' }
+  ],
+  [ // 1 - Threat map: stage by stage
+    { t: 'Ingest', d: 'Findings and dark-web alerts land in the database with a severity band and a 0-100 risk score from src/scanner/risk_scorer.py.' },
+    { t: 'Geolocate', d: 'Actor origins are resolved from imported intelligence (MISP events, STIX 2.1 bundles, custom CSV) - never guessed.' },
+    { t: 'Plot', d: 'The operations map renders severity-coloured pulses; absent data shows honest import guidance instead of invented events.' },
+    { t: 'Prioritise', d: 'Risk scoring weights severity, public exposure, credential sensitivity and dark-web hits so the worst-first rises to the top.' },
+    { t: 'Alert', d: 'New critical findings flash across every dashboard as 5-second green threat popups (static/threat_popups.js).' }
+  ],
+  [ // 2 - Detection pipeline
+    { t: 'Fetch', d: 'The GitHub API client pulls files from explicitly approved accounts - public repositories only, with rate-limit backoff.' },
+    { t: 'Regex sweep', d: '50+ built-in secret patterns plus your custom rules run with ReDoS protection (nested-quantifier pre-screen + isolated child process).' },
+    { t: 'Entropy scan', d: 'Shannon entropy at or above 3.5 bits/char over tokens of 20+ characters flags high-randomness secrets that regex alone cannot describe.' },
+    { t: 'ML pass', d: 'Optional TF-IDF + Random Forest classifier (scikit-learn ml extra) scores likelihood when trained on your corpus.' },
+    { t: 'Context decode', d: 'Base64/hex payloads are unwrapped and secret-keyword proximity raises confidence before anything is reported.' },
+    { t: 'Fingerprint', d: 'Every finding gets a SHA-256 fingerprint for deduplication, then lands in the triage queue.' }
+  ],
+  [ // 3 - Kill chain attribution
+    { t: 'Detect', d: 'A leaked credential is flagged as Initial Access - the entry point of the chain.' },
+    { t: 'Map', d: 'MITRE ATT&CK technique IDs attach to each observed stage (T1190 exploit-facing, T1003 credential dumping, T1021 remote services, T1041 exfil over C2).' },
+    { t: 'Attribute', d: 'IOC and infrastructure overlaps link the activity to a tracked actor or campaign dossier.' },
+    { t: 'Chain', d: 'Stages connect into a campaign narrative - correlation reasons are stored as one-way digests; raw indicator values are never persisted.' },
+    { t: 'Respond', d: 'The campaign becomes a tracked, assigned effort with SLA clocks (MTTD/MTTR) and on-call escalation.' }
+  ],
+  [ // 4 - Enrichment fan-out
+    { t: 'Receive', d: 'A bare indicator arrives - an IP, hash, or domain with no context of its own.' },
+    { t: 'Import', d: 'Context comes only from APPROVED, imported intelligence: MISP events, STIX bundles, custom CSV via the CLI importers.' },
+    { t: 'Expand', d: 'Registration age, passive DNS history and infrastructure overlaps are layered onto the indicator.' },
+    { t: 'Score', d: 'Fresh infrastructure plus known-malware families raises urgency; stale or benign context lowers it.' },
+    { t: 'Route', d: 'Enriched context feeds correlation, alerting and the actor dossier - indicators are never crawled from unauthorised sources.' }
+  ],
+  [ // 5 - Dark-web correlation
+    { t: 'Import', d: 'Provider indicators load into a separate threat-intel store (THREAT_INTEL_DB) - authorised sources only.' },
+    { t: 'Correlate', d: 'The engine matches file hashes and indicator values (domains, emails, hashes) against your findings.' },
+    { t: 'Digest', d: 'Correlation reasons are stored as ONE-WAY DIGESTS - the raw indicator value is never persisted alongside your data.' },
+    { t: 'Alert', d: 'Hits raise dark_web_alerts and route through IRM channels: SMTP, Slack, Teams, generic webhooks.' },
+    { t: 'Stay honest', d: 'No feed configured means an honestly marked unavailable status - GitShield never fakes a crawl or invents a hit.' }
+  ],
+  [ // 6 - Onboarding wizard
+    { t: 'Approve', d: 'Add monitored users explicitly - the consent-first model means only approved accounts are ever scanned.' },
+    { t: 'Preview', d: 'GET /api/github/profile/username verifies the handle before monitoring begins.' },
+    { t: 'Tune', d: 'Set the entropy threshold and detection toggles in src/config.example.yaml (detection.entropy_threshold: 3.5).' },
+    { t: 'Alert', d: 'Wire SMTP/Slack/Teams/webhook channels with severity thresholds in Settings.' },
+    { t: 'Scan', d: 'First run merges DB-approved users with config/CSV users; results flow straight into triage.' }
+  ],
+  [ // 7 - SOC workflow
+    { t: 'Triage', d: 'Severity filters and the findings queue let analysts claim work in seconds.' },
+    { t: 'Investigate', d: 'The detail pane shows evidence, risk score and history; gsAI (Ctrl+Shift+A) answers platform and live-data questions instantly.' },
+    { t: 'Act', d: 'One-click remediation, allowlisting and false-positive marking with full role gating.' },
+    { t: 'Escalate', d: 'SLA clocks track MTTD (detection to triage) and MTTR (triage to remediation); on-call rotations drive escalation.' },
+    { t: 'Prove', d: 'Every sensitive action lands in the append-only, hash-chained audit ledger - tamper-evident by construction.' }
+  ],
+  [ // 8 - Evidence dossier
+    { t: 'Compile', d: 'IOC lists, infrastructure overlaps and the evidence chain assemble into a per-actor dossier.' },
+    { t: 'Hash-chain', d: 'Each ledger entry stores SHA-256 of its payload plus the previous entry hash (optional HMAC) - rewriting history breaks the chain.' },
+    { t: 'Verify', d: '/api/evidence/ledger/verify re-computes the chain and reports any tampering.' },
+    { t: 'Export', d: 'JSON, CSV and SARIF 2.1.0 exports upload straight into GitHub code scanning.' },
+    { t: 'Report', d: 'Compliance packs generate GDPR/SOC2/HIPAA reports plus evidence ZIPs for auditors.' }
+  ],
+  [ // 9 - Closing: next steps
+    { t: 'Read', d: 'The full user guide lives at /guide; deployment instructions at /installation-guide.' },
+    { t: 'Deploy', d: 'Docker, Docker Compose, Kubernetes and Helm manifests ship in the repository.' },
+    { t: 'Scan', d: 'Run python -m src.main --demo for a no-token demo, then point it at your approved accounts.' },
+    { t: 'Watch', d: 'Real findings, CISA KEV entries and Feodo C2 IPs flow into the map and live feed.' },
+    { t: 'Contribute', d: 'MIT licensed - github.com/bhabex0/GitShield. Developed by BKD, GitShield v0.2.0.' }
+  ]
+];
+
+function buildStepsBlock(n) {
+  const steps = (typeof STEP_INFO !== 'undefined' && STEP_INFO[n]) || [];
+  if (!steps.length) return '';
+  const items = steps.map((s, i) =>
+    '<div class="step-item" style="animation-delay:' + (350 + i * 150) + 'ms">' +
+      '<div class="step-num">' + (i + 1) + '</div>' +
+      '<div class="step-body"><div class="step-title">' + s.t + '</div><div class="step-desc">' + s.d + '</div></div>' +
+    '</div>'
+  ).join('');
+  return '<div class="dd-steps">' +
+    '<div class="dd-steps-head"><h4>STEP-BY-STEP SEQUENCE</h4>' +
+    '<button class="play-seq-btn" type="button" onclick="playSequence(' + n + ')">▶ Play sequence</button></div>' +
+    '<div class="steps-rail"><div class="rail-fill"></div>' + items + '</div></div>';
+}
+
+function playSequence(n) {
+  const scene = scenes[n];
+  if (!scene) return;
+  const items = scene.querySelectorAll('.dd-steps .step-item');
+  const fill = scene.querySelector('.dd-steps .rail-fill');
+  if (!items.length) return;
+  if (scene._seqTimer) { clearInterval(scene._seqTimer); scene._seqTimer = null; }
+  let i = 0;
+  const advance = () => {
+    items.forEach((el, idx) => el.classList.toggle('active', idx === i));
+    if (fill) fill.style.height = (((i + 1) / items.length) * 100) + '%';
+    i++;
+    if (i >= items.length) { clearInterval(scene._seqTimer); scene._seqTimer = null; }
+  };
+  advance();
+  scene._seqTimer = setInterval(advance, 2100);
+}
+
 function renderDeepDive(n) {
   const scene = scenes[n];
   const info = SCENE_INFO[n];
@@ -1196,7 +1356,8 @@ function renderDeepDive(n) {
     '<div class="dd-col dd-how"><h4>HOW GITSHIELD DOES IT</h4><p>' + info.how + '</p></div>' +
     (info.note ? '<div class="dd-note">⚠ ' + info.note + '</div>' : '') +
     '<div class="dd-hood"><h4>UNDER THE HOOD</h4><ul>' +
-    info.hood.map(h => '<li>' + h + '</li>').join('') + '</ul></div>';
+    info.hood.map(h => '<li>' + h + '</li>').join('') + '</ul></div>' +
+    buildStepsBlock(n);
   dd.appendChild(body);
   scene.appendChild(dd);
 }
