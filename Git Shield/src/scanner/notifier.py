@@ -50,15 +50,30 @@ class Notifier:
         return str(self.alerting.get("min_severity", "medium")).lower()
 
     def _get_email_recipients(self) -> list[str]:
-        config_email = (self.alerting.get("channels", {}).get("email", {}) or {})
-        to_addrs = list(config_email.get("to", [])) if config_email.get("to") else []
+        # 2026-12-28: explicit env recipients (IRM_EMAIL_TO / ALERT_EMAILS)
+        # take PRECEDENCE over the config list, and obvious placeholder
+        # addresses (*.example / example.com) are never real alert targets -
+        # a stale config.example.yaml recipient must not silently receive
+        # (or bounce) production alerts.
+        env_addrs: list[str] = []
         for env_name in ("IRM_EMAIL_TO", "ALERT_EMAILS"):
             env_to = os.getenv(env_name, "")
             if env_to:
                 for email in env_to.split(","):
                     email = email.strip()
-                    if email and email not in to_addrs:
-                        to_addrs.append(email)
+                    if email and email not in env_addrs:
+                        env_addrs.append(email)
+        if env_addrs:
+            return env_addrs
+        config_email = (self.alerting.get("channels", {}).get("email", {}) or {})
+        to_addrs: list[str] = []
+        for email in (config_email.get("to") or []):
+            email = str(email).strip()
+            low = email.lower()
+            if not email or low.endswith(".example") or "@example.com" in low:
+                continue  # placeholder from an example config - skip
+            if email not in to_addrs:
+                to_addrs.append(email)
         return to_addrs
 
     def _get_webhook_url(self, channel_name: str) -> str:
