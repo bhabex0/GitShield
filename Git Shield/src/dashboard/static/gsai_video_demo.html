@@ -5,13 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GitShield - Threat Detection Demo (Video Storyboard)</title>
 <style>
+/* NOTE: @import must be the FIRST rule in a stylesheet or browsers ignore it
+   (it used to sit below :root/* rules and was silently dropped - fonts never
+   loaded). Self-hosted Inter + JetBrains Mono. */
+@import url('/static/fonts.css?v=20261228');
 :root {
   --bg: #0a0f1a;
   --bg-elevated: #0f172a;
   --panel: rgba(15, 23, 42, 0.92);
   --panel-border: rgba(148, 163, 184, 0.18);
-  --accent: #0ea5e9;
-  --accent-dim: rgba(14, 165, 233, 0.15);
+  --accent: #22d3ee;
+  --accent-dim: rgba(34, 211, 238, 0.15);
   --critical: #ef4444;
   --high: #f97316;
   --medium: #eab308;
@@ -25,12 +29,11 @@
   --radius: 12px;
   --radius-lg: 16px;
   --shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset;
-  --shadow-lg: 0 20px 64px rgba(0,0,0,0.5), 0 0 0 1px rgba(14,165,233,0.1) inset;
+  --shadow-lg: 0 20px 64px rgba(0,0,0,0.5), 0 0 0 1px rgba(34,211,238,0.1) inset;
   --transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-@import url('/static/fonts.css?v=20261228');
 
 body {
   font-family: var(--font-ui);
@@ -47,10 +50,30 @@ body {
 /* Scene Navigation */
 .scene-nav {
   position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 8px; padding: 8px 16px;
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 8px; padding: 8px 16px;
+  max-width: calc(100vw - 24px);
   background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: 50px; backdrop-filter: blur(20px);
+  border-radius: 24px; backdrop-filter: blur(20px);
   z-index: 100; box-shadow: var(--shadow);
+}
+
+/* Honesty badge: this page is a SCRIPTED product walkthrough. Per the
+   platform's real-data-only rule, the demo/storyboard nature is labeled
+   at all times so illustrative scenes can never be mistaken for live
+   attack data. */
+.storyboard-badge {
+  position: fixed; bottom: 16px; left: 16px; z-index: 1100;
+  font: 600 9.5px var(--font-ui); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--text-muted); background: var(--panel);
+  border: 1px solid var(--panel-border); border-radius: 999px;
+  padding: 6px 12px; backdrop-filter: blur(12px);
+  box-shadow: var(--shadow); pointer-events: none;
+  display: flex; align-items: center; gap: 7px;
+}
+.storyboard-badge::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--medium, #eab308); box-shadow: 0 0 8px var(--medium, #eab308);
 }
 .scene-btn {
   padding: 8px 16px; border: none; background: transparent;
@@ -73,14 +96,14 @@ body {
   box-shadow: var(--shadow); padding: 24px;
   transition: var(--transition);
 }
-.panel:hover { border-color: rgba(14,165,233,0.3); box-shadow: var(--shadow-lg); }
+.panel:hover { border-color: rgba(34,211,238,0.3); box-shadow: var(--shadow-lg); }
 
 .glass-card {
   background: rgba(148,163,184,0.06); border: 1px solid rgba(148,163,184,0.12);
   border-radius: var(--radius); padding: 16px;
   transition: var(--transition);
 }
-.glass-card:hover { border-color: rgba(14,165,233,0.25); transform: translateX(-2px); }
+.glass-card:hover { border-color: rgba(34,211,238,0.25); transform: translateX(-2px); }
 
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
@@ -97,8 +120,8 @@ body {
   padding: 10px 20px; border: none; border-radius: 10px;
   font: 500 13px var(--font-ui); cursor: pointer; transition: var(--transition);
 }
-.btn-primary { background: linear-gradient(135deg, var(--accent), #0284c7); color: #0f172a; box-shadow: 0 4px 16px rgba(14,165,233,0.3); }
-.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(14,165,233,0.4); }
+.btn-primary { background: linear-gradient(135deg, var(--accent), #6366f1); color: #0f172a; box-shadow: 0 4px 16px rgba(34,211,238,0.3); }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(34,211,238,0.4); }
 .btn-secondary { background: rgba(148,163,184,0.1); color: var(--text); border: 1px solid var(--panel-border); }
 .btn-secondary:hover { background: rgba(148,163,184,0.2); }
 .btn-danger { background: rgba(239,68,68,0.15); color: var(--critical); border: 1px solid rgba(239,68,68,0.3); }
@@ -180,7 +203,7 @@ body {
 .wizard-panel { display: none; animation: fadeIn 0.3s var(--transition); }
 .wizard-panel.active { display: block; }
 .repo-item, .rule-card, .channel-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: rgba(148,163,184,0.04); border: 1px solid var(--panel-border); border-radius: 8px; margin-bottom: 8px; transition: var(--transition); }
-.repo-item:hover, .rule-card:hover, .channel-item:hover { border-color: rgba(14,165,233,0.3); background: var(--accent-dim); }
+.repo-item:hover, .rule-card:hover, .channel-item:hover { border-color: rgba(34,211,238,0.3); background: var(--accent-dim); }
 .toggle { position: relative; width: 48px; height: 26px; border-radius: 13px; background: var(--panel-border); border: none; cursor: pointer; transition: var(--transition); }
 .toggle.active { background: var(--accent); }
 .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: var(--transition); }
@@ -190,7 +213,7 @@ body {
 .soc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .findings-list { max-height: 500px; overflow: auto; }
 .finding-row { display: grid; grid-template-columns: 60px 1fr 100px 100px 120px; gap: 12px; align-items: center; padding: 12px 16px; background: rgba(148,163,184,0.04); border: 1px solid var(--panel-border); border-radius: 8px; margin-bottom: 8px; transition: var(--transition); cursor: pointer; }
-.finding-row:hover { border-color: rgba(14,165,233,0.3); background: var(--accent-dim); }
+.finding-row:hover { border-color: rgba(34,211,238,0.3); background: var(--accent-dim); }
 .finding-row.selected { border-color: var(--accent); background: var(--accent-dim); box-shadow: 0 0 0 2px var(--accent-dim); }
 .finding-id { font: 600 12px var(--font-mono); color: var(--accent); }
 .finding-repo { font: 500 13px var(--font-ui); }
@@ -265,7 +288,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 #autoplay-bar {
   position:fixed; top:0; left:0; height:3px; width:0; z-index:1200;
   background:linear-gradient(90deg,var(--accent),#8b5cf6);
-  box-shadow:0 0 12px rgba(14,165,233,.8); transition:none;
+  box-shadow:0 0 12px rgba(34,211,238,.8); transition:none;
 }
 /* Staggered scene-entry reveal */
 .reveal-in { animation: staggerIn .55s cubic-bezier(.22,.9,.35,1) both; }
@@ -273,14 +296,14 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 /* Deep-dive explanation panel */
 .deep-dive {
   margin:34px auto 0; max-width:1100px;
-  background:rgba(15,23,42,.72); border:1px solid rgba(14,165,233,.25);
+  background:rgba(15,23,42,.72); border:1px solid rgba(34,211,238,.25);
   border-radius:14px; backdrop-filter:blur(14px); overflow:hidden;
   animation: staggerIn .6s .3s cubic-bezier(.22,.9,.35,1) both;
 }
 .deep-dive-head {
   display:flex; align-items:center; gap:10px; padding:13px 18px;
-  background:linear-gradient(90deg,rgba(14,165,233,.12),rgba(139,92,246,.08));
-  border-bottom:1px solid rgba(14,165,233,.2); cursor:pointer; user-select:none;
+  background:linear-gradient(90deg,rgba(34,211,238,.12),rgba(139,92,246,.08));
+  border-bottom:1px solid rgba(34,211,238,.2); cursor:pointer; user-select:none;
 }
 .deep-dive-head h3 { font:700 12.5px var(--font-ui); letter-spacing:.12em; color:var(--accent); margin:0; }
 .deep-dive-head .dd-hint { margin-left:auto; font:500 10.5px var(--font-ui); color:var(--text-dim); }
@@ -295,7 +318,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 .dd-hood h4 { font:700 10.5px var(--font-ui); letter-spacing:.14em; color:var(--text); margin:0 0 8px; }
 .dd-hood ul { margin:0; padding-left:18px; }
 .dd-hood li { font:400 12px/1.85 var(--font-ui); color:var(--text-muted); }
-.dd-hood li code { font-family:ui-monospace,Consolas,monospace; font-size:11px; color:var(--accent); background:rgba(14,165,233,.08); padding:1px 5px; border-radius:4px; }
+.dd-hood li code { font-family:ui-monospace,Consolas,monospace; font-size:11px; color:var(--accent); background:rgba(34,211,238,.08); padding:1px 5px; border-radius:4px; }
 .dd-note {
   grid-column:1/-1; font:500 11.5px/1.65 var(--font-ui); color:var(--text-dim);
   background:rgba(234,179,8,.07); border:1px solid rgba(234,179,8,.25);
@@ -305,7 +328,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 .code-panel { position:relative; overflow:hidden; }
 .code-panel .scan-line {
   position:absolute; left:0; right:0; top:0; height:56px; pointer-events:none;
-  background:linear-gradient(180deg,transparent,rgba(14,165,233,.14),rgba(14,165,233,.34),transparent);
+  background:linear-gradient(180deg,transparent,rgba(34,211,238,.14),rgba(34,211,238,.34),transparent);
   animation: sweepDown 4.2s ease-in-out infinite;
 }
 @keyframes sweepDown {
@@ -328,6 +351,8 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 </head>
 <body>
 <canvas id="bg-canvas"></canvas>
+
+<div class="storyboard-badge" role="note" title="Scripted product walkthrough - illustrative demonstration of GitShield capabilities, not live attack data.">Scripted storyboard · not live data</div>
 
 <div class="main">
   <!-- Scene Navigation -->
@@ -356,14 +381,14 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
         <defs>
           <path id="shieldPath" d="M50 10 C20 10 10 25 10 45 C10 70 30 85 50 95 C70 85 90 70 90 45 C90 25 80 10 50 10 Z" stroke="url(#grad)" stroke-width="3" fill="none" stroke-dasharray="400" stroke-dashoffset="400"/>
           <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#8b5cf6"/>
+            <stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#8b5cf6"/>
           </linearGradient>
         </defs>
         <use href="#shieldPath"/>
         <circle cx="50" cy="45" r="12" fill="url(#grad)"/>
         <path d="M50 38v14M43 45h14" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
       </svg>
-      <h1 style="font:700 48px var(--font-ui);background:linear-gradient(135deg,#fff,#0ea5e9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;">GitShield</h1>
+      <h1 style="font:700 48px var(--font-ui);background:linear-gradient(135deg,#fff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;">GitShield</h1>
       <p style="font:500 20px var(--font-ui);color:var(--text-muted);max-width:600px;">Intelligent Threat Detection &amp; Response Platform</p>
       <p style="margin-top:24px;font:14px var(--font-ui);color:var(--text-dim);">SOC-Grade • AI-Powered • Real-Time</p>
       <div style="margin-top:40px;display:flex;gap:12px;justify-content:center;">
@@ -467,7 +492,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
             </marker>
           </defs>
           <!-- Nodes -->
-          <g class="ast-node" transform="translate(300,50)"><circle r="35" fill="rgba(14,165,233,0.15)" stroke="var(--accent)" stroke-width="2"/><text x="0" y="5" text-anchor="middle" font="600 12px var(--font-ui)" fill="var(--accent)">Program</text></g>
+          <g class="ast-node" transform="translate(300,50)"><circle r="35" fill="rgba(34,211,238,0.15)" stroke="var(--accent)" stroke-width="2"/><text x="0" y="5" text-anchor="middle" font="600 12px var(--font-ui)" fill="var(--accent)">Program</text></g>
           <g class="ast-node" transform="translate(150,180)"><rect x="-50" y="-25" width="100" height="50" rx="8" fill="rgba(249,115,22,0.15)" stroke="var(--high)" stroke-width="2"/><text x="0" y="5" text-anchor="middle" font="500 11px var(--font-ui)" fill="var(--high)">Function: getConfig</text></g>
           <g class="ast-node" transform="translate(450,180)"><rect x="-50" y="-25" width="100" height="50" rx="8" fill="rgba(239,68,68,0.15)" stroke="var(--critical)" stroke-width="2"/><text x="0" y="5" text-anchor="middle" font="500 11px var(--font-ui)" fill="var(--critical)">Variable: aws_secret</text></g>
           <g class="ast-node" transform="translate(300,320)"><rect x="-60" y="-25" width="120" height="50" rx="8" fill="rgba(148,163,184,0.1)" stroke="var(--text-muted)" stroke-width="1.5"/><text x="0" y="5" text-anchor="middle" font="500 11px var(--font-ui)" fill="var(--text-muted)">Call: db.connect()</text></g>
@@ -535,7 +560,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
           </div>
         </div>
       </div>
-      <div style="margin-top:24px;padding:16px;background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.3);border-radius:8px;display:flex;gap:24px;flex-wrap:wrap;font:13px var(--font-ui);">
+      <div style="margin-top:24px;padding:16px;background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);border-radius:8px;display:flex;gap:24px;flex-wrap:wrap;font:13px var(--font-ui);">
         <div><strong>Infrastructure:</strong> 47 C2 domains • 12 proxy layers • AS198942 (bulletproof)</div>
         <div><strong>Attribution:</strong> Overlaps with SolarWinds campaign • YARA: APT29_WELLMESS</div>
         <div><strong>Victimology:</strong> Tech 34% • Finance 28% • Gov 19% • Healthcare 12%</div>
@@ -551,7 +576,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
     </header>
     <div class="enrichment-grid">
       <div class="enrich-card glass-card">
-        <div class="enrich-icon" style="background:linear-gradient(135deg,rgba(14,165,233,0.2),rgba(14,165,233,0.05));color:var(--accent);">
+        <div class="enrich-icon" style="background:linear-gradient(135deg,rgba(34,211,238,0.2),rgba(34,211,238,0.05));color:var(--accent);">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6"/><path d="M3 10v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6"/><path d="M7 10v-4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4"/></svg>
         </div>
         <h3 style="font:600 14px var(--font-ui);margin-bottom:8px;">WHOIS / Registration</h3>
@@ -600,7 +625,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
         </div>
       </div>
     </div>
-    <div style="margin-top:24px;padding:16px;background:rgba(14,165,233,0.1);border:1px solid rgba(14,165,233,0.3);border-radius:8px;display:flex;justify-content:center;gap:24px;font:13px var(--font-ui);">
+    <div style="margin-top:24px;padding:16px;background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);border-radius:8px;display:flex;justify-content:center;gap:24px;font:13px var(--font-ui);">
       <span>⚡ Enrichment complete in <strong>1.2s</strong></span>
       <span>🔍 <strong>12</strong> sources queried</span>
       <span>🔗 <strong>47</strong> relationships mapped</span>
@@ -941,7 +966,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
     <svg class="logo-anim" viewBox="0 0 100 100">
       <defs>
         <linearGradient id="grad2" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#8b5cf6"/>
+          <stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#8b5cf6"/>
         </linearGradient>
         <path id="shieldPath2" d="M50 10 C20 10 10 25 10 45 C10 70 30 85 50 95 C70 85 90 70 90 45 C90 25 80 10 50 10 Z" stroke="url(#grad2)" stroke-width="3" fill="none" stroke-dasharray="400" stroke-dashoffset="400"/>
       </defs>
@@ -983,7 +1008,7 @@ function animate() {
     if (p.y > canvas.height) p.y = 0;
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(14, 165, 233, ${p.opacity})`;
+    ctx.fillStyle = `rgba(34, 211, 238, ${p.opacity})`;
     ctx.fill();
   });
   requestAnimationFrame(animate);
