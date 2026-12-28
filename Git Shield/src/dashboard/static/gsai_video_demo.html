@@ -240,9 +240,9 @@ body {
 .infra-item { display: flex; justify-content: space-between; padding: 8px 12px; background: rgba(148,163,184,0.04); border-radius: 8px; font: 13px var(--font-ui); }
 .infra-label { color: var(--text-muted); }
 .infra-value { font: 500 13px var(--font-mono); color: var(--text); }
-ttp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
-ttp-tag { padding: 6px 10px; background: rgba(148,163,184,0.08); border: 1px solid var(--panel-border); border-radius: 6px; font: 500 11px var(--font-mono); color: var(--accent); text-align: center; transition: var(--transition); }
-ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
+.ttp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 7px; }
+.ttp-tag { padding: 5px 9px; background: rgba(148,163,184,0.08); border: 1px solid var(--panel-border); border-radius: 6px; font: 500 10.5px var(--font-mono); color: var(--accent); text-align: center; transition: var(--transition); }
+.ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
 .export-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--panel-border); }
 
 /* Scene 9: Closing */
@@ -391,6 +391,91 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   .step-item { animation:none; opacity:1; transform:none; }
   .rail-fill { transition:none; }
 }
+
+/* ============================================================================
+   COMPACT + AUTO-RESPONSIVE PASS (2026-12-28)
+   User feedback: "i need more small". These rules sit LAST in the cascade
+   and tighten every surface (nav, scenes, panels, deep-dive, step rail);
+   the <=768px tier shrinks one notch further for phones/small windows.
+   ==========================================================================*/
+.scene-nav { top: 10px; gap: 5px; padding: 5px 10px; border-radius: 18px; }
+.scene-btn { padding: 5px 11px; font: 500 11.5px var(--font-ui); border-radius: 7px; }
+.scene-meta { gap: 7px; }
+.scene-progress { font-size: 9.5px; }
+.autoplay-btn { font-size: 10px; padding: 4px 9px; }
+.scene { padding: 68px 14px 36px; }
+.panel { padding: 15px; border-radius: 13px; }
+.glass-card { padding: 11px; }
+.badge { padding: 3px 8px; font-size: 10px; }
+.btn { padding: 8px 15px; font-size: 12px; border-radius: 9px; }
+.storyboard-badge { bottom: 10px; left: 10px; padding: 4px 9px; font-size: 8.5px; }
+.split-view, .soc-grid, .dossier-grid { gap: 11px; }
+.code-panel { max-height: 380px; }
+.code-line { gap: 9px; padding: 4px 9px; font-size: 11.5px; }
+.ast-svg, .crawl-svg { height: 380px; }
+.kill-chain { gap: 11px; padding: 11px 6px; }
+.chain-stage { flex: 0 0 235px; width: 235px; gap: 9px; }
+.stage-header { padding: 9px; gap: 8px; }
+.stage-title { font-size: 12px; }
+.tech-node { padding: 8px 10px; gap: 8px; }
+.tech-name { font-size: 11px; }
+.tech-desc { font-size: 10px; }
+.enrichment-grid { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 11px; }
+.enrich-icon { width: 33px; height: 33px; font-size: 15px; margin-bottom: 9px; }
+.finding-popup { padding: 12px; min-width: 230px; }
+.wizard { max-width: 640px; }
+.wizard-steps { gap: 6px; margin-bottom: 15px; }
+.wizard-step { padding: 9px; gap: 6px; }
+.wizard-step-num { width: 24px; height: 24px; font-size: 11px; }
+.wizard-step-label { font-size: 10.5px; }
+.wizard-content { min-height: 225px; }
+.repo-item, .rule-card, .channel-item { padding: 9px 12px; margin-bottom: 6px; }
+.findings-list, .timeline { max-height: 380px; }
+.finding-row { grid-template-columns: 50px 1fr 82px 82px 96px; gap: 9px; padding: 8px 11px; margin-bottom: 6px; }
+.finding-repo { font-size: 12px; }
+.timeline-item { gap: 10px; padding: 9px 0; }
+.timeline-dot { width: 19px; height: 19px; border-width: 2px; }
+.timeline-action { font-size: 12px; }
+.timeline-detail { font-size: 11px; }
+.evidence-item { padding: 6px 11px; font-size: 11px; }
+.dossier-section { padding: 14px; }
+.dossier-title { margin-bottom: 11px; padding-bottom: 9px; }
+.infra-item { padding: 6px 10px; font-size: 12px; }
+.closing { min-height: 52vh; }
+.logo-anim { width: 88px; height: 88px; margin-bottom: 16px; }
+.subtext { font-size: 12.5px; margin-top: 12px; }
+/* deep-dive layer */
+.deep-dive { margin: 18px auto 0; border-radius: 12px; }
+.deep-dive-head { padding: 9px 13px; gap: 8px; }
+.deep-dive-head h3 { font-size: 11px; }
+.deep-dive-head .dd-hint { font-size: 9.5px; }
+.deep-dive-body { padding: 12px; gap: 11px; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); }
+.dd-col h4 { font-size: 9.5px; margin-bottom: 6px; }
+.dd-col p { font-size: 11.5px; line-height: 1.62; }
+.dd-hood { padding-top: 10px; }
+.dd-hood li { font-size: 11px; line-height: 1.66; }
+.dd-note { font-size: 10.5px; padding: 7px 10px; }
+/* step sequence rail */
+.dd-steps { padding-top: 10px; }
+.steps-rail { gap: 9px; margin-top: 9px; }
+.step-num { width: 23px; height: 23px; font-size: 10px; }
+.step-title { font-size: 11px; }
+.step-desc { font-size: 10.5px; line-height: 1.6; }
+.play-seq-btn { font-size: 9.5px; padding: 4px 9px; }
+/* phones / small windows: one notch smaller still */
+@media (max-width: 768px) {
+  .scene { padding: 58px 10px 28px; }
+  .scene-nav { top: 6px; gap: 4px; padding: 4px 7px; max-width: calc(100vw - 12px); }
+  .scene-btn { padding: 4px 8px; font-size: 10.5px; }
+  .panel { padding: 12px; }
+  .chain-stage { width: 100%; flex: 0 0 auto; }
+  .kill-chain { flex-direction: column; }
+  .finding-row { grid-template-columns: 44px 1fr 70px; }
+  .finding-row > :nth-child(4), .finding-row > :nth-child(5) { display: none; }
+  .deep-dive-body { grid-template-columns: 1fr; padding: 10px; }
+  .wizard-steps { flex-wrap: wrap; }
+  .storyboard-badge { font-size: 8px; padding: 3px 8px; bottom: 8px; left: 8px; }
+}
 </style>
 </head>
 <body>
@@ -432,7 +517,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
         <circle cx="50" cy="45" r="12" fill="url(#grad)"/>
         <path d="M50 38v14M43 45h14" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
       </svg>
-      <h1 style="font:700 48px var(--font-ui);background:linear-gradient(135deg,#fff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;">GitShield</h1>
+      <h1 style="font:700 clamp(26px, 4.6vw, 38px) var(--font-ui);background:linear-gradient(135deg,#fff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;">GitShield</h1>
       <p style="font:500 20px var(--font-ui);color:var(--text-muted);max-width:600px;">Intelligent Threat Detection &amp; Response Platform</p>
       <p style="margin-top:24px;font:14px var(--font-ui);color:var(--text-dim);">SOC-Grade • AI-Powered • Real-Time</p>
       <div style="margin-top:40px;display:flex;gap:12px;justify-content:center;">
@@ -445,7 +530,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 1: Global Threat Map -->
   <section class="scene" id="scene-1" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Global Threat Intelligence Map</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Global Threat Intelligence Map</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Real-time attack visualization • <span class="count-up" data-count="1247">1,247</span> active threats • <span class="count-up" data-count="89">89</span> critical</p>
     </header>
     <div class="panel threat-map">
@@ -500,7 +585,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 2: Code Analysis -->
   <section class="scene" id="scene-2" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Multi-Layer Threat Detection Engine</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Multi-Layer Threat Detection Engine</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Regex + Entropy + ML (BERT) + Semantic Analysis • 3ms avg scan time</p>
     </header>
     <div class="split-view">
@@ -565,7 +650,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 3: Kill Chain -->
   <section class="scene" id="scene-3" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Kill Chain Attribution — MITRE ATT&CK Mapping</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Kill Chain Attribution — MITRE ATT&CK Mapping</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Threat Actor: APT29 (Cozy Bear) • Confidence: 87% • Campaign: OPERATION GHOST</p>
     </header>
     <div class="panel" style="padding:24px;">
@@ -615,7 +700,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 4: Enrichment -->
   <section class="scene" id="scene-4" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Threat Intelligence Enrichment</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Threat Intelligence Enrichment</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Auto-enrichment in 1.2s • 12 sources queried • IP: 185.220.101.42</p>
     </header>
     <div class="enrichment-grid">
@@ -679,7 +764,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 5: Dark Web Crawl -->
   <section class="scene" id="scene-5" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Dark Web & Credential Crawling</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Dark Web & Credential Crawling</h2>
       <p style="color:var(--text-muted);margin-top:4px;">2.4M sources monitored • 147 findings today • 3.2s avg latency</p>
     </header>
     <div class="panel" style="position:relative;">
@@ -765,7 +850,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 6: Setup Wizard -->
   <section class="scene" id="scene-6" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Continuous Monitoring Setup Wizard</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Continuous Monitoring Setup Wizard</h2>
       <p style="color:var(--text-muted);margin-top:4px;">5 steps to enterprise-grade monitoring • 247 repos protected</p>
     </header>
     <div class="wizard">
@@ -841,7 +926,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 7: SOC Dashboard -->
   <section class="scene" id="scene-7" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Live SOC Analyst Workstation</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Live SOC Analyst Workstation</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Real-time triage • Evidence locker • SLA tracking</p>
     </header>
     <div class="soc-grid">
@@ -942,7 +1027,7 @@ ttp-tag:hover { background: var(--accent-dim); border-color: var(--accent); }
   <!-- Scene 8: Attacker Dossier -->
   <section class="scene" id="scene-8" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 28px var(--font-ui);">Attacker Dossier — APT29 (Cozy Bear)</h2>
+      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Attacker Dossier — APT29 (Cozy Bear)</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Confidence: 87% • First Seen: 2024-01-15 • Status: ACTIVE</p>
     </header>
     <div class="panel" style="margin-bottom:24px;padding:16px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
