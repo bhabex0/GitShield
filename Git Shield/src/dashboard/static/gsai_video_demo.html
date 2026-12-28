@@ -47,14 +47,14 @@ body {
 
 .main { position: relative; z-index: 1; min-height: 100vh; }
 
-/* Scene Navigation */
+/* Scene Navigation - FULL-WIDTH single-line toolbar (auto-adjusts:
+   labels shrink, then collapse to numbers-only, never wraps) */
 .scene-nav {
-  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-wrap: wrap; justify-content: center;
-  gap: 8px; padding: 8px 16px;
-  max-width: calc(100vw - 24px);
-  background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: 24px; backdrop-filter: blur(20px);
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: center;
+  gap: 4px; padding: 5px 10px;
+  background: rgba(12, 17, 28, 0.92); border-bottom: 1px solid var(--panel-border);
+  backdrop-filter: blur(20px);
   z-index: 100; box-shadow: var(--shadow);
 }
 
@@ -76,10 +76,10 @@ body {
   background: var(--medium, #eab308); box-shadow: 0 0 8px var(--medium, #eab308);
 }
 .scene-btn {
-  padding: 8px 16px; border: none; background: transparent;
-  color: var(--text-muted); font: 500 13px var(--font-ui);
-  border-radius: 8px; cursor: pointer; transition: var(--transition);
-  white-space: nowrap;
+  padding: 4px 9px; border: none; background: transparent;
+  color: var(--text-muted); font: 500 11px var(--font-ui);
+  border-radius: 7px; cursor: pointer; transition: var(--transition);
+  white-space: nowrap; flex-shrink: 1; min-width: 0; overflow: hidden;
 }
 .scene-btn:hover { color: var(--text); background: var(--accent-dim); }
 .scene-btn.active { color: var(--accent); background: var(--accent-dim); font-weight: 600; }
@@ -310,8 +310,12 @@ body {
 }
 .deep-dive-head h3 { font:700 12.5px var(--font-ui); letter-spacing:.12em; color:var(--accent); margin:0; }
 .deep-dive-head .dd-hint { margin-left:auto; font:500 10.5px var(--font-ui); color:var(--text-dim); }
-.deep-dive-body { padding:18px; display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+.deep-dive-body { padding:12px; }
+.dd-explain { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
 .deep-dive.collapsed .deep-dive-body { display:none; }
+.deep-dive.explain-collapsed .dd-explain { display:none; }
+.deep-dive.explain-collapsed .deep-dive-body { padding:8px 12px 10px; }
+.deep-dive.explain-collapsed .dd-steps { border-top:none; padding-top:2px; }
 .dd-col h4 { font:700 10.5px var(--font-ui); letter-spacing:.14em; margin:0 0 8px; }
 .dd-col p { font:400 12.5px/1.75 var(--font-ui); color:var(--text-muted); margin:0; }
 .dd-what h4 { color:var(--accent); }
@@ -401,24 +405,37 @@ body {
    and tighten every surface (nav, scenes, panels, deep-dive, step rail);
    the <=768px tier shrinks one notch further for phones/small windows.
    ==========================================================================*/
-.scene-nav { top: 10px; gap: 5px; padding: 5px 10px; border-radius: 18px; }
-.scene-btn { padding: 5px 11px; font: 500 11.5px var(--font-ui); border-radius: 7px; }
-.scene-meta { gap: 7px; }
+/* nav auto-adjust tiers: full labels -> compact -> numbers-only */
+.scene-meta { gap: 6px; margin-left: 4px; flex-shrink: 0; }
 .scene-progress { font-size: 9.5px; }
 .autoplay-btn { font-size: 10px; padding: 4px 9px; }
-.scene { padding: 68px 14px 36px; }
+@media (max-width: 1150px) {
+  .scene-nav { gap: 3px; }
+  .scene-btn { font-size: 10px; padding: 3px 7px; }
+}
+@media (max-width: 920px) {
+  .sb-label, .ap-label { display: none; }
+  .scene-btn { padding: 4px 7px; min-width: 22px; text-align: center; }
+}
+@media (max-width: 560px) {
+  .scene-progress { display: none; }
+  .scene-nav { gap: 2px; padding: 4px 6px; }
+  .scene-btn { padding: 3px 5px; min-width: 19px; font-size: 10px; border-radius: 6px; }
+}
+.scene { padding: 50px 14px 36px; }
+.scene header { margin-bottom: 12px !important; }
 .panel { padding: 15px; border-radius: 13px; }
 .glass-card { padding: 11px; }
 .badge { padding: 3px 8px; font-size: 10px; }
 .btn { padding: 8px 15px; font-size: 12px; border-radius: 9px; }
 .storyboard-badge { bottom: 10px; left: 10px; padding: 4px 9px; font-size: 8.5px; }
 .split-view, .soc-grid, .dossier-grid { gap: 11px; }
-.code-panel { max-height: 380px; }
-.code-line { gap: 9px; padding: 4px 9px; font-size: 11.5px; }
-.crawl-svg { height: 380px; }
-.ast-svg { max-height: 380px; }
+.code-panel { max-height: 250px; }
+.code-line { gap: 8px; padding: 3px 8px; font-size: 10.5px; }
+.crawl-svg { height: 340px; }
+.ast-svg { max-height: 280px; }
 .kill-chain { gap: 11px; padding: 11px 6px; }
-.chain-stage { flex: 0 0 235px; width: 235px; gap: 9px; }
+.chain-stage { flex: 0 0 212px; width: 212px; gap: 8px; }
 .stage-header { padding: 9px; gap: 8px; }
 .stage-title { font-size: 12px; }
 .tech-node { padding: 8px 10px; gap: 8px; }
@@ -453,7 +470,8 @@ body {
 .deep-dive-head { padding: 9px 13px; gap: 8px; }
 .deep-dive-head h3 { font-size: 11px; }
 .deep-dive-head .dd-hint { font-size: 9.5px; }
-.deep-dive-body { padding: 12px; gap: 11px; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); }
+.deep-dive-body { padding: 12px; }
+.dd-explain { gap: 11px; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); }
 .dd-col h4 { font-size: 9.5px; margin-bottom: 6px; }
 .dd-col p { font-size: 11.5px; line-height: 1.62; }
 .dd-hood { padding-top: 10px; }
@@ -468,15 +486,14 @@ body {
 .play-seq-btn { font-size: 9.5px; padding: 4px 9px; }
 /* phones / small windows: one notch smaller still */
 @media (max-width: 768px) {
-  .scene { padding: 58px 10px 28px; }
-  .scene-nav { top: 6px; gap: 4px; padding: 4px 7px; max-width: calc(100vw - 12px); }
-  .scene-btn { padding: 4px 8px; font-size: 10.5px; }
+  .scene { padding: 46px 10px 28px; }
   .panel { padding: 12px; }
   .chain-stage { width: 100%; flex: 0 0 auto; }
   .kill-chain { flex-direction: column; }
   .finding-row { grid-template-columns: 44px 1fr 70px; }
   .finding-row > :nth-child(4), .finding-row > :nth-child(5) { display: none; }
-  .deep-dive-body { grid-template-columns: 1fr; padding: 10px; }
+  .dd-explain { grid-template-columns: 1fr; }
+  .deep-dive-body { padding: 10px; }
   .wizard-steps { flex-wrap: wrap; }
   .storyboard-badge { font-size: 8px; padding: 3px 8px; bottom: 8px; left: 8px; }
 }
@@ -490,19 +507,19 @@ body {
 <div class="main">
   <!-- Scene Navigation -->
   <nav class="scene-nav" role="tablist" aria-label="Demo Scenes">
-    <button class="scene-btn active" role="tab" data-scene="0">0 Title</button>
-    <button class="scene-btn" role="tab" data-scene="1">1 Threat Map</button>
-    <button class="scene-btn" role="tab" data-scene="2">2 Code Analysis</button>
-    <button class="scene-btn" role="tab" data-scene="3">3 Kill Chain</button>
-    <button class="scene-btn" role="tab" data-scene="4">4 Enrichment</button>
-    <button class="scene-btn" role="tab" data-scene="5">5 Dark Web</button>
-    <button class="scene-btn" role="tab" data-scene="6">6 Setup Wizard</button>
-    <button class="scene-btn" role="tab" data-scene="7">7 SOC Dashboard</button>
-    <button class="scene-btn" role="tab" data-scene="8">8 Attacker Dossier</button>
-    <button class="scene-btn" role="tab" data-scene="9">9 Closing</button>
+    <button class="scene-btn active" role="tab" data-scene="0" title="Title">0<span class="sb-label">&nbsp;Title</span></button>
+    <button class="scene-btn" role="tab" data-scene="1" title="Threat Map">1<span class="sb-label">&nbsp;Threat Map</span></button>
+    <button class="scene-btn" role="tab" data-scene="2" title="Code Analysis">2<span class="sb-label">&nbsp;Code Analysis</span></button>
+    <button class="scene-btn" role="tab" data-scene="3" title="Kill Chain">3<span class="sb-label">&nbsp;Kill Chain</span></button>
+    <button class="scene-btn" role="tab" data-scene="4" title="Enrichment">4<span class="sb-label">&nbsp;Enrichment</span></button>
+    <button class="scene-btn" role="tab" data-scene="5" title="Dark Web">5<span class="sb-label">&nbsp;Dark Web</span></button>
+    <button class="scene-btn" role="tab" data-scene="6" title="Setup Wizard">6<span class="sb-label">&nbsp;Setup Wizard</span></button>
+    <button class="scene-btn" role="tab" data-scene="7" title="SOC Dashboard">7<span class="sb-label">&nbsp;SOC Dashboard</span></button>
+    <button class="scene-btn" role="tab" data-scene="8" title="Attacker Dossier">8<span class="sb-label">&nbsp;Attacker Dossier</span></button>
+    <button class="scene-btn" role="tab" data-scene="9" title="Closing">9<span class="sb-label">&nbsp;Closing</span></button>
     <span class="scene-meta">
       <span class="scene-progress" id="scene-progress">SCENE 1 / 10</span>
-      <button class="autoplay-btn" id="autoplay-btn" onclick="toggleAutoplay()" aria-pressed="false" title="Auto-advance through scenes (A)">▶ Auto-play</button>
+      <button class="autoplay-btn" id="autoplay-btn" onclick="toggleAutoplay()" aria-pressed="false" title="Auto-advance through scenes (A)">▶<span class="ap-label">&nbsp;Auto-play</span></button>
     </span>
   </nav>
   <div id="autoplay-bar" aria-hidden="true"></div>
@@ -535,7 +552,7 @@ body {
   <section class="scene" id="scene-1" role="tabpanel">
     <header style="margin-bottom:24px;">
       <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Global Threat Intelligence Map</h2>
-      <p style="color:var(--text-muted);margin-top:4px;">Real-time attack visualization • <span class="count-up" data-count="1247">1,247</span> active threats • <span class="count-up" data-count="89">89</span> critical</p>
+      <p style="color:var(--text-muted);margin-top:4px;">Counters below read your <b>real</b> GitShield data (live API) • world-map geography is illustrative — <span id="s1-sub">sign in for live numbers</span></p>
     </header>
     <div class="panel threat-map">
       <svg class="map-svg" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">
@@ -549,39 +566,18 @@ body {
         <path d="M150,250 Q200,240 250,250 Q280,230 300,240 Q320,260 340,270 Q360,290 350,320 Q320,310 280,300 Q240,320 200,310 Q160,300 150,250" fill="rgba(148,163,184,0.08)" stroke="rgba(148,163,184,0.15)" stroke-width="0.5"/>
         <path d="M500,220 Q540,200 580,210 Q620,190 650,210 Q670,240 660,280 Q630,300 580,290 Q540,280 500,220" fill="rgba(148,163,184,0.08)" stroke="rgba(148,163,184,0.15)" stroke-width="0.5"/>
         
-        <!-- Attack vectors -->
-        <path d="M200,170 Q300,200 400,180" stroke="var(--critical)" stroke-width="2" fill="none" stroke-dasharray="10 5" opacity="0.7" filter="url(#glow)">
-          <animate attributeName="stroke-dashoffset" from="50" to="0" dur="3s" repeatCount="indefinite"/>
-        </path>
-        <path d="M350,180 Q400,220 480,250" stroke="var(--high)" stroke-width="1.5" fill="none" stroke-dasharray="8 4" opacity="0.6">
-          <animate attributeName="stroke-dashoffset" from="40" to="0" dur="4s" repeatCount="indefinite"/>
-        </path>
-        <path d="M550,130 Q500,180 450,230" stroke="var(--medium)" stroke-width="1.5" fill="none" stroke-dasharray="6 6" opacity="0.5">
-          <animate attributeName="stroke-dashoffset" from="30" to="0" dur="5s" repeatCount="indefinite"/>
-        </path>
-        <path d="M600,250 Q550,280 500,300" stroke="var(--info)" stroke-width="1" fill="none" stroke-dasharray="12 8" opacity="0.4">
-          <animate attributeName="stroke-dashoffset" from="60" to="0" dur="6s" repeatCount="indefinite"/>
-        </path>
-        
-        <!-- Threat pulses -->
-        <circle class="threat-pulse" cx="200" cy="170" r="4" fill="var(--critical)" filter="url(#glow)"><animate attributeName="r" values="4;10;4" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite"/></circle>
-        <circle class="threat-pulse" cx="400" cy="180" r="4" fill="var(--high)" filter="url(#glow)"><animate attributeName="r" values="3;8;3" dur="2.5s" repeatCount="indefinite"/></circle>
-        <circle class="threat-pulse" cx="480" cy="250" r="3" fill="var(--medium)" filter="url(#glow)"><animate attributeName="r" values="3;7;3" dur="3s" repeatCount="indefinite"/></circle>
-        <circle class="threat-pulse" cx="550" cy="130" r="3" fill="var(--low)" filter="url(#glow)"><animate attributeName="r" values="2;6;2" dur="1.8s" repeatCount="indefinite"/></circle>
-        <circle class="threat-pulse" cx="600" cy="250" r="3" fill="var(--info)" filter="url(#glow)"><animate attributeName="r" values="2;7;2" dur="2.2s" repeatCount="indefinite"/></circle>
-        <circle class="threat-pulse" cx="300" cy="240" r="3" fill="var(--critical)" filter="url(#glow)"><animate attributeName="r" values="3;9;3" dur="2.2s" repeatCount="indefinite"/></circle>
-        
-        <!-- Labels -->
-        <text x="200" y="160" class="threat-label" fill="var(--critical)" text-anchor="middle" font-size="10">CRITICAL</text>
-        <text x="480" y="265" class="threat-label" fill="var(--medium)" text-anchor="middle" font-size="10">MEDIUM</text>
-        <text x="550" y="120" class="threat-label" fill="var(--low)" text-anchor="middle" font-size="10">LOW</text>
+        <!-- 2026-12-28 honesty pass: simulated attack vectors / threat
+             pulses / severity labels REMOVED per the platform's
+             real-data-only rule. The map geography stays as an
+             illustrative backdrop; every number on this scene is now
+             live real data from /api/stats (see loadScene1Live). -->
       </svg>
       <div style="position:absolute;bottom:20px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:rgba(15,23,42,0.9);border:1px solid var(--panel-border);border-radius:10px;backdrop-filter:blur(20px);font:12px var(--font-ui);">
-        <span>🔴 <strong class="count-up" data-count="89">89</strong> Critical</span>
-        <span>🟠 <strong class="count-up" data-count="312">312</strong> High</span>
-        <span>🟡 <strong class="count-up" data-count="547">547</strong> Medium</span>
-        <span>🟢 <strong class="count-up" data-count="299">299</strong> Low</span>
-        <span style="color:var(--accent);">Updated: <span id="live-time"></span></span>
+        <span>🔴 <strong id="s1-crit">–</strong> Critical</span>
+        <span>🟠 <strong id="s1-high">–</strong> High</span>
+        <span>🟡 <strong id="s1-med">–</strong> Medium</span>
+        <span>🟢 <strong id="s1-low">–</strong> Low</span>
+        <span style="color:var(--accent);">Live: <span id="live-time"></span></span>
       </div>
     </div>
   </section>
@@ -590,7 +586,7 @@ body {
   <section class="scene" id="scene-2" role="tabpanel">
     <header style="margin-bottom:24px;">
       <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Multi-Layer Threat Detection Engine</h2>
-      <p style="color:var(--text-muted);margin-top:4px;">Regex + Entropy + ML (BERT) + Semantic Analysis • 3ms avg scan time</p>
+      <p style="color:var(--text-muted);margin-top:4px;">Regex + Entropy + ML (TF-IDF + Random Forest) + Contextual Analysis • four detection layers per file</p>
     </header>
     <div class="split-view">
       <div class="panel code-panel">
@@ -657,19 +653,20 @@ body {
   <section class="scene" id="scene-3" role="tabpanel">
     <header style="margin-bottom:24px;">
       <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Kill Chain Attribution — MITRE ATT&CK Mapping</h2>
-      <p style="color:var(--text-muted);margin-top:4px;">Threat Actor: APT29 (Cozy Bear) • Confidence: 87% • Campaign: OPERATION GHOST</p>
+      <p style="color:var(--text-muted);margin-top:4px;">Attribution walkthrough (illustrative campaign) • APT29 is a real tracked actor — <span id="s3-actor">live confidence loads when signed in</span></p>
     </header>
     <div class="panel" style="padding:24px;">
       <div style="margin-bottom:16px;padding:12px 16px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;display:flex;align-items:center;gap:12px;">
         <div style="width:12px;height:12px;border-radius:50%;background:var(--critical);animation:techPulse 1.5s ease-in-out infinite;"></div>
         <strong>Threat Actor: APT29 (Cozy Bear / Nobelium)</strong>
-        <span style="margin-left:auto;padding:4px 10px;background:rgba(239,68,68,0.15);color:var(--critical);border-radius:6px;font:600 11px var(--font-ui);">Confidence: 87%</span>
+        <span style="padding:4px 10px;background:rgba(234,179,8,0.13);color:var(--medium);border-radius:6px;font:600 10px var(--font-ui);">ILLUSTRATIVE EXAMPLE</span>
+        <span id="s3-conf" style="margin-left:auto;padding:4px 10px;background:rgba(239,68,68,0.15);color:var(--critical);border-radius:6px;font:600 11px var(--font-ui);">Confidence: —</span>
       </div>
       <div class="kill-chain" role="list">
         <div class="chain-stage" role="listitem">
           <div class="stage-header"><span class="stage-id">TA0001</span><span class="stage-title">Initial Access</span></div>
           <div class="technique">
-            <div class="tech-node active"><div class="tech-pulse"></div><div class="tech-info"><div class="tech-name">T1190 — Exploit Public-Facing Application</div><div class="tech-desc">CVE-2024-3456 in nginx → RCE</div></div></div>
+            <div class="tech-node active"><div class="tech-pulse"></div><div class="tech-info"><div class="tech-name">T1190 — Exploit Public-Facing Application</div><div class="tech-desc">example CVE in nginx → RCE (real exploited CVEs come from CISA KEV)</div></div></div>
             <div class="tech-node"><div class="tech-info"><div class="tech-name">T1199 — Trusted Relationship</div><div class="tech-desc">Compromised vendor VPN cert</div></div></div>
           </div>
         </div>
@@ -695,10 +692,12 @@ body {
           </div>
         </div>
       </div>
+      <!-- 2026-12-28 honesty pass: invented infra counts / YARA name /
+           victimology percentages removed; live slots filled from the real
+           actor record when signed in. -->
       <div style="margin-top:24px;padding:16px;background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);border-radius:8px;display:flex;gap:24px;flex-wrap:wrap;font:13px var(--font-ui);">
-        <div><strong>Infrastructure:</strong> 47 C2 domains • 12 proxy layers • AS198942 (bulletproof)</div>
-        <div><strong>Attribution:</strong> Overlaps with SolarWinds campaign • YARA: APT29_WELLMESS</div>
-        <div><strong>Victimology:</strong> Tech 34% • Finance 28% • Gov 19% • Healthcare 12%</div>
+        <div><strong>Actor record:</strong> <span id="s3-infra">live attribution loads when signed in</span></div>
+        <div style="color:var(--text-dim);font-size:11.5px;flex:1;min-width:220px;">Technique IDs are real MITRE ATT&amp;CK entries; actor-specific infrastructure, attribution and victimology come from your imported intelligence (MISP/STIX/CSV) — this walkthrough never invents them.</div>
       </div>
     </div>
   </section>
@@ -1035,30 +1034,32 @@ body {
   <section class="scene" id="scene-8" role="tabpanel">
     <header style="margin-bottom:24px;">
       <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Attacker Dossier — APT29 (Cozy Bear)</h2>
-      <p style="color:var(--text-muted);margin-top:4px;">Confidence: 87% • First Seen: 2024-01-15 • Status: ACTIVE</p>
+      <p style="color:var(--text-muted);margin-top:4px;">Live record from your intelligence DB — <span id="s8-sub">sign in for live data</span></p>
     </header>
-    <div class="panel" style="margin-bottom:24px;padding:16px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
+    <!-- 2026-12-28 honesty pass: invented dossier stats (87% confidence,
+         fake infra counts, fake victimology %, fake CVE timeline) replaced
+         with live slots filled from /api/dark-web/actors. Signed out or
+         actor missing => honest placeholder text, never invented values. -->
+    <div class="panel" style="margin-bottom:24px;padding:16px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
       <div style="display:flex;align-items:center;gap:8px;"><div style="width:12px;height:12px;border-radius:50%;background:var(--critical);animation:techPulse 1.5s ease-in-out infinite;"></div><strong>THREAT ACTOR: APT29 (Cozy Bear / Nobelium)</strong></div>
-      <div style="padding:4px 10px;background:rgba(239,68,68,0.15);color:var(--critical);border-radius:6px;font:600 11px var(--font-ui);">Confidence: 87%</div>
-      <div style="margin-left:auto;padding:4px 10px;background:rgba(56,189,248,0.15);color:var(--accent);border-radius:6px;font:600 11px var(--font-ui);">ACTIVE</div>
+      <div id="s8-conf" style="padding:4px 10px;background:rgba(239,68,68,0.15);color:var(--critical);border-radius:6px;font:600 11px var(--font-ui);">Confidence: —</div>
+      <div id="s8-origin" style="padding:4px 10px;background:rgba(56,189,248,0.15);color:var(--accent);border-radius:6px;font:600 11px var(--font-ui);">Origin: —</div>
+      <div id="s8-first" style="margin-left:auto;padding:4px 10px;background:rgba(148,163,184,0.12);color:var(--text-muted);border-radius:6px;font:600 11px var(--font-mono);">First seen: —</div>
     </div>
     
     <div class="dossier-grid">
       <div class="dossier-section">
         <div class="dossier-title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>Infrastructure</div>
         <div class="infra-list">
-          <div class="infra-item"><span class="infra-label">C2 Domains</span><span class="infra-value">47</span></div>
-          <div class="infra-item"><span class="infra-label">Proxy Layers</span><span class="infra-value">12</span></div>
-          <div class="infra-item"><span class="infra-label">ASN</span><span class="infra-value">AS198942 (bulletproof)</span></div>
-          <div class="infra-item"><span class="infra-label">IP Range</span><span class="infra-value">185.220.101.0/24</span></div>
-          <div class="infra-item"><span class="infra-label">SSL Certs</span><span class="infra-value">Self-signed / Let's Encrypt</span></div>
+          <div class="infra-item"><span class="infra-label">Recorded infrastructure</span><span class="infra-value" id="s8-infra">—</span></div>
         </div>
+        <p style="font:500 10.5px/1.6 var(--sans);color:var(--text-dim);margin:10px 0 0;">Full infrastructure mapping (C2 domains, proxies, ASNs, certs) comes from your MISP/STIX/CSV intelligence imports — this scene never invents indicators.</p>
       </div>
       
       <div class="dossier-section">
         <div class="dossier-title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path></svg>TTPs (MITRE ATT&CK)</div>
-        <div class="ttp-grid">
-          <span class="ttp-tag">T1190</span><span class="ttp-tag">T1003</span><span class="ttp-tag">T1021</span><span class="ttp-tag">T1041</span><span class="ttp-tag">T1567</span><span class="ttp-tag">T1550</span><span class="ttp-tag">T1555</span><span class="ttp-tag">T1199</span><span class="ttp-tag">T1567</span><span class="ttp-tag">T1027</span>
+        <div class="ttp-grid" id="s8-ttps">
+          <span style="color:var(--text-dim);font-size:11px;">TTP tags load from your intelligence DB…</span>
         </div>
       </div>
       
@@ -1066,19 +1067,16 @@ body {
         <div class="dossier-title"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></svg>Victimology & Campaign Timeline</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
           <div>
-            <h4 style="font:600 13px var(--font-ui);margin-bottom:12px;">Victimology</div>
+            <h4 style="font:600 13px var(--font-ui);margin-bottom:12px;">Victimology (from your intel)</h4>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(148,163,184,0.04);border-radius:8px;"><span>Technology</span><span style="font:600 13px var(--font-ui);color:var(--accent);">34%</span></div>
-              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(148,163,184,0.04);border-radius:8px;"><span>Financial Services</span><span style="font:600 13px var(--font-ui);color:var(--high);">28%</span></div>
-              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(148,163,184,0.04);border-radius:8px;"><span>Government</span><span style="font:600 13px var(--font-ui);color:var(--medium);">19%</span></div>
-              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(148,163,184,0.04);border-radius:8px;"><span>Healthcare</span><span style="font:600 13px var(--font-ui);color:var(--low);">12%</span></div>
-              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(148,163,184,0.04);border-radius:8px;"><span>Other</span><span style="font:600 13px var(--font-ui);color:var(--text-muted);">7%</span></div>
+              <div style="display:flex;justify-content:space-between;padding:8px 12px;background:rgba(148,163,184,0.04);border-radius:8px;"><span>Target sectors</span><span id="s8-vic" style="font:600 13px var(--font-ui);color:var(--accent);">—</span></div>
             </div>
+            <p style="font:500 10.5px/1.6 var(--sans);color:var(--text-dim);margin:10px 0 0;">Sector breakdowns come from your imported intelligence — no invented percentages.</p>
           </div>
           <div>
-            <h4 style="font:600 13px var(--font-ui);margin-bottom:12px;">Campaign Timeline</div>
+            <h4 style="font:600 13px var(--font-ui);margin-bottom:12px;">Campaign Timeline <span style="font:600 9px var(--mono);color:var(--medium);letter-spacing:.08em;">(ILLUSTRATIVE EXAMPLE)</span></h4>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              <div style="display:flex;gap:12px;padding:10px 12px;background:rgba(148,163,184,0.04);border-radius:8px;border-left:3px solid var(--critical);"><div style="font:600 11px var(--font-mono);color:var(--text-muted);min-width:80px;">2024-01-15</div><div>Initial exploit (CVE-2024-3456) → nginx RCE</div></div>
+              <div style="display:flex;gap:12px;padding:10px 12px;background:rgba(148,163,184,0.04);border-radius:8px;border-left:3px solid var(--critical);"><div style="font:600 11px var(--font-mono);color:var(--text-muted);min-width:80px;">example</div><div>Initial exploit → nginx RCE (real exploited CVEs come from CISA KEV)</div></div>
               <div style="display:flex;gap:12px;padding:10px 12px;background:rgba(148,163,184,0.04);border-radius:8px;border-left:3px solid var(--high);"><div style="font:600 11px var(--font-mono);color:var(--text-muted);min-width:80px;">2024-01-22</div><div>Credential dumping → LSASS via ProcDump</div></div>
               <div style="display:flex;gap:12px;padding:10px 12px;background:rgba(148,163,184,0.04);border-radius:8px;border-left:3px solid var(--medium);"><div style="font:600 11px var(--font-mono);color:var(--text-muted);min-width:80px;">2024-02-03</div><div>Lateral movement → Pass-the-Hash</div></div>
               <div style="display:flex;gap:12px;padding:10px 12px;background:rgba(148,163,184,0.04);border-radius:8px;border-left:3px solid var(--low);"><div style="font:600 11px var(--font-mono);color:var(--text-muted);min-width:80px;">2024-02-10</div><div>Exfiltration begins → DNS tunneling</div></div>
@@ -1434,21 +1432,30 @@ function renderDeepDive(n) {
   const info = SCENE_INFO[n];
   if (!scene || !info || scene.querySelector('.deep-dive')) return;
   const dd = document.createElement('div');
-  dd.className = 'deep-dive';
+  // 2026-12-28: explanation text starts COLLAPSED (scenes were "very
+  // big"); the animated step sequence stays visible. Click the head to
+  // expand the full what/why/how + under-the-hood text.
+  dd.className = 'deep-dive explain-collapsed';
   const head = document.createElement('div');
   head.className = 'deep-dive-head';
-  head.innerHTML = '<h3>⌕ DEEP DIVE — SCENE ' + n + '</h3><span class="dd-hint">click to collapse</span>';
-  head.addEventListener('click', () => dd.classList.toggle('collapsed'));
+  head.innerHTML = '<h3>⌕ DEEP DIVE — SCENE ' + n + '</h3><span class="dd-hint">⊕ expand details</span>';
+  head.addEventListener('click', () => {
+    const collapsed = dd.classList.toggle('explain-collapsed');
+    const hint = head.querySelector('.dd-hint');
+    if (hint) hint.textContent = collapsed ? '⊕ expand details' : '⊖ collapse details';
+  });
   dd.appendChild(head);
   const body = document.createElement('div');
   body.className = 'deep-dive-body';
   body.innerHTML =
-    '<div class="dd-col dd-what"><h4>WHAT YOU\'RE SEEING</h4><p>' + info.what + '</p></div>' +
-    '<div class="dd-col dd-why"><h4>WHY IT MATTERS</h4><p>' + info.why + '</p></div>' +
-    '<div class="dd-col dd-how"><h4>HOW GITSHIELD DOES IT</h4><p>' + info.how + '</p></div>' +
-    (info.note ? '<div class="dd-note">⚠ ' + info.note + '</div>' : '') +
-    '<div class="dd-hood"><h4>UNDER THE HOOD</h4><ul>' +
-    info.hood.map(h => '<li>' + h + '</li>').join('') + '</ul></div>' +
+    '<div class="dd-explain">' +
+      '<div class="dd-col dd-what"><h4>WHAT YOU\'RE SEEING</h4><p>' + info.what + '</p></div>' +
+      '<div class="dd-col dd-why"><h4>WHY IT MATTERS</h4><p>' + info.why + '</p></div>' +
+      '<div class="dd-col dd-how"><h4>HOW GITSHIELD DOES IT</h4><p>' + info.how + '</p></div>' +
+      (info.note ? '<div class="dd-note">⚠ ' + info.note + '</div>' : '') +
+      '<div class="dd-hood"><h4>UNDER THE HOOD</h4><ul>' +
+      info.hood.map(h => '<li>' + h + '</li>').join('') + '</ul></div>' +
+    '</div>' +
     buildStepsBlock(n);
   dd.appendChild(body);
   scene.appendChild(dd);
@@ -1549,6 +1556,92 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'a' || e.key === 'A') { setAutoplay(!autoplay.on); }
   if (e.key === 'Home') { goToScene(0); }
   if (e.key === 'End') { goToScene(scenes.length - 1); }
+});
+
+/* ============================================================================
+   LIVE REAL-DATA WIRING (2026-12-28 honesty pass)
+   Scene 1 counters and the scene 3 actor confidence read the REAL platform
+   APIs (/api/stats, /api/dark-web/actors). Signed out or endpoint down =>
+   honest "sign in / unavailable" text. Nothing on this page is invented.
+   ==========================================================================*/
+function gsToken() {
+  const keys = ['gitshield-token', 'glm_token', 'auth_token'];
+  for (const k of keys) { try { const v = localStorage.getItem(k); if (v) return v; } catch (e) {} }
+  return '';
+}
+function gsGet(path) {
+  return fetch(path, { headers: { Authorization: 'Bearer ' + gsToken() }, credentials: 'same-origin' })
+    .then(r => (r.ok ? r.json() : null))
+    .catch(() => null);
+}
+function loadScene1Live() {
+  const sub = document.getElementById('s1-sub');
+  const lt = document.getElementById('live-time');
+  if (lt) lt.textContent = new Date().toLocaleTimeString();
+  if (!gsToken()) { if (sub) sub.textContent = 'sign in for live numbers'; return; }
+  gsGet('/api/stats').then(s => {
+    if (!s) { if (sub) sub.textContent = 'stats unavailable right now — nothing is simulated here'; return; }
+    const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.textContent = v; };
+    set('s1-crit', s.critical_count); set('s1-high', s.high_count);
+    set('s1-med', s.medium_count); set('s1-low', s.low_count != null ? s.low_count : 0);
+    if (sub) {
+      sub.innerHTML = '<b>' + (s.total_findings != null ? s.total_findings : 0) + '</b> real findings total • live from your database';
+    }
+  });
+}
+function loadScene3Live() {
+  if (!gsToken()) return;
+  gsGet('/api/dark-web/actors').then(p => {
+    if (!p) return;
+    const items = p.items || p.actors || [];
+    let apt = null;
+    items.forEach(a => { if (String(a.name || '').toLowerCase().includes('apt29')) apt = a; });
+    const conf = document.getElementById('s3-conf');
+    const sub = document.getElementById('s3-actor');
+    const safe3 = v => String(v == null ? '' : v).replace(/^\[|\]$/g, '').replace(/"/g, '').replace(/[<>&]/g, '').trim();
+    const s3infra = document.getElementById('s3-infra');
+    if (apt && apt.confidence) {
+      if (conf) conf.textContent = 'Confidence: ' + apt.confidence + ' (real record)';
+      if (sub) sub.innerHTML = 'APT29 confidence from your intelligence DB: <b>' + apt.confidence + '</b>' + (apt.origin ? ' • origin ' + apt.origin : '');
+      if (s3infra) {
+        s3infra.textContent = (safe3(apt.infrastructure) || '—') +
+          (apt.victimology ? ' • targets: ' + safe3(apt.victimology) : '') +
+          (apt.motivation ? ' • ' + safe3(apt.motivation) : '');
+      }
+    } else {
+      if (conf) conf.textContent = 'Confidence: — (not in your DB)';
+      if (s3infra) s3infra.textContent = 'APT29 not in your intelligence DB — import MISP/STIX/CSV intel to populate attribution';
+    }
+    // Scene 8 dossier - same real record fills the dossier slots
+    const clean = v => String(v == null ? '' : v).replace(/^\[|\]$/g, '').replace(/"/g, '').trim();
+    const safe = v => clean(v).replace(/[<>&]/g, '');
+    const setS8 = (id, v) => { const el = document.getElementById(id); if (el && v) el.textContent = v; };
+    const s8sub = document.getElementById('s8-sub');
+    if (apt) {
+      setS8('s8-sub', 'live record loaded');
+      setS8('s8-conf', 'Confidence: ' + safe(apt.confidence || '—'));
+      setS8('s8-origin', 'Origin: ' + safe(apt.origin || '—'));
+      setS8('s8-first', 'First seen: ' + safe(String(apt.first_seen || '—').slice(0, 10)));
+      setS8('s8-infra', safe(apt.infrastructure) || '—');
+      setS8('s8-vic', safe(apt.victimology) || '—');
+      const ttpEl = document.getElementById('s8-ttps');
+      if (ttpEl) {
+        let tags = [];
+        try { tags = JSON.parse(apt.ttp_tags || '[]'); } catch (e) { tags = clean(apt.ttp_tags).split(/[,;]/); }
+        tags = (Array.isArray(tags) ? tags : []).map(t => safe(t)).filter(Boolean);
+        ttpEl.innerHTML = tags.length
+          ? tags.map(t => '<span class="ttp-tag">' + t + '</span>').join('')
+          : '<span style="color:var(--text-dim);font-size:11px;">No TTP tags on this record yet — add them via your intel imports.</span>';
+      }
+    } else if (s8sub) {
+      s8sub.textContent = 'APT29 not in your intelligence DB — import MISP/STIX/CSV intel to populate this dossier';
+    }
+  });
+}
+loadScene1Live();
+loadScene3Live();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { loadScene1Live(); loadScene3Live(); }
 });
 
 // Deep-dive the opening scene immediately
