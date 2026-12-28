@@ -393,6 +393,19 @@ async def threat_map_ui():
     return _serve_irm_dashboard()
 
 
+@app.get("/security", response_class=HTMLResponse)
+@app.get("/security.html", response_class=HTMLResponse)
+async def security_ui():
+    """GitShield Security & Secrets Policy - web rendering of SECURITY.md:
+    .env never committed, defense layers (gitignore/pre-commit/Gitleaks CI/
+    push protection), emergency rotation procedure, safe SMTP configuration.
+    Linked from the homepage footer (Trust & Security)."""
+    page = STATIC_DIR / "security.html"
+    if page.exists():
+        return FileResponse(page)
+    return HTMLResponse("<h1>Security policy not found</h1>", status_code=404)
+
+
 @app.get("/tutorial", response_class=HTMLResponse)
 @app.get("/tutorial.html", response_class=HTMLResponse)
 async def tutorial_ui():
