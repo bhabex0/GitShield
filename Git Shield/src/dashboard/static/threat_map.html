@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GitShield · Global Threat Map</title>
+<title>GitShield · Live Operations — Global Threat Map</title>
 <style>
   :root {
     --bg: #070b12;
@@ -89,6 +89,102 @@
     font: 500 10px/1.55 var(--sans); backdrop-filter: blur(6px);
   }
   .real-note b { color: var(--green); }
+  /* ---------- telemetry panel (GitShield live operations) ---------- */
+  .telemetry {
+    width: 292px; flex-shrink: 0; border-right: 1px solid var(--border);
+    background: var(--bg-panel); display: flex; flex-direction: column; min-height: 0;
+  }
+  .tm-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  }
+  .tm-head h2 { margin: 0; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); }
+  .tm-head .tm-sub { font: 600 8.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--green); }
+  .tm-scroll { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .tm-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .tm-card h3 {
+    margin: 0 0 8px; font: 700 9px var(--mono); letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+  .tm-card h3 small { color: var(--text-dim); font-weight: 500; text-transform: none; letter-spacing: 0.04em; }
+  .tm-empty { color: var(--text-dim); font-size: 10.5px; line-height: 1.6; }
+  /* severity bars */
+  .sev-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .sev-lbl { font: 700 8.5px var(--mono); letter-spacing: 0.08em; width: 34px; flex-shrink: 0; }
+  .sev-lbl.critical { color: var(--red); } .sev-lbl.high { color: var(--orange); }
+  .sev-lbl.medium { color: var(--yellow); } .sev-lbl.low { color: var(--green); }
+  .sev-track { flex: 1; height: 7px; background: rgba(148,163,184,0.09); border-radius: 4px; overflow: hidden; }
+  .sev-fill { height: 100%; width: 0; border-radius: 4px; transition: width 0.8s cubic-bezier(.22,.9,.35,1); }
+  .sev-fill.critical { background: linear-gradient(90deg, #b91c1c, var(--red)); }
+  .sev-fill.high { background: linear-gradient(90deg, #c2570c, var(--orange)); }
+  .sev-fill.medium { background: linear-gradient(90deg, #a17e06, var(--yellow)); }
+  .sev-fill.low { background: linear-gradient(90deg, #0f9d63, var(--green)); }
+  .sev-n { font: 700 10px var(--mono); color: var(--text); width: 22px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .tm-trend { margin-top: 8px; font: 500 10px var(--sans); color: var(--text-muted); border-top: 1px dashed var(--border); padding-top: 7px; }
+  .tm-trend b { font-variant-numeric: tabular-nums; }
+  .tm-trend .up { color: var(--red); } .tm-trend .down { color: var(--green); } .tm-trend .flat { color: var(--text-dim); }
+  /* risk gauge */
+  .gauge-wrap { position: relative; display: flex; justify-content: center; padding: 2px 0 0; }
+  .gauge { width: 150px; height: 82px; }
+  .gauge-bg { fill: none; stroke: rgba(148,163,184,0.12); stroke-width: 9; stroke-linecap: round; }
+  .gauge-fill {
+    fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round;
+    stroke-dasharray: 157; stroke-dashoffset: 157;
+    transition: stroke-dashoffset 1s cubic-bezier(.22,.9,.35,1), stroke 0.5s;
+    filter: drop-shadow(0 0 5px rgba(34,211,238,0.45));
+  }
+  .gauge-val { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; }
+  .gauge-val b { font: 800 21px var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+  .gauge-val small { font: 600 9px var(--mono); color: var(--text-dim); }
+  .gauge-cap { text-align: center; font: 500 9.5px var(--sans); color: var(--text-dim); margin-top: 2px; }
+  /* scan card */
+  .scan-card { font-size: 11px; color: var(--text-muted); line-height: 1.65; }
+  .scan-card b { color: var(--text); }
+  .scan-pill {
+    display: inline-block; font: 700 8.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 2px 7px; border-radius: 999px; border: 1px solid;
+  }
+  .scan-pill.completed { color: var(--green); border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.08); }
+  .scan-pill.running, .scan-pill.in_progress { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+  .scan-pill.failed, .scan-pill.error { color: var(--red); border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.08); }
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 8px; }
+  .spark i { flex: 1; background: rgba(34,211,238,0.35); border-radius: 2px 2px 0 0; min-height: 2px; }
+  .spark i.latest { background: var(--accent); box-shadow: 0 0 6px rgba(34,211,238,0.5); }
+  /* footprint */
+  .fp-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center; }
+  .fp-grid b { display: block; font: 800 16px var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+  .fp-grid small { font: 600 8px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+  /* C2 list */
+  .c2-list { display: flex; flex-direction: column; gap: 5px; }
+  .c2-row {
+    display: flex; align-items: center; gap: 7px; font: 500 10px var(--mono);
+    color: var(--text-muted); background: rgba(148,163,184,0.04);
+    border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px;
+  }
+  .c2-row .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .c2-row .dot.online { background: var(--red); box-shadow: 0 0 6px rgba(248,113,113,0.7); animation: pulse 1.6s infinite; }
+  .c2-row .dot.offline { background: var(--text-dim); }
+  .c2-row .ip { color: var(--text); font-weight: 600; }
+  .c2-row .fam { margin-left: auto; color: var(--text-dim); font-size: 9px; }
+  /* header clock + freshness */
+  .hdr-clock { font: 600 11px var(--mono); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .hdr-fresh { font: 500 9.5px var(--mono); color: var(--text-dim); }
+  .badge.live.refreshing::before { animation: pulse 0.5s 3; background: var(--accent); }
+  /* map hover tooltip (real actor detail) */
+  .map-tip {
+    position: absolute; z-index: 40; pointer-events: none; max-width: 280px;
+    background: rgba(8, 13, 22, 0.95); border: 1px solid var(--border-light);
+    border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(8px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    font: 500 10.5px/1.6 var(--sans); color: var(--text-muted);
+  }
+  .map-tip b { color: var(--text); font-size: 11.5px; }
+  .map-tip .tip-row { margin-top: 3px; }
+  .map-tip .tip-k { font: 600 8.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin-right: 5px; }
+  .map-tip[hidden] { display: none; }
   /* ---------- feed ---------- */
   .feed {
     width: 330px; flex-shrink: 0; border-left: 1px solid var(--border);
@@ -135,9 +231,13 @@
   .stat b.red { color: var(--red); } .stat b.orange { color: var(--orange); }
   .stat small { font: 600 8.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); }
   .stats-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  @media (max-width: 1200px) {
+    .telemetry { width: 250px; }
+  }
   @media (max-width: 900px) {
     main { flex-direction: column; overflow-y: auto; }
     .feed { width: 100%; border-left: 0; border-top: 1px solid var(--border); max-height: 260px; }
+    .telemetry { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); max-height: 300px; }
     .map-area { min-height: 320px; }
     body { overflow: auto; }
   }
@@ -155,11 +255,13 @@
         <path d="M12 2.8l6.8 2.7v4.9c0 4.4-2.9 7.6-6.8 9.7-3.9-2.1-6.8-5.3-6.8-9.7V5.5l6.8-2.7z"></path>
         <path fill="#22d3ee" stroke="none" d="M12 8.2c.23 1.43.61 2.33 1.24 2.96.63.63 1.53 1.02 2.96 1.24-1.43.23-2.33.61-2.96 1.24-.63.63-1.02 1.53-1.24 2.96-.23-1.43-.61-2.33-1.24-2.96-.63-.63-1.53-1.02-2.96-1.24 1.43-.23 2.33-.61 2.96-1.24.63-.63 1.02-1.53 1.24-2.96z"></path>
       </svg>
-      <h1>GitShield <span>· Global Threat Map</span></h1>
+      <h1>GitShield <span>· Live Operations</span></h1>
     </div>
     <span class="badge live" id="liveBadge">Live data</span>
     <span class="badge real-only">Real intelligence only</span>
     <div class="hdr-right">
+      <span class="hdr-fresh" id="hdrFresh">waiting for first refresh…</span>
+      <span class="hdr-clock" id="hdrClock">--:--:--</span>
       <span class="signin-hint" id="signinHint" hidden>sign in for live data</span>
       <a class="hdr-link" href="/">← Home</a>
       <a class="hdr-link" href="/super-admin-dashboard">Control plane</a>
@@ -167,21 +269,73 @@
   </header>
 
   <main>
+    <!-- GITSHIELD LIVE TELEMETRY — real internal data only -->
+    <aside class="telemetry" aria-label="GitShield live telemetry">
+      <div class="tm-head">
+        <h2>GitShield Telemetry</h2>
+        <span class="tm-sub">● real internal data</span>
+      </div>
+      <div class="tm-scroll">
+        <section class="tm-card">
+          <h3>Severity distribution</h3>
+          <div class="sev-row"><span class="sev-lbl critical">CRIT</span><div class="sev-track"><div class="sev-fill critical" id="sevCritical"></div></div><span class="sev-n" id="sevCriticalN">-</span></div>
+          <div class="sev-row"><span class="sev-lbl high">HIGH</span><div class="sev-track"><div class="sev-fill high" id="sevHigh"></div></div><span class="sev-n" id="sevHighN">-</span></div>
+          <div class="sev-row"><span class="sev-lbl medium">MED</span><div class="sev-track"><div class="sev-fill medium" id="sevMedium"></div></div><span class="sev-n" id="sevMediumN">-</span></div>
+          <div class="sev-row"><span class="sev-lbl low">LOW</span><div class="sev-track"><div class="sev-fill low" id="sevLow"></div></div><span class="sev-n" id="sevLowN">-</span></div>
+          <div class="tm-trend" id="trend7d">7-day trend: waiting for data…</div>
+        </section>
+
+        <section class="tm-card">
+          <h3>Average risk score <small>· open findings</small></h3>
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 120 66" aria-hidden="true">
+              <path class="gauge-bg" d="M10 60 A50 50 0 0 1 110 60"></path>
+              <path class="gauge-fill" id="gaugeFill" d="M10 60 A50 50 0 0 1 110 60"></path>
+            </svg>
+            <div class="gauge-val"><b id="riskAvg">-</b><small> /100</small></div>
+          </div>
+          <div class="gauge-cap" id="riskCap">computed from real finding risk scores</div>
+        </section>
+
+        <section class="tm-card">
+          <h3>Latest scan</h3>
+          <div id="scanCard" class="scan-card"><div class="tm-empty">No scans recorded yet — run one from the dashboard or CLI.</div></div>
+          <div class="spark" id="scanSpark" aria-hidden="true"></div>
+        </section>
+
+        <section class="tm-card">
+          <h3>Monitoring footprint</h3>
+          <div class="fp-grid">
+            <div><b id="fpRepos">-</b><small>repos</small></div>
+            <div><b id="fpFiles">-</b><small>files</small></div>
+            <div><b id="fpFindings">-</b><small>findings</small></div>
+          </div>
+        </section>
+
+        <section class="tm-card">
+          <h3>Live C2 blocklist <small>· Feodo online</small></h3>
+          <div id="c2List" class="c2-list"><div class="tm-empty">Waiting for the abuse.ch Feodo feed…</div></div>
+        </section>
+      </div>
+    </aside>
+
     <div class="map-area">
       <canvas id="mapCanvas" aria-label="World threat map plotting real threat-actor origins from imported intelligence"></canvas>
       <div class="map-overlay" id="mapOverlay" hidden>
         <div class="hint" id="mapOverlayText">No geo-located intelligence plotted yet.</div>
       </div>
+      <div class="map-tip" id="mapTip" hidden></div>
       <div class="map-legend" aria-hidden="true">
         <span class="lg"><i class="diamond" style="background:var(--red)"></i> actor origin: critical</span>
         <span class="lg"><i class="diamond" style="background:var(--orange)"></i> actor origin: high</span>
         <span class="lg"><i class="diamond" style="background:var(--accent)"></i> actor origin: other</span>
+        <span class="lg" style="color:var(--text-dim)">hover a node for real actor detail</span>
       </div>
       <div class="real-note">
-        <b>No simulated data — ever.</b> Internal: GitShield findings, incidents,
-        dark-web alerts, tracked actors. External (live public feeds):
-        <b>CISA KEV</b> exploited vulnerabilities + <b>abuse.ch Feodo Tracker</b>
-        botnet C2 IPs. Unavailable feeds are reported honestly, never faked.
+        <b>No simulated data — ever.</b> Telemetry, map and feed plot real GitShield
+        data (findings, scans, actors, incidents) plus live public feeds
+        (<b>CISA KEV</b> + <b>abuse.ch Feodo C2</b>). Unavailable sources are
+        reported honestly, never faked.
       </div>
     </div>
 
@@ -381,6 +535,145 @@
     return '#22d3ee';
   }
 
+  /* ------------------------------------------------ telemetry state + helpers */
+  var lastRefresh = 0;          // ms timestamp of last successful internal refresh
+  var feodoOnline = [];         // REAL online C2 entries from the Feodo feed
+  var countAnims = {};          // id -> {from,to,start} running count-ups
+
+  function setCount(id, value) {
+    var el = document.getElementById(id);
+    if (!el || value == null || isNaN(value)) return;
+    var from = parseInt(String(el.textContent).replace(/[^0-9-]/g, ''), 10);
+    if (isNaN(from)) from = 0;
+    if (from === value) { el.textContent = value; return; }
+    countAnims[id] = { from: from, to: value, start: performance.now() };
+  }
+  function tickCounts(now) {
+    Object.keys(countAnims).forEach(function (id) {
+      var a = countAnims[id];
+      var p = Math.min(1, (now - a.start) / 600);
+      var eased = 1 - Math.pow(1 - p, 3);
+      var el = document.getElementById(id);
+      if (el) el.textContent = Math.round(a.from + (a.to - a.from) * eased);
+      if (p >= 1) delete countAnims[id];
+    });
+  }
+
+  function renderSeverity(stats) {
+    var sev = (stats && stats.by_severity) || {};
+    var counts = {
+      critical: stats && stats.critical_count != null ? stats.critical_count : (sev.critical || 0),
+      high: stats && stats.high_count != null ? stats.high_count : (sev.high || 0),
+      medium: stats && stats.medium_count != null ? stats.medium_count : (sev.medium || 0),
+      low: stats && stats.low_count != null ? stats.low_count : (sev.low || 0)
+    };
+    var max = Math.max(1, counts.critical, counts.high, counts.medium, counts.low);
+    ['critical', 'high', 'medium', 'low'].forEach(function (k) {
+      var bar = document.getElementById('sev' + k.charAt(0).toUpperCase() + k.slice(1));
+      var num = document.getElementById('sev' + k.charAt(0).toUpperCase() + k.slice(1) + 'N');
+      if (bar) bar.style.width = Math.round(counts[k] / max * 100) + '%';
+      if (num) num.textContent = counts[k];
+    });
+    // REAL 7-day trend from /api/stats.trends
+    var tr = stats && stats.trends && stats.trends.total_findings;
+    var trendEl = document.getElementById('trend7d');
+    if (trendEl) {
+      if (tr && (tr.current != null || tr.previous != null)) {
+        var cur = tr.current || 0, prev = tr.previous || 0, delta = cur - prev;
+        var cls = delta > 0 ? 'up' : (delta < 0 ? 'down' : 'flat');
+        var arrow = delta > 0 ? '▲' : (delta < 0 ? '▼' : '■');
+        trendEl.innerHTML = '7-day trend: <b class="' + cls + '">' + arrow + ' ' + (delta > 0 ? '+' : '') + delta +
+          '</b> findings (' + cur + ' this window vs ' + prev + ' prior)';
+      } else {
+        trendEl.textContent = '7-day trend: no trend data yet.';
+      }
+    }
+  }
+
+  function renderRiskGauge(findings) {
+    // Average risk_score across REAL open (non-remediated) findings
+    var open = (findings || []).filter(function (f) {
+      return String(f.status || '').toLowerCase() !== 'remediated';
+    });
+    var scores = open.map(function (f) { return Number(f.risk_score); }).filter(function (n) { return !isNaN(n); });
+    var gauge = document.getElementById('gaugeFill');
+    var val = document.getElementById('riskAvg');
+    var cap = document.getElementById('riskCap');
+    if (!gauge || !val) return;
+    if (!scores.length) {
+      gauge.style.strokeDashoffset = 157;
+      gauge.style.stroke = 'rgba(148,163,184,0.3)';
+      val.textContent = '–';
+      if (cap) cap.textContent = 'no open findings with risk scores';
+      return;
+    }
+    var avg = scores.reduce(function (a, b) { return a + b; }, 0) / scores.length;
+    var pct = Math.max(0, Math.min(100, avg)) / 100;
+    gauge.style.strokeDashoffset = String(157 * (1 - pct));
+    gauge.style.stroke = avg >= 70 ? '#f87171' : (avg >= 40 ? '#fb923c' : '#22d3ee');
+    val.textContent = String(Math.round(avg));
+    if (cap) cap.textContent = 'average of ' + scores.length + ' open finding' + (scores.length === 1 ? '' : 's');
+  }
+
+  function renderScanCard(scans) {
+    var card = document.getElementById('scanCard');
+    var spark = document.getElementById('scanSpark');
+    if (!card) return;
+    if (!scans.length) {
+      card.innerHTML = '<div class="tm-empty">No scans recorded yet — run one from the dashboard or CLI.</div>';
+      if (spark) spark.innerHTML = '';
+      return;
+    }
+    var s = scans[0];
+    var status = String(s.status || s.state || 'unknown').toLowerCase();
+    var started = s.started_at ? String(s.started_at).slice(0, 19).replace('T', ' ') + 'Z' : '';
+    card.innerHTML =
+      '<span class="scan-pill ' + esc(status) + '">' + esc(status) + '</span> ' +
+      '<b>Scan #' + esc(s.id != null ? s.id : '?') + '</b><br>' +
+      (s.total_findings != null ? '<b>' + s.total_findings + '</b> finding' + (s.total_findings === 1 ? '' : 's') + ' · ' : '') +
+      (s.total_repos != null ? s.total_repos + ' repos · ' : '') +
+      (s.total_files != null ? s.total_files + ' files' : '') +
+      (s.duration != null ? ' · ' + Number(s.duration).toFixed(1) + 's' : '') +
+      (started ? '<br><span style="color:var(--text-dim)">' + esc(started) + '</span>' : '');
+    // sparkline: findings per scan, oldest -> newest (real values)
+    if (spark) {
+      var rev = scans.slice(0, 8).reverse();
+      var maxF = Math.max(1, Math.max.apply(null, rev.map(function (x) { return Number(x.total_findings) || 0; })));
+      spark.innerHTML = rev.map(function (x, i) {
+        var h = Math.max(8, Math.round((Number(x.total_findings) || 0) / maxF * 100));
+        var latest = i === rev.length - 1 ? ' class="latest"' : '';
+        return '<i' + latest + ' style="height:' + h + '%" title="scan findings: ' + (Number(x.total_findings) || 0) + '"></i>';
+      }).join('');
+    }
+  }
+
+  function renderC2List() {
+    var list = document.getElementById('c2List');
+    if (!list) return;
+    if (!feodoOnline.length) {
+      list.innerHTML = '<div class="tm-empty">' + (feodoSeenOnce ?
+        'No online C2 servers in the current Feodo blocklist snapshot.' :
+        'Waiting for the abuse.ch Feodo feed…') + '</div>';
+      return;
+    }
+    list.innerHTML = feodoOnline.slice(0, 6).map(function (f) {
+      return '<div class="c2-row"><span class="dot online"></span>' +
+        '<span class="ip">' + esc(f.ip) + (f.port ? ':' + esc(f.port) : '') + '</span>' +
+        '<span class="fam">' + esc(f.malware || 'unknown') + '</span></div>';
+    }).join('');
+  }
+  var feodoSeenOnce = false;
+
+  function markRefreshed() {
+    lastRefresh = Date.now();
+    var badge = document.getElementById('liveBadge');
+    if (badge) {
+      badge.classList.remove('refreshing');
+      void badge.offsetWidth; // restart the pulse animation
+      badge.classList.add('refreshing');
+    }
+  }
+
   /* ------------------------------------------------ feed (REAL only) */
   var feedList = document.getElementById('feedList');
   var feedSeen = {};
@@ -431,10 +724,16 @@
     apiGet('/api/stats').then(function (stats) {
       if (!stats) return;
       var set = function (id, v) { var n = document.getElementById(id); if (n && v !== undefined && v !== null) n.textContent = v; };
-      set('stFindings', stats.total_findings != null ? stats.total_findings : '-');
-      set('stCritical', stats.critical_count != null ? stats.critical_count : '-');
-      set('stHigh', stats.high_count != null ? stats.high_count : '-');
-      set('stRepos', stats.total_repos != null ? stats.total_repos : '-');
+      setCount('stFindings', stats.total_findings);
+      setCount('stCritical', stats.critical_count);
+      setCount('stHigh', stats.high_count);
+      setCount('stRepos', stats.total_repos);
+      // telemetry: severity bars + 7-day trend + footprint (all REAL)
+      renderSeverity(stats);
+      setCount('fpRepos', stats.total_repos);
+      setCount('fpFiles', stats.total_files);
+      setCount('fpFindings', stats.total_findings);
+      markRefreshed();
     }).catch(function () {});
 
     // REAL threat actors -> map nodes + feed
@@ -450,7 +749,8 @@
           x: p.x, y: p.y,
           label: a.name || 'Unknown actor',
           sub: (a.origin || '') + (a.confidence ? ' · ' + a.confidence : ''),
-          color: sevColor(a.confidence)
+          color: sevColor(a.confidence),
+          detail: a
         });
         var key = 'actor:' + (a.id || a.name);
         if (!feedSeen[key]) {
@@ -490,9 +790,10 @@
       if (el && el.textContent === '-') el.textContent = '0';
     });
 
-    // REAL leak findings
-    apiGet('/api/findings?limit=3').then(function (payload) {
+    // REAL leak findings (feed items + risk-gauge source data)
+    apiGet('/api/findings?limit=100').then(function (payload) {
       var items = (payload && (payload.findings || payload.items)) || [];
+      renderRiskGauge(items);
       items.slice(0, 3).forEach(function (f) {
         var key = 'fnd:' + (f.id || f.finding_id || JSON.stringify(f).slice(0, 40));
         if (feedSeen[key]) return;
@@ -509,9 +810,10 @@
       loadIncidents();
     }).catch(function () {});
 
-    // REAL recent scans
-    apiGet('/api/scans?limit=2').then(function (payload) {
+    // REAL recent scans (feed items + scan card/sparkline source data)
+    apiGet('/api/scans?limit=8').then(function (payload) {
       var items = (payload && (payload.scans || payload.items)) || [];
+      renderScanCard(items);
       items.slice(0, 2).forEach(function (s) {
         var key = 'scan:' + (s.id || s.started_at || JSON.stringify(s).slice(0, 40));
         if (feedSeen[key]) return;
@@ -586,6 +888,11 @@
         });
       });
 
+      // Telemetry: REAL online C2 servers from the Feodo snapshot
+      feodoSeenOnce = true;
+      feodoOnline = (feodo.items || []).filter(function (f) { return f.status === 'online'; });
+      renderC2List();
+
       // Honest unavailability reporting - never fill gaps with invented data.
       if (kev.status !== 'ok' && kev.status !== 'stale' && !feedSeen['kevdown']) {
         feedSeen['kevdown'] = true;
@@ -632,6 +939,7 @@
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function draw() {
+    tickCounts(performance.now());
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(baseCanvas, 0, 0, W, H);
 
@@ -667,6 +975,50 @@
     requestAnimationFrame(draw);
   }
 
+  /* ------------------------------------------------ map hover tooltip (REAL actor detail) */
+  var mapTip = document.getElementById('mapTip');
+  var mapArea = document.querySelector('.map-area');
+  if (canvas && mapTip && mapArea) {
+    canvas.addEventListener('mousemove', function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+      var hit = null, best = 18;
+      actorNodes.forEach(function (n) {
+        var d = Math.sqrt((n.x - mx) * (n.x - mx) + (n.y - my) * (n.y - my));
+        if (d < best) { best = d; hit = n; }
+      });
+      if (!hit) { mapTip.hidden = true; canvas.style.cursor = ''; return; }
+      canvas.style.cursor = 'pointer';
+      var a = hit.detail || {};
+      var clean = function (v) { return String(v == null ? '' : v).replace(/^\[|\]$/g, '').replace(/"/g, ''); };
+      var ttp = clean(a.ttp_tags);
+      mapTip.innerHTML =
+        '<b>' + esc(a.name || hit.label) + '</b>' +
+        (a.origin ? '<div class="tip-row"><span class="tip-k">Origin</span>' + esc(a.origin) + '</div>' : '') +
+        (a.confidence ? '<div class="tip-row"><span class="tip-k">Confidence</span>' + esc(a.confidence) + '</div>' : '') +
+        (a.motivation ? '<div class="tip-row"><span class="tip-k">Motivation</span>' + esc(a.motivation) + '</div>' : '') +
+        (ttp ? '<div class="tip-row"><span class="tip-k">TTPs</span>' + esc(ttp.slice(0, 60)) + '</div>' : '') +
+        (a.infrastructure ? '<div class="tip-row"><span class="tip-k">Infra</span>' + esc(clean(a.infrastructure).slice(0, 44)) + '</div>' : '') +
+        (a.victimology ? '<div class="tip-row"><span class="tip-k">Targets</span>' + esc(clean(a.victimology).slice(0, 44)) + '</div>' : '') +
+        (a.last_seen ? '<div class="tip-row"><span class="tip-k">Last seen</span>' + esc(String(a.last_seen).slice(0, 10)) + '</div>' : '') +
+        '<div class="tip-row" style="color:var(--text-dim);margin-top:5px">Imported intelligence — real record, not simulated</div>';
+      mapTip.hidden = false;
+      var areaW = mapArea.clientWidth, areaH = mapArea.clientHeight;
+      var tx = hit.x + 16, ty = hit.y - 12;
+      var tw = mapTip.offsetWidth, th = mapTip.offsetHeight;
+      if (tx + tw > areaW - 8) tx = hit.x - tw - 16;
+      if (ty + th > areaH - 8) ty = areaH - th - 8;
+      if (tx < 8) tx = 8;
+      if (ty < 8) ty = 8;
+      mapTip.style.left = tx + 'px';
+      mapTip.style.top = ty + 'px';
+    });
+    canvas.addEventListener('mouseleave', function () {
+      mapTip.hidden = true;
+      canvas.style.cursor = '';
+    });
+  }
+
   /* ------------------------------------------------ timers */
   var sessionStart = Date.now();
   setInterval(function () {
@@ -674,6 +1026,19 @@
     if (up) {
       var s = Math.floor((Date.now() - sessionStart) / 1000);
       up.textContent = Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+    }
+    // live clock + data freshness (real refresh tracking)
+    var clock = document.getElementById('hdrClock');
+    if (clock) clock.textContent = new Date().toLocaleTimeString();
+    var fresh = document.getElementById('hdrFresh');
+    if (fresh) {
+      if (!lastRefresh) {
+        fresh.textContent = token() ? 'loading real data…' : 'sign in for live data';
+      } else {
+        var fs = Math.round((Date.now() - lastRefresh) / 1000);
+        fresh.textContent = fs < 3 ? 'updated just now'
+          : 'updated ' + (fs < 60 ? fs + 's' : Math.floor(fs / 60) + 'm ' + (fs % 60) + 's') + ' ago';
+      }
     }
   }, 1000);
 
