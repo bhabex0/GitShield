@@ -110,6 +110,23 @@
   </ul>
   <p>API (Super Admin only): <code>GET/POST /api/security/ip-rules</code> · <code>DELETE /api/security/ip-rules/{id}</code> · <code>POST /api/security/ip-mode</code> · <code>GET /api/security/ip-blocks</code></p>
 
+  <h2><span class="ico">🌐</span>Infrastructure layer: reverse proxy / WAF</h2>
+  <p>Platform IP rules guard the application; a reverse proxy/WAF filters traffic <strong>before</strong> it reaches Python. Full setup guide (Nginx + fail2ban, Caddy, Cloudflare WAF, origin firewall, verification checklist): <code>docs/07-reverse-proxy-waf.md</code>.</p>
+  <ul>
+    <li><strong>Nginx/Caddy:</strong> <code>deny</code> ranges + rate-limit zones + TLS; pass real client IPs (<code>X-Forwarded-For</code>)</li>
+    <li><strong>Trusted-proxy wiring is mandatory:</strong> set <code>GITSHIELD_TRUSTED_PROXIES=127.0.0.1</code> (or your LB/Cloudflare ranges) so the platform's IP rules and audit ledger see the REAL client, not the proxy — and so headers from untrusted peers are ignored (spoof-proof, tested)</li>
+    <li><strong>Cloudflare:</strong> proxied DNS + Full(strict) TLS + managed WAF rules + origin firewall allowing ONLY Cloudflare ranges</li>
+    <li><strong>fail2ban:</strong> auto-ban brute-force sources; optionally mirror bans into the platform rules so they land in the audit ledger</li>
+  </ul>
+
+  <h2><span class="ico">⚡</span>Response workflows (added 2026-12-28)</h2>
+  <ul>
+    <li><strong>Semi-automated credential rotation:</strong> <code>POST /api/rotation/cases/from-finding/{id}</code> opens a pre-filled, SLA-dated rotation case from any finding (provider inferred); analysts drive it via the rotation endpoints and the audited revokers. Automation stays analyst-confirmed — auto-revoking cloud keys can break production</li>
+    <li><strong>Takedown guidance:</strong> <code>GET /api/remediation/takedown-templates</code> (GitHub / cloud provider / paste site / registrar-hosting / legal channels + steps) and <code>POST /api/remediation/takedown-draft</code> generates a ready-to-send, evidence-referenced request DRAFT. Drafts are <strong>never auto-sent</strong> — a human files them (accuracy + accountability)</li>
+    <li><strong>Brand/vendor exposure:</strong> <code>GET /api/brand/exposure</code> runs real GitHub search checks for your <code>BRAND_TOKENS</code> (rate-limited terms reported honestly); continuous-sweep spec in <code>docs/09-brand-vendor-monitoring.md</code></li>
+    <li><strong>HA/replication path:</strong> backups-first durability, PostgreSQL switch, k8s single-writer constraints, honest SLOs — <code>docs/08-ha-replication.md</code></li>
+  </ul>
+
   <h2><span class="ico">🛡</span>Defense layers (already active)</h2>
   <ol>
     <li><strong><code>.gitignore</code></strong> — <code>*.env</code>, <code>data/</code>, <code>.venv/</code>, caches</li>

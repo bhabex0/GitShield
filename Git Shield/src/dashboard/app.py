@@ -7207,3 +7207,9 @@ app.include_router(enterprise_router)
 from .ip_access import register_ip_routes as _register_ip_routes  # noqa: E402
 
 _register_ip_routes(app, get_db_connection)
+
+# Response extras (2026-12-28): semi-automated rotation cases from findings,
+# takedown guidance + drafts, brand/vendor exposure checks (docs/07-09).
+from .response_extras import register_response_extras as _register_response_extras  # noqa: E402
+
+_register_response_extras(app, get_db_connection)

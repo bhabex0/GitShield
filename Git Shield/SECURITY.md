@@ -45,6 +45,29 @@ before routing:
   `DELETE /api/security/ip-rules/{id}`, `POST /api/security/ip-mode`,
   `GET /api/security/ip-blocks`
 
+## Response workflows (added 2026-12-28)
+
+- **Rotation cases from findings:** `POST /api/rotation/cases/from-finding/{id}`
+  opens a pre-filled, SLA-dated case (provider inferred from the finding);
+  analysts drive status/notes via `/api/rotation/cases/*`. Deliberately
+  analyst-confirmed — auto-revoking cloud keys can break production.
+- **Takedown guidance:** `/api/remediation/takedown-templates` (GitHub,
+  cloud providers, paste sites, registrar/hosting, legal) and
+  `POST /api/remediation/takedown-draft` produce evidence-referenced
+  request DRAFTS. Drafts are never auto-sent; a human files them.
+- **Brand/vendor exposure:** `GET /api/brand/exposure` (real GitHub search
+  API, `BRAND_TOKENS` config, honest rate-limit reporting, audited).
+  Continuous-sweep spec: `docs/09-brand-vendor-monitoring.md`.
+
+## Infrastructure layer: reverse proxy / WAF
+
+Platform IP rules guard the app; a proxy/WAF filters before it. Setup guide:
+`docs/07-reverse-proxy-waf.md` (Nginx + fail2ban, Caddy, Cloudflare, origin
+firewall). **Trusted-proxy wiring is mandatory:** `GITSHIELD_TRUSTED_PROXIES`
+must list your proxy so the platform sees real client IPs (and ignores
+spoofed headers from everyone else). HA/replication path:
+`docs/08-ha-replication.md`.
+
 ## Defense layers (already active)
 
 1. **`.gitignore`** — `*.env`, `data/`, `.venv/`, caches
