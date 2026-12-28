@@ -252,7 +252,7 @@ body {
 .closing { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; text-align: center; }
 .logo-anim { width: 120px; height: 120px; margin-bottom: 24px; animation: logoForm 2s var(--transition) forwards; }
 @keyframes logoForm { 0% { stroke-dashoffset: 400; opacity: 0; } 50% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
-.tagline { font: 600 28px var(--font-ui); background: linear-gradient(135deg, var(--text), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 8px; animation: typewriter 2s steps(30) forwards; overflow: hidden; white-space: nowrap; }
+.tagline { font: 600 clamp(16px, 2.3vw, 21px) var(--font-ui); background: linear-gradient(135deg, var(--text), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 8px; animation: typewriter 2s steps(30) forwards; overflow: hidden; white-space: nowrap; }
 @keyframes typewriter { from { width: 0; } to { width: 100%; } }
 .subtext { font: 14px var(--font-ui); color: var(--text-muted); margin-top: 16px; opacity: 0; animation: fadeIn 1s 2.5s forwards; }
 
@@ -538,7 +538,7 @@ body {
         <circle cx="50" cy="45" r="12" fill="url(#grad)"/>
         <path d="M50 38v14M43 45h14" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
       </svg>
-      <h1 style="font:700 clamp(26px, 4.6vw, 38px) var(--font-ui);background:linear-gradient(135deg,#fff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;">GitShield</h1>
+      <h1 style="font:700 clamp(19px, 3.2vw, 28px) var(--font-ui);background:linear-gradient(135deg,#fff,#22d3ee);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:12px;">GitShield</h1>
       <p style="font:500 20px var(--font-ui);color:var(--text-muted);max-width:600px;">Intelligent Threat Detection &amp; Response Platform</p>
       <p style="margin-top:24px;font:14px var(--font-ui);color:var(--text-dim);">SOC-Grade • AI-Powered • Real-Time</p>
       <div style="margin-top:40px;display:flex;gap:12px;justify-content:center;">
@@ -551,7 +551,7 @@ body {
   <!-- Scene 1: Global Threat Map -->
   <section class="scene" id="scene-1" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Global Threat Intelligence Map</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Global Threat Intelligence Map</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Counters below read your <b>real</b> GitShield data (live API) • world-map geography is illustrative — <span id="s1-sub">sign in for live numbers</span></p>
     </header>
     <div class="panel threat-map">
@@ -585,7 +585,7 @@ body {
   <!-- Scene 2: Code Analysis -->
   <section class="scene" id="scene-2" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Multi-Layer Threat Detection Engine</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Multi-Layer Threat Detection Engine</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Regex + Entropy + ML (TF-IDF + Random Forest) + Contextual Analysis • four detection layers per file</p>
     </header>
     <div class="split-view">
@@ -652,7 +652,7 @@ body {
   <!-- Scene 3: Kill Chain -->
   <section class="scene" id="scene-3" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Kill Chain Attribution — MITRE ATT&CK Mapping</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Kill Chain Attribution — MITRE ATT&CK Mapping</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Attribution walkthrough (illustrative campaign) • APT29 is a real tracked actor — <span id="s3-actor">live confidence loads when signed in</span></p>
     </header>
     <div class="panel" style="padding:24px;">
@@ -705,7 +705,7 @@ body {
   <!-- Scene 4: Enrichment -->
   <section class="scene" id="scene-4" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Threat Intelligence Enrichment</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Threat Intelligence Enrichment</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Auto-enrichment in 1.2s • 12 sources queried • IP: 185.220.101.42</p>
     </header>
     <div class="enrichment-grid">
@@ -769,7 +769,7 @@ body {
   <!-- Scene 5: Dark Web Crawl -->
   <section class="scene" id="scene-5" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Dark Web & Credential Crawling</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Dark Web & Credential Crawling</h2>
       <p style="color:var(--text-muted);margin-top:4px;">2.4M sources monitored • 147 findings today • 3.2s avg latency</p>
     </header>
     <div class="panel" style="position:relative;">
@@ -856,7 +856,7 @@ body {
   <!-- Scene 6: Setup Wizard -->
   <section class="scene" id="scene-6" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Continuous Monitoring Setup Wizard</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Continuous Monitoring Setup Wizard</h2>
       <p style="color:var(--text-muted);margin-top:4px;">5 steps to enterprise-grade monitoring • 247 repos protected</p>
     </header>
     <div class="wizard">
@@ -932,7 +932,7 @@ body {
   <!-- Scene 7: SOC Dashboard -->
   <section class="scene" id="scene-7" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Live SOC Analyst Workstation</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Live SOC Analyst Workstation</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Real-time triage • Evidence locker • SLA tracking</p>
     </header>
     <div class="soc-grid">
@@ -1033,7 +1033,7 @@ body {
   <!-- Scene 8: Attacker Dossier -->
   <section class="scene" id="scene-8" role="tabpanel">
     <header style="margin-bottom:24px;">
-      <h2 style="font:700 clamp(16px, 2.2vw, 21px) var(--font-ui);">Attacker Dossier — APT29 (Cozy Bear)</h2>
+      <h2 style="font:700 clamp(12.5px, 1.45vw, 15.5px) var(--font-ui);">Attacker Dossier — APT29 (Cozy Bear)</h2>
       <p style="color:var(--text-muted);margin-top:4px;">Live record from your intelligence DB — <span id="s8-sub">sign in for live data</span></p>
     </header>
     <!-- 2026-12-28 honesty pass: invented dossier stats (87% confidence,
