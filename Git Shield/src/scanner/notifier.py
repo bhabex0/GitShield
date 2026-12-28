@@ -5,6 +5,7 @@ Sends alerts via Email, Slack, Teams, Webhooks for all data leakage events.
 
 import os
 import smtplib
+import ssl
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from datetime import datetime, timezone
@@ -242,11 +243,21 @@ Time: {utc_now_iso()}
             msg["To"] = ", ".join(to_addrs)
             msg.attach(MIMEText(self._build_alert_text(payload), "plain"))
             msg.attach(MIMEText(self._build_email_html(payload), "html"))
-            with smtplib.SMTP(host, port, timeout=20) as smtp:
-                smtp.starttls()
-                if user:
-                    smtp.login(user, password)
-                smtp.send_message(msg)
+            # 2026-12-28: implicit TLS (SMTPS) for port 465 - some networks
+            # drop the 587 STARTTLS upgrade mid-handshake; 465 negotiates
+            # TLS from the first byte. 587 keeps the classic STARTTLS path.
+            if port == 465:
+                with smtplib.SMTP_SSL(host, port, timeout=20,
+                                      context=ssl.create_default_context()) as smtp:
+                    if user:
+                        smtp.login(user, password)
+                    smtp.send_message(msg)
+            else:
+                with smtplib.SMTP(host, port, timeout=20) as smtp:
+                    smtp.starttls()
+                    if user:
+                        smtp.login(user, password)
+                    smtp.send_message(msg)
             return {
                 "channel": "email",
                 "target": ", ".join(to_addrs),

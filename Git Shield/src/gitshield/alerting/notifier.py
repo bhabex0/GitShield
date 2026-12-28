@@ -1,6 +1,7 @@
 """Alert notifier with multi-channel support."""
 import json
 import smtplib
+import ssl
 from abc import ABC, abstractmethod
 from email.mime.text import MIMEText
 from typing import List
@@ -56,11 +57,21 @@ class EmailChannel(AlertChannel):
             msg["From"] = config.smtp_from
             msg["To"] = ", ".join(config.smtp_user.split(","))
 
-            with smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=20) as smtp:
-                smtp.starttls()
-                if config.smtp_user and config.smtp_password:
-                    smtp.login(config.smtp_user, config.smtp_password)
-                smtp.send_message(msg)
+            # 2026-12-28: implicit TLS (SMTPS) for port 465 - mirrors
+            # scanner/notifier.py (networks that drop the 587 STARTTLS
+            # upgrade negotiate TLS from the first byte on 465).
+            if config.smtp_port == 465:
+                with smtplib.SMTP_SSL(config.smtp_host, config.smtp_port, timeout=20,
+                                      context=ssl.create_default_context()) as smtp:
+                    if config.smtp_user and config.smtp_password:
+                        smtp.login(config.smtp_user, config.smtp_password)
+                    smtp.send_message(msg)
+            else:
+                with smtplib.SMTP(config.smtp_host, config.smtp_port, timeout=20) as smtp:
+                    smtp.starttls()
+                    if config.smtp_user and config.smtp_password:
+                        smtp.login(config.smtp_user, config.smtp_password)
+                    smtp.send_message(msg)
 
             return {"channel": "email", "status": "sent"}
         except Exception as e:
