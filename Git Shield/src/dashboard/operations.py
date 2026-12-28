@@ -267,10 +267,12 @@ def _load_nhi(conn: sqlite3.Connection) -> NHIGovernance:
     governance = NHIGovernance()
     rows = _rows(conn.execute("""
         SELECT f.rule_id, f.rule_name, f.category, f.severity, f.file_path,
-               f.evidence_redacted, f.verified_live, r.repo_full_name, u.github_username
+               f.evidence_redacted, f.verified_live,
+               COALESCE(r.repo_full_name, '(unknown repo)') AS repo_full_name,
+               COALESCE(u.github_username, '(unknown user)') AS github_username
         FROM findings f
-        JOIN repositories r ON r.id = f.repository_id
-        JOIN monitored_users u ON u.id = f.monitored_user_id
+        LEFT JOIN repositories r ON r.id = f.repository_id
+        LEFT JOIN monitored_users u ON u.id = f.monitored_user_id
         ORDER BY f.first_seen_at DESC LIMIT 200
     """))
     for row in rows:

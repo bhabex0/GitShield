@@ -1102,13 +1102,20 @@ async def generate_compliance_report(
         conn = sqlite3.connect(str(db_path))
         conn.row_factory = sqlite3.Row
         try:
+            # 2026-12-28 integrity fix (H20 follow-up): LEFT JOINs so findings
+            # with dangling user/repo references are NEVER silently dropped
+            # from a compliance report - a report must reflect ALL findings,
+            # even if the joined labels are unknown.
             findings = [dict(r) for r in conn.execute("""
                 SELECT f.id, f.severity, f.status, f.rule_id, f.rule_name, f.category,
                        f.file_path, f.file_hash_sha256, f.first_seen_at, f.last_seen_at,
-                       f.remediated_at, u.company_user_id, u.github_username, r.repo_full_name
+                       f.remediated_at,
+                       COALESCE(u.company_user_id, '(unknown user)') AS company_user_id,
+                       COALESCE(u.github_username, '(unknown user)') AS github_username,
+                       COALESCE(r.repo_full_name, '(unknown repo)') AS repo_full_name
                 FROM findings f
-                JOIN monitored_users u ON u.id = f.monitored_user_id
-                JOIN repositories r ON r.id = f.repository_id
+                LEFT JOIN monitored_users u ON u.id = f.monitored_user_id
+                LEFT JOIN repositories r ON r.id = f.repository_id
             """).fetchall()]
             audit_rows = [dict(r) for r in conn.execute(
                 "SELECT event_time, actor, event_type, entity_type, entity_id, details_json "

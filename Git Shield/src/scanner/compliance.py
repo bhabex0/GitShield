@@ -156,13 +156,21 @@ class ComplianceReporter:
         except Exception:
             return findings
 
+        # 2026-12-28 integrity fix: DB timestamps are naive ("2026-12-05
+        # 21:22:41.627254", no tz) while period bounds are aware (Z->+00:00).
+        # Comparing them raised TypeError, which the except-clause swallowed
+        # per finding - silently DROPPING every finding and producing fake
+        # "0 findings / clean" compliance reports. Naive values are treated
+        # as UTC (same convention as auth.py review item C1).
         filtered: list[dict[str, Any]] = []
         for f in findings:
             first_seen = f.get("first_seen_at")
             if not first_seen:
                 continue
             try:
-                fs = datetime.fromisoformat(first_seen.replace("Z", "+00:00"))
+                fs = datetime.fromisoformat(str(first_seen).replace("Z", "+00:00"))
+                if fs.tzinfo is None:
+                    fs = fs.replace(tzinfo=timezone.utc)
                 if start <= fs <= end:
                     filtered.append(f)
             except Exception:
@@ -179,12 +187,17 @@ class ComplianceReporter:
 
         total_hours = 0.0
         count = 0
+
+        def _as_utc(dt_str: str) -> datetime:
+            dt = datetime.fromisoformat(str(dt_str).replace("Z", "+00:00"))
+            return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
         for f in remediated:
             try:
-                first = datetime.fromisoformat(f["first_seen_at"].replace("Z", "+00:00"))
+                first = _as_utc(f["first_seen_at"])
                 remediated_at = f.get("remediated_at")
                 if remediated_at:
-                    rem_dt = datetime.fromisoformat(remediated_at.replace("Z", "+00:00"))
+                    rem_dt = _as_utc(remediated_at)
                     total_hours += (rem_dt - first).total_seconds() / 3600
                     count += 1
             except Exception:

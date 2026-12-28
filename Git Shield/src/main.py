@@ -236,10 +236,13 @@ def cmd_export(args: argparse.Namespace) -> int:
     try:
         rows = conn.execute(
             """
-            SELECT f.*, u.company_user_id, u.github_username, u.email as company_email, r.repo_full_name
+            SELECT f.*, COALESCE(u.company_user_id, '(unknown user)') AS company_user_id,
+                   COALESCE(u.github_username, '(unknown user)') AS github_username,
+                   u.email as company_email,
+                   COALESCE(r.repo_full_name, '(unknown repo)') AS repo_full_name
             FROM findings f
-            JOIN monitored_users u ON u.id = f.monitored_user_id
-            JOIN repositories r ON r.id = f.repository_id
+            LEFT JOIN monitored_users u ON u.id = f.monitored_user_id
+            LEFT JOIN repositories r ON r.id = f.repository_id
             ORDER BY f.last_seen_at DESC
             """
         ).fetchall()
