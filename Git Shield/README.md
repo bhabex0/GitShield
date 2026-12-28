@@ -282,6 +282,7 @@ The FastAPI dashboard provides:
 16. **Super Admin Control Plane** - Users/roles/feature grants, service registry, gateway URLs, workspace hub (`/super-admin-dashboard`)
 17. **Threat Popups** - Live finding/attack notifications on every dashboard (IRM/Analyst/Viewer, Super Admin, Monitor, React app): transparent green terminal-style toasts, severity-framed (`[!!] ATTACK DETECTED` for critical), 5-second auto-dismiss
 18. **Global Threat Map** (`/threat-map`) - Real-intelligence-only world map + Live Attack & Incident Feed (CISA KEV exploited-CVE catalog, abuse.ch Feodo live C2 blocklist, internal findings/scans/dark-web/incidents, all source-tagged). Honest `ok/stale/unavailable` feed health; no simulated data, ever
+19. **Full Tutorial Guide** (`/tutorial`) - Complete platform explanation for non-technical AND technical readers: how GitShield works, setup step-by-step, the life of a finding, severity/risk scoring, the four lines of defense, dashboards, architecture, glossary and FAQ. One-page audience toggle (Simple view hides technical detail); printable PDF companion at `/static/gitshield_tutorial.pdf` (regenerate: `scripts/generate_tutorial_pdf.py`)
 
 ## Architecture
 

@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<!--
+  GitShield Platform - Full Tutorial Guide
+  Plain-language explanations for managers/employees + technical deep-dives
+  for engineers, on one page. Printable: the PDF companion is generated from
+  this exact page (scripts/generate_tutorial_pdf.py).
+  Securely designed & developed by Bhabesh Kumar Das (BKD). All rights reserved.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitShield - Full Tutorial Guide (How It Works, Setup, Findings &amp; Protection)</title>
+<meta name="description" content="Complete GitShield tutorial: how the platform works, how to set it up, how findings are handled, and how your data is protected from attackers - explained in plain language and in technical detail.">
+<meta name="author" content="Bhabesh Kumar Das (BKD)">
+<link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/fonts.css?v=20261228">
+<style>
+  :root {
+    --bg: #050a10;
+    --bg-card: #0d1626;
+    --bg-soft: #0b1322;
+    --bg-hover: #14233d;
+    --border: #1e3a5f;
+    --border-subtle: #152d4a;
+    --accent: #22d3ee;
+    --accent-2: #6366f1;
+    --accent-dim: rgba(34, 211, 238, 0.1);
+    --accent-glow: rgba(34, 211, 238, 0.35);
+    --critical: #ff3d5a;
+    --high: #ff8c37;
+    --medium: #ffc63a;
+    --low: #3ddc84;
+    --text: #f0f6fc;
+    --text-muted: #a8b8d0;
+    --text-dim: #7d92b3;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+    --nav-w: 250px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    font-family: var(--sans); background: var(--bg); color: var(--text);
+    font-size: 15px; line-height: 1.7;
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap { display: flex; max-width: 1440px; margin: 0 auto; }
+  .toc {
+    width: var(--nav-w); flex-shrink: 0; position: sticky; top: 0;
+    height: 100vh; overflow-y: auto; padding: 28px 18px 40px;
+    border-right: 1px solid var(--border-subtle); background: var(--bg-soft);
+  }
+  .toc-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; text-decoration: none; }
+  .toc-logo {
+    width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: flex; align-items: center; justify-content: center;
+    color: #06121a; font-weight: 800; font-size: 12px;
+    box-shadow: 0 0 14px var(--accent-glow);
+  }
+  .toc-brand span { font-weight: 700; font-size: 15px; color: var(--text); letter-spacing: .01em; }
+  .toc a.toc-link {
+    display: block; padding: 7px 10px; margin: 1px 0; border-radius: 8px;
+    color: var(--text-muted); text-decoration: none; font-size: 12.5px; font-weight: 500;
+    transition: all .15s;
+  }
+  .toc a.toc-link:hover { color: var(--text); background: var(--bg-hover); }
+  .toc a.toc-link.active { color: var(--accent); background: var(--accent-dim); }
+  .toc .toc-num { font-family: var(--mono); font-size: 10px; color: var(--text-dim); margin-right: 7px; }
+  main { flex: 1; min-width: 0; padding: 40px 48px 90px; }
+
+  /* ---------- Header ---------- */
+  .doc-head { margin-bottom: 40px; }
+  .doc-eyebrow {
+    font: 600 10.5px var(--mono); letter-spacing: .16em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 12px;
+  }
+  h1 { font-size: 34px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
+  .doc-sub { color: var(--text-muted); font-size: 15.5px; max-width: 760px; }
+  .doc-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .doc-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 16px; border-radius: 10px; text-decoration: none;
+    font: 600 12.5px var(--sans); cursor: pointer; border: 1px solid var(--border);
+    background: var(--bg-card); color: var(--text); transition: all .18s;
+  }
+  .doc-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .doc-btn.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #06121a; border: none; font-weight: 700;
+  }
+  .doc-btn.primary:hover { filter: brightness(1.1); color: #06121a; }
+
+  /* ---------- Sections ---------- */
+  section.block { margin-bottom: 56px; }
+  h2 {
+    font-size: 23px; font-weight: 750; letter-spacing: -0.01em;
+    margin-bottom: 6px; display: flex; align-items: baseline; gap: 12px;
+  }
+  h2 .sec-num {
+    font: 700 11px var(--mono); color: var(--accent);
+    background: var(--accent-dim); border: 1px solid rgba(34,211,238,.3);
+    padding: 3px 9px; border-radius: 7px; letter-spacing: .08em; flex-shrink: 0;
+  }
+  .sec-lede { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; max-width: 820px; }
+  h3 { font-size: 16px; font-weight: 700; margin: 22px 0 8px; }
+  p { margin-bottom: 12px; max-width: 860px; }
+  p.lead { font-size: 15.5px; color: var(--text); }
+  ul, ol { margin: 0 0 14px 22px; max-width: 840px; }
+  li { margin-bottom: 7px; }
+  strong { color: var(--text); }
+  a { color: var(--accent); }
+  code {
+    font-family: var(--mono); font-size: .86em; color: var(--accent);
+    background: var(--accent-dim); padding: 1.5px 6px; border-radius: 5px;
+  }
+  pre {
+    background: #060d18; border: 1px solid var(--border-subtle); border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; margin: 10px 0 16px; max-width: 860px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.75; color: #c9e4f2;
+  }
+  pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+
+  /* ---------- Plain-language + technical blocks ---------- */
+  .plain {
+    background: linear-gradient(135deg, rgba(34,211,238,.07), rgba(99,102,241,.05));
+    border: 1px solid rgba(34,211,238,.25); border-left: 3px solid var(--accent);
+    border-radius: 12px; padding: 16px 20px; margin: 14px 0 18px; max-width: 880px;
+  }
+  .plain .tag {
+    display: inline-block; font: 700 9px var(--mono); letter-spacing: .14em;
+    color: var(--accent); margin-bottom: 7px; text-transform: uppercase;
+  }
+  .plain p { margin-bottom: 8px; }
+  .plain p:last-child { margin-bottom: 0; }
+  .tech {
+    background: var(--bg-card); border: 1px solid var(--border-subtle);
+    border-radius: 12px; padding: 16px 20px; margin: 14px 0 18px; max-width: 880px;
+  }
+  .tech .tag {
+    display: inline-block; font: 700 9px var(--mono); letter-spacing: .14em;
+    color: var(--accent-2); margin-bottom: 7px; text-transform: uppercase;
+    filter: brightness(1.5);
+  }
+  .tech p { font-size: 13.5px; }
+  .tech ul, .tech ol { font-size: 13.5px; }
+  body.simple .tech { display: none; }
+
+  /* ---------- Cards / grids ---------- */
+  .grid { display: grid; gap: 14px; margin: 16px 0; max-width: 980px; }
+  .grid.c2 { grid-template-columns: 1fr 1fr; }
+  .grid.c3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.c4 { grid-template-columns: repeat(4, 1fr); }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border-subtle);
+    border-radius: 12px; padding: 16px 18px; transition: border-color .2s;
+  }
+  .card:hover { border-color: rgba(34,211,238,.35); }
+  .card .ico { font-size: 20px; margin-bottom: 8px; display: block; }
+  .card h4 { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+  .card p { font-size: 12.5px; color: var(--text-muted); margin: 0; line-height: 1.6; }
+
+  /* ---------- Loop diagram ---------- */
+  .loop { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; margin: 18px 0; max-width: 1080px; }
+  .loop-step {
+    flex: 1 1 140px; background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 13px 14px; position: relative;
+  }
+  .loop-step .n {
+    font: 700 10px var(--mono); color: var(--accent); letter-spacing: .1em;
+    display: block; margin-bottom: 6px;
+  }
+  .loop-step h4 { font-size: 13px; margin-bottom: 5px; }
+  .loop-step p { font-size: 11.5px; color: var(--text-muted); margin: 0; line-height: 1.55; }
+  .loop-arrow { align-self: center; color: var(--text-dim); font-size: 15px; flex-shrink: 0; }
+
+  /* ---------- Tables ---------- */
+  table { border-collapse: collapse; width: 100%; max-width: 980px; margin: 14px 0 18px; font-size: 13px; }
+  th {
+    text-align: left; font: 700 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase;
+    color: var(--accent); padding: 9px 12px; border-bottom: 1px solid var(--border);
+    background: var(--bg-soft);
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); vertical-align: top; }
+  td:first-child { color: var(--text); font-weight: 600; white-space: nowrap; }
+  tr:hover td { background: rgba(34,211,238,.03); }
+
+  /* ---------- Callouts ---------- */
+  .callout {
+    border-radius: 12px; padding: 14px 18px; margin: 14px 0; max-width: 880px;
+    font-size: 13.5px; border: 1px solid;
+  }
+  .callout.warn { background: rgba(255,198,58,.06); border-color: rgba(255,198,58,.3); }
+  .callout.good { background: rgba(61,220,132,.06); border-color: rgba(61,220,132,.3); }
+  .callout.danger { background: rgba(255,61,90,.06); border-color: rgba(255,61,90,.3); }
+  .callout b:first-child { display: block; margin-bottom: 4px; }
+
+  .sev { display: inline-block; padding: 2px 9px; border-radius: 6px; font: 700 10px var(--mono); letter-spacing: .06em; }
+  .sev-critical { background: rgba(255,61,90,.15); color: var(--critical); border: 1px solid rgba(255,61,90,.4); }
+  .sev-high { background: rgba(255,140,55,.15); color: var(--high); border: 1px solid rgba(255,140,55,.4); }
+  .sev-medium { background: rgba(255,198,58,.15); color: var(--medium); border: 1px solid rgba(255,198,58,.4); }
+  .sev-low { background: rgba(61,220,132,.15); color: var(--low); border: 1px solid rgba(61,220,132,.4); }
+
+  footer.doc-foot {
+    border-top: 1px solid var(--border-subtle); margin-top: 60px; padding-top: 22px;
+    color: var(--text-dim); font-size: 12px; max-width: 880px;
+  }
+
+  @media (max-width: 1080px) {
+    .toc { display: none; }
+    main { padding: 28px 22px 70px; }
+    .grid.c3, .grid.c4 { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 640px) {
+    .grid.c2, .grid.c3, .grid.c4 { grid-template-columns: 1fr; }
+    h1 { font-size: 26px; }
+  }
+
+  /* ---------- Print (PDF companion is printed from this page) ---------- */
+  @media print {
+    :root {
+      --bg: #ffffff; --bg-card: #ffffff; --bg-soft: #f6f9fc; --bg-hover: #eef4fa;
+      --border: #c9d8e8; --border-subtle: #dde7f0;
+      --text: #10233a; --text-muted: #33475e; --text-dim: #5b7089;
+      --accent: #0e7490; --accent-dim: rgba(14,116,144,.08);
+    }
+    body { background: #fff; color: #10233a; font-size: 11.5px; }
+    .toc, .doc-actions { display: none !important; }
+    main { padding: 0; }
+    section.block { page-break-inside: avoid-page; margin-bottom: 30px; }
+    h2 { page-break-after: avoid; }
+    pre { background: #f4f7fa; color: #10233a; border-color: #dde7f0; white-space: pre-wrap; }
+    .plain, .tech, .card, .callout { border-color: #c9d8e8; }
+    a { color: #0e7490; text-decoration: none; }
+    body.simple .tech { display: block; } /* PDF always contains the full detail */
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= TABLE OF CONTENTS ================= -->
+  <nav class="toc" aria-label="Tutorial contents">
+    <a class="toc-brand" href="/"><span class="toc-logo">GS</span><span>GitShield Tutorial</span></a>
+    <a class="toc-link" href="#what"><span class="toc-num">01</span>What is GitShield?</a>
+    <a class="toc-link" href="#problem"><span class="toc-num">02</span>The Problem It Solves</a>
+    <a class="toc-link" href="#how"><span class="toc-num">03</span>How It Works: The 6-Stage Loop</a>
+    <a class="toc-link" href="#setup"><span class="toc-num">04</span>Setup, Step by Step</a>
+    <a class="toc-link" href="#finding"><span class="toc-num">05</span>Life of a Finding</a>
+    <a class="toc-link" href="#severity"><span class="toc-num">06</span>Severity &amp; Risk Score</a>
+    <a class="toc-link" href="#protect"><span class="toc-num">07</span>Protecting Data from Attackers</a>
+    <a class="toc-link" href="#dashboards"><span class="toc-num">08</span>Dashboards: Who Uses What</a>
+    <a class="toc-link" href="#technical"><span class="toc-num">09</span>Technical Architecture</a>
+    <a class="toc-link" href="#glossary"><span class="toc-num">10</span>Plain-Language Glossary</a>
+    <a class="toc-link" href="#faq"><span class="toc-num">11</span>FAQ</a>
+    <a class="toc-link" href="#next"><span class="toc-num">12</span>Next Steps &amp; Links</a>
+  </nav>
+
+  <!-- ================= MAIN ================= -->
+  <main id="main-content">
+    <header class="doc-head">
+      <div class="doc-eyebrow">GitShield · Full Tutorial Guide</div>
+      <h1>How GitShield Works — From First Install to Blocked Attack</h1>
+      <p class="doc-sub">
+        One guide for everyone: <strong>managers and employees</strong> get plain-language explanations
+        (every blue-box); <strong>engineers and security teams</strong> get the technical deep-dives
+        (every grey-box). Use the view toggle to hide technical detail if you don't need it —
+        the printable PDF always contains the full version.
+      </p>
+      <div class="doc-actions">
+        <button class="doc-btn primary" id="viewToggle" type="button">👤 Switch to Simple view</button>
+        <a class="doc-btn" href="/static/gitshield_tutorial.pdf">⬇ Download PDF</a>
+        <a class="doc-btn" href="/gsai-demo">🎬 Watch the video demo</a>
+        <a class="doc-btn" href="/installation-guide">🧭 Installation guide</a>
+      </div>
+    </header>
+
+    <!-- ============ 01 WHAT ============ -->
+    <section class="block" id="what">
+      <h2><span class="sec-num">01</span>What is GitShield?</h2>
+      <p class="sec-lede">The one-paragraph answer, then the details.</p>
+
+      <div class="plain">
+        <span class="tag">In plain language</span>
+        <p class="lead"><strong>GitShield is a 24/7 security guard for your company's presence on GitHub.</strong>
+        It watches the public GitHub accounts of employees who <em>explicitly agreed</em> to be monitored, and the
+        instant a password, API key, customer file or confidential document gets published by accident, GitShield
+        spots it and alerts the right people — so you fix the mistake <em>before</em> attackers can use it.</p>
+        <p>Think of a <strong>smoke detector</strong>: you don't wait to smell smoke before you know there's a fire.
+        GitShield detects the "smoke" — a leaked secret — the moment it appears, tells you exactly where it is,
+        how dangerous it is, and walks your team through fixing it.</p>
+      </div>
+
+      <div class="grid c4">
+        <div class="card"><span class="ico">✅</span><h4>Approved accounts only</h4><p>Nothing is ever monitored unless an employee or admin explicitly approved it. Consent-first by design.</p></div>
+        <div class="card"><span class="ico">🌐</span><h4>Public repositories only</h4><p>Only what is already publicly visible on GitHub is scanned — private code is never touched.</p></div>
+        <div class="card"><span class="ico">🏠</span><h4>Self-hosted</h4><p>Runs on your own servers. Your findings, your data, your infrastructure — nothing phones home.</p></div>
+        <div class="card"><span class="ico">🆓</span><h4>Free &amp; open source</h4><p>MIT licensed. Zero licensing cost. Read, audit and modify every line of the code.</p></div>
+      </div>
+
+      <div class="tech">
+        <span class="tag">Technical detail</span>
+        <p>GitShield is a Python/FastAPI platform: a scanner pipeline (<code>src/scanner/</code>, ~90 modules) pulls
+        public repo contents through the GitHub REST API with rate-limit backoff, runs four detection layers
+        (regex patterns, Shannon entropy, optional ML, contextual decoding), fingerprint findings with SHA-256 for
+        deduplication, and persists everything to SQLite (dev) or PostgreSQL (production) behind an append-only,
+        hash-chained audit ledger. The web layer is ~450 role-gated API routes (bearer-token RBAC: Viewer → Analyst →
+        Admin → Super Admin → API) serving vanilla-JS dashboards, a React 18 admin surface, a React Native mobile app
+        and a browser extension. Deploy via Docker, Compose, Kubernetes or Helm. The whole product is MIT-licensed
+        (<code>github.com/bhabex0/GitShield</code>).</p>
+      </div>
+    </section>
+
+    <!-- ============ 02 PROBLEM ============ -->
+    <section class="block" id="problem">
+      <h2><span class="sec-num">02</span>The Problem It Solves</h2>
+      <p class="sec-lede">Why leaks happen, and why "we'll fix it later" fails.</p>
+
+      <div class="plain">
+        <span class="tag">In plain language</span>
+        <p class="lead">Most breaches don't start with hackers breaking through firewalls. They start with a
+        <strong>well-meaning employee accidentally publishing a password or an API key</strong> — in a config file,
+        a script, a screenshot, or a "temporarily public" repository.</p>
+        <p>Once a secret is public, automated bots find it in <strong>minutes</strong>. A leaked cloud key can be
+        used to run crypto-miners on your bill within the hour. A leaked GitHub token can expose your entire source
+        code. A leaked database password can expose customer data. GitShield's job is to find these mistakes
+        <strong>in minutes instead of months</strong> — while the secret is still barely usable by an attacker.</p>
+      </div>
+
+      <div class="grid c3">
+        <div class="card"><span class="ico">⏱</span><h4>Speed matters</h4><p>Scanning bots crawl public repositories continuously. Exposure time — the gap between the leak and the fix — is what attackers exploit.</p></div>
+        <div class="card"><span class="ico">🔁</span><h4>Secrets get reused</h4><p>One leaked password is often the same password on email, VPN and databases. One leak can unlock everything.</p></div>
+        <div class="card"><span class="ico">📋</span><h4>Auditors ask questions</h4><p>GDPR/SOC2/HIPAA reviewers want proof you detect and handle leaks. Screenshots don't count — a verifiable trail does.</p></div>
+      </div>
+
+      <div class="tech">
+        <span class="tag">Technical detail</span>
+        <p>The threat model GitShield addresses: secrets committed to public repositories (cloud credentials,
+        PAT/OAuth tokens, signing keys, connection strings, private keys), sensitive data files (PII, customer
+        exports, internal domains), and the downstream correlation problem — knowing whether a leaked credential
+        already appears in dark-web or paste-site intelligence. GitShield measures and shrinks exposure time with
+        SLA tracking (MTTD: detection→triage, MTTR: triage→remediation), and produces defensible evidence
+        (hash-chained ledger, SARIF/JSON/CSV exports, compliance packs) rather than claims.</p>
+      </div>
+    </section>
+
+    <!-- ============ 03 HOW IT WORKS ============ -->
+    <section class="block" id="how">
+      <h2><span class="sec-num">03</span>How It Works: The 6-Stage Loop</h2>
+      <p class="sec-lede">Every feature of GitShield belongs to one of six stages. Here is the whole platform in one picture.</p>
+
+      <div class="loop">
+        <div class="loop-step"><span class="n">STAGE 1</span><h4>👀 Watch</h4><p>Monitors approved employees' public GitHub accounts, continuously and on schedule.</p></div>
+        <div class="loop-arrow">→</div>
+        <div class="loop-step"><span class="n">STAGE 2</span><h4>🔍 Detect</h4><p>Four detection engines inspect every file for secrets and sensitive data.</p></div>
+        <div class="loop-arrow">→</div>
+        <div class="loop-step"><span class="n">STAGE 3</span><h4>🏷 Classify</h4><p>Each finding gets a severity band and a 0–100 risk score.</p></div>
+        <div class="loop-arrow">→</div>
+        <div class="loop-step"><span class="n">STAGE 4</span><h4>🚨 Notify</h4><p>Alerts flow to email, Slack, Teams, SIEM and ticketing by severity.</p></div>
+        <div class="loop-arrow">→</div>
+        <div class="loop-step"><span class="n">STAGE 5</span><h4>🛠 Respond</h4><p>Analysts triage, fix (rotate/delete), and verify — with SLA clocks.</p></div>
+        <div class="loop-arrow">→</div>
+        <div class="loop-step"><span class="n">STAGE 6</span><h4>📜 Prove</h4><p>Everything lands in a tamper-evident audit trail for auditors.</p></div>
+      </div>
+
+      <h3>Stage 1 — Watch</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>You tell GitShield <strong>which employee accounts to watch</strong> (each one explicitly approved —
+        via the dashboard or a CSV import). GitShield then periodically downloads the <strong>public</strong>
+        repositories of those accounts and keeps a snapshot of every file, so it can tell what's new or changed
+        since the last check.</p>
+      </div>
+      <div class="tech"><span class="tag">Technical detail</span>
+        <p>Monitored users live in the DB (<code>POST /api/monitored-users</code>, bulk CSV import, profile preview
+        via <code>GET /api/github/profile/{username}</code>) and merge with config/CSV users at scan time. The GitHub
+        client handles rate limits and secondary limits with exponential backoff and quota-aware pausing. SHA-256
+        hashes of every file enable snapshot comparison: new / modified / renamed / deleted detection without
+        re-scanning unchanged content.</p>
+      </div>
+
+      <h3>Stage 2 — Detect</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>Every file is checked by <strong>four independent detectors</strong>, like four inspectors with different
+        specialties: (1) a list of <strong>known secret shapes</strong> (AWS keys, GitHub tokens, private keys…);
+        (2) a <strong>randomness meter</strong> that flags high-entropy strings even if they don't match a known
+        shape; (3) an optional <strong>machine-learning model</strong> trained on examples of real secrets;
+        (4) a <strong>context checker</strong> that decodes hidden content (base64/hex) and looks at what words
+        surround a suspicious string.</p>
+      </div>
+      <div class="tech"><span class="tag">Technical detail</span>
+        <p>Layer 1: 50+ built-in regex patterns + custom rules (ReDoS-protected: nested-quantifier pre-screen and an
+        isolated child process with hard timeout). Layer 2: Shannon entropy ≥ 3.5 bits/char over tokens ≥ 20 chars,
+        gated by secret-keyword context. Layer 3: TF-IDF + Random-Forest classifier (<code>scikit-learn</code>
+        <code>[ml]</code> extra). Layer 4: base64/hex decoding, DLP-style context rules. Findings are fingerprinted
+        (SHA-256) for deduplication across scans; risk scoring in <code>src/scanner/risk_scorer.py</code>.</p>
+      </div>
+
+      <h3>Stage 3 — Classify</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>Not all leaks are equal. GitShield labels each finding with a <strong>traffic-light severity</strong>
+        (critical / high / medium / low) and a single <strong>risk score from 0 to 100</strong> that combines
+        everything: how sensitive the secret is, how exposed it is, and whether it's already floating around on
+        the dark web. Your team always knows what to fix first.</p>
+      </div>
+      <div class="tech"><span class="tag">Technical detail</span>
+        <p>Severity bands drive alert thresholds and dashboard ordering; the 0–100 risk score weights severity,
+        exposure (public repo/branch), credential sensitivity and dark-web correlation hits. Dark-web correlation
+        matches file hashes and indicator values against imported intelligence (MISP/STIX/CSV) — correlation reasons
+        are stored as one-way digests; raw indicator values are never persisted alongside your data.</p>
+      </div>
+
+      <h3>Stage 4 — Notify</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>When something important is found, GitShield <strong>tells the right people immediately</strong> — by
+        email, Slack, Microsoft Teams, your SIEM (security monitoring system), or by opening a ticket in Jira /
+        ServiceNow. Critical findings also flash across every dashboard as a green popup, so nobody has to be
+        staring at a screen to know something happened.</p>
+      </div>
+      <div class="tech"><span class="tag">Technical detail</span>
+        <p>Channels: SMTP, Slack webhooks, Teams webhooks, generic SIEM webhooks (Splunk/Sentinel/Elastic/generic),
+        Jira and ServiceNow native ticket creation; severity-threshold configurable in Settings. New critical
+        findings raise <code>static/threat_popups.js</code> toasts on every dashboard (5-second auto-dismiss,
+        severity-framed). Alert rate limiting prevents floods (<code>ALERT_RATE_LIMIT_WINDOW_MINUTES</code>).</p>
+      </div>
+
+      <h3>Stage 5 — Respond</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>An analyst opens the finding, sees <strong>exactly which file, which line, which repo</strong>, decides
+        if it's real (or a false positive — one click), and drives the fix: rotate the key, delete the file, make
+        the repo private. GitShield tracks the clocks: <strong>how long until someone looked at it</strong> (MTTD)
+        and <strong>how long until it was fixed</strong> (MTTR). Incidents that affect more than one finding are
+        grouped into <strong>campaigns</strong> with assigned owners.</p>
+      </div>
+      <div class="tech"><span class="tag">Technical detail</span>
+        <p>Findings workflow: filter → triage → remediate → verify, with bulk actions; statuses
+        (open / triaged / false_positive / remediated); allowlisting by rule/path/evidence; automated remediation
+        actions module; on-call rotations + escalation; SLA breach reports; incident campaigns; post-incident
+        reviews capture timeline, root cause and follow-ups against the same evidence trail.</p>
+      </div>
+
+      <h3>Stage 6 — Prove</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>Every action — who looked, who changed what, when — is written to a <strong>tamper-evident log</strong>
+        that can't be secretly edited or deleted. When auditors ask "how do you know your leaks were handled?",
+        the answer is a verifiable trail, plus exportable reports for GDPR, SOC2 and HIPAA.</p>
+      </div>
+      <div class="tech"><span class="tag">Technical detail</span>
+        <p>The audit ledger hash-chains every entry (SHA-256 of payload + previous entry hash, optional HMAC) —
+        rewriting history breaks the chain; <code>/api/evidence/ledger/verify</code> re-computes and reports
+        tampering. Evidence is minimized: redacted values + raw-evidence digests only (secrets are never persisted).
+        Exports: JSON / CSV / SARIF 2.1.0 (uploads straight into GitHub code scanning); compliance packs generate
+        GDPR/SOC2/HIPAA reports + evidence ZIPs.</p>
+      </div>
+    </section>
+
+    <!-- ============ 04 SETUP ============ -->
+    <section class="block" id="setup">
+      <h2><span class="sec-num">04</span>Setup, Step by Step</h2>
+      <p class="sec-lede">From zero to a running, monitoring GitShield. Non-technical readers: this is the checklist to hand your IT team.</p>
+
+      <div class="plain">
+        <span class="tag">In plain language — the 5 steps</span>
+        <ol>
+          <li><strong>Install Python</strong> on a server (version 3.11 or newer).</li>
+          <li><strong>Create a GitHub token</strong> (a password for the GitHub API) and decide which employee accounts to approve for monitoring.</li>
+          <li><strong>Fill in a settings file</strong> (<code>.env</code>) — token, database location, alert channels.</li>
+          <li><strong>Start the server</strong> — one command; the dashboard appears at <code>http://127.0.0.1:8080</code>.</li>
+          <li><strong>Approve accounts and run the first scan</strong> — findings start flowing into the dashboard within minutes.</li>
+        </ol>
+        <p>Prefer containers? Docker Compose, Kubernetes and Helm manifests ship in the repository — your DevOps team can deploy it the same way as any other service.</p>
+      </div>
+
+      <div class="tech">
+        <span class="tag">Technical detail — commands</span>
+        <pre><code># 1. Prerequisites: Python 3.11+, git
+# 2. Get the code and set up the environment
+git clone https://github.com/bhabex0/GitShield.git
+cd "Git Shield"
+python -m venv .venv
+.venv\Scripts\Activate.ps1        # Windows PowerShell
+# source .venv/bin/activate       # Linux/macOS
+pip install -r requirements.txt
+
+# 3. Configure environment
+copy .env.example .env            # then edit: GITHUB_TOKEN, DATABASE_URL,
+                                  # SMTP_*/SLACK_WEBHOOK_URL/TEAMS_WEBHOOK_URL,
+                                  # SIEM_ENDPOINT, JIRA_*/SERVICENOW_*
+# 4. Initialize the database and start
+python -m src.main --init-db
+python -m src.main --demo         # smoke test with sample data (no token needed)
+python run_dashboard.py           # dashboard on http://127.0.0.1:8080
+#    (DASHBOARD_HOST/PORT env vars; loopback by default - terminate TLS and set
+#     real RBAC tokens before exposing beyond localhost)
+
+# 5. Approve monitored users (dashboard → Monitored Users, or CSV import), then:
+python -m src.main --scan         # real scan of approved public repos
+python -m src.main --correlate-dark-web   # optional: correlate with imported TI
+
+# Containers / orchestration
+docker compose up -d
+helm install gitshield ./helm     # or: kubectl apply -f k8s/</code></pre>
+        <p>Key config surfaces: <code>.env</code> (secrets/infra), <code>src/config.yaml</code> from
+        <code>config.example.yaml</code> (monitoring.users, detection rules, entropy_threshold: 3.5,
+        auto_correlate, correlation_on_scan). Security knobs: <code>TOKEN_EXPIRY_SECONDS</code>,
+        <code>RATE_LIMIT_MAX</code>/<code>RATE_LIMIT_WINDOW</code>, <code>GITSHIELD_SCAN_ROOT</code>
+        (filesystem confinement), <code>GITSHIELD_VERIFICATION_HOSTS</code> (SSRF allowlist),
+        <code>GITHUB_WEBHOOK_SECRET</code> (HMAC-verified inbound webhooks).</p>
+      </div>
+
+      <div class="callout good"><b>🔒 Consent-first, always</b>
+        GitShield only ever scans <strong>explicitly approved accounts</strong> and only their <strong>public</strong>
+        repositories. There is no way to "accidentally" monitor someone — approval is a deliberate action by an admin
+        or the account owner, and every approval is recorded in the audit trail.
+      </div>
+    </section>
+
+    <!-- ============ 05 FINDING ============ -->
+    <section class="block" id="finding">
+      <h2><span class="sec-num">05</span>The Life of a Finding</h2>
+      <p class="sec-lede">What happens between "a secret appears" and "the case is closed — with proof".</p>
+
+      <div class="plain">
+        <span class="tag">In plain language — the journey</span>
+        <ol>
+          <li><strong> spotted:</strong> a scan (or a live webhook) sees a new file containing something suspicious.</li>
+          <li><strong>Recorded:</strong> GitShield creates a <em>finding</em> — which repo, which file, which line, what kind of secret, when.</li>
+          <li><strong>Deduplicated:</strong> the same secret in the same place is never reported twice — a digital fingerprint (hash) makes sure.</li>
+          <li><strong>Scored:</strong> severity + 0–100 risk score decide the urgency and which alert channels fire.</li>
+          <li><strong>Triaged:</strong> an analyst confirms it's real, marks it a false positive, or sees it's already fixed.</li>
+          <li><strong>Remediated:</strong> the fix is driven — rotate the credential, remove the file, restrict access — with the SLA clock running.</li>
+          <li><strong>Verified &amp; logged:</strong> the resolution is confirmed and every step is written to the tamper-evident audit trail.</li>
+        </ol>
+      </div>
+
+      <div class="tech">
+        <span class="tag">Technical detail</span>
+        <p>Detection → fingerprint (SHA-256 of normalized secret+location) → dedup against existing findings →
+        risk scoring → routing by severity threshold → analyst queue (<code>GET /api/findings</code> with
+        severity/status/search filters, pagination) → triage (<code>POST /api/findings/{id}/triage</code>) →
+        remediation actions → verification → audit entry (actor, action, target, before/after). Bulk triage and
+        allowlisting (<code>/api/allowlist</code>: rule/path/evidence scoping) suppress known false positives
+        without blinding the detectors. MTTD = first-triage − detection; MTTR = remediation − first-triage;
+        breach reports at <code>/api/sla/report</code>. Multi-finding events roll up into incident campaigns
+        (<code>/api/incidents</code>) with owners, phases and post-incident reviews.</p>
+      </div>
+
+      <div class="callout warn"><b>⚠ False positives are first-class</b>
+        Not every match is a real secret (test fixtures, examples, already-revoked keys). GitShield makes marking a
+        finding a false positive a <strong>one-click, allowlisted action</strong> — so the detectors stay sharp
+        without generating alert fatigue. Every suppression is itself audited.
+      </div>
+    </section>
+
+    <!-- ============ 06 SEVERITY ============ -->
+    <section class="block" id="severity">
+      <h2><span class="sec-num">06</span>Severity &amp; Risk Score — How Priorities Are Decided</h2>
+      <p class="sec-lede">Two numbers answer "should I panic?" — one label, one score.</p>
+
+      <div class="plain">
+        <span class="tag">In plain language</span>
+        <p><strong>Severity is the traffic light:</strong></p>
+        <ul>
+          <li><span class="sev sev-critical">CRITICAL</span> &nbsp;Act now — a live production key or customer data is exposed.</li>
+          <li><span class="sev sev-high">HIGH</span> &nbsp;Fix today — sensitive but limited exposure.</li>
+          <li><span class="sev sev-medium">MEDIUM</span> &nbsp;Fix this week — internal or low-sensitivity material.</li>
+          <li><span class="sev sev-low">LOW</span> &nbsp;Fix when convenient — minor or already-mitigated.</li>
+        </ul>
+        <p><strong>The risk score (0–100) is the single number</strong> that combines: how sensitive the secret is,
+        how widely exposed it is, and whether threat intelligence shows it already circulating. 90+ means drop
+        everything. Scores order your work queue automatically — no debate about what's worst.</p>
+      </div>
+
+      <div class="tech">
+        <span class="tag">Technical detail</span>
+        <p><code>src/scanner/risk_scorer.py</code> weights: severity band, exposure surface (public repo + default
+        branch vs fork/archive), credential sensitivity (cloud admin keys &gt; scoped tokens &gt; generic passwords),
+        and dark-web correlation hits (a finding whose hash appears in imported intelligence escalates). Scores are
+        stored per finding, recomputed on state change, and surface in the dashboard heatmap, SLA reports and
+        campaign views. Alert thresholds per severity are configurable in Settings.</p>
+      </div>
+    </section>
+
+    <!-- ============ 07 PROTECT ============ -->
+    <section class="block" id="protect">
+      <h2><span class="sec-num">07</span>How GitShield Protects Your Data from Attackers</h2>
+      <p class="sec-lede">Four lines of defense — prevent, detect, respond, prove — plus real external threat intelligence.</p>
+
+      <div class="grid c2">
+        <div class="card"><span class="ico">🛡</span><h4>1 · PREVENT — stop leaks before they publish</h4>
+          <p><strong>Push protection</strong> runs the same detection engines as a pre-commit / pre-push gate in
+          developers' machines and CI. A commit containing a live secret is <em>blocked before it ever reaches
+          GitHub</em>. This is the only line that prevents instead of detects.</p></div>
+        <div class="card"><span class="ico">🔍</span><h4>2 · DETECT — four engines, one verdict</h4>
+          <p>Known-pattern regex + high-entropy analysis + ML classification + contextual decoding. Custom rules
+          add your organization's own secret shapes — with ReDoS protection so a badly-written rule can't hang
+          the scanner.</p></div>
+        <div class="card"><span class="ico">⚡</span><h4>3 · RESPOND — minutes, not days</h4>
+          <p>Severity-routed alerts (email/Slack/Teams/SIEM/Jira/ServiceNow), dashboard popups for criticals,
+          on-call rotations, SLA clocks (MTTD/MTTR), automated remediation workflows and incident campaigns with
+          assigned owners.</p></div>
+        <div class="card"><span class="ico">📜</span><h4>4 · PROVE — tamper-evident everything</h4>
+          <p>Hash-chained audit ledger (each entry seals the previous one), verifiable evidence chain, redacted
+          evidence with one-way digests, SARIF/JSON/CSV exports and GDPR/SOC2/HIPAA packs. Attackers can't rewrite
+          history; auditors can verify it.</p></div>
+      </div>
+
+      <h3>Real external threat intelligence (never simulated)</h3>
+      <div class="plain"><span class="tag">In plain language</span>
+        <p>GitShield also watches the <strong>wider threat landscape</strong> using real, public, legal sources —
+        and it never makes anything up:</p>
+        <ul>
+          <li><strong>CISA KEV</strong> — the US government's catalog of vulnerabilities <em>already being exploited</em> in the wild. If a leak touches a KEV-listed product, you know it's urgent.</li>
+          <li><strong>abuse.ch Feodo Tracker</strong> — a live blocklist of known botnet command-and-control servers. Correlating your indicators against it tells you if something in your environment is already talking to criminals' infrastructure.</li>
+          <li><strong>Dark-web correlation</strong> — intelligence you import from approved providers (MISP/STIX/CSV) is matched against your findings. No approved feed configured? GitShield honestly says "unavailable" — it never fakes a crawl.</li>
+          <li><strong>Global Threat Map</strong> (<code>/threat-map</code>) — the picture above, live: real actor origins, real exploited CVEs, real C2 servers, your real incidents — all source-tagged, nothing invented.</li>
+        </ul>
+      </div>
+
+      <div class="tech">
+        <span class="tag">Technical detail</span>
+        <p><strong>Platform hardening (2026-12 audit):</strong> fail-closed bearer auth (anonymous AND demo tokens
+        rejected when <code>DEMO_MODE=false</code>; <code>hmac.compare_digest</code> comparisons; 30-day token
+        expiry, rotatable via Super Admin); RBAC + per-user feature grants; global rate-limit middleware;
+        filesystem confinement (<code>GITSHIELD_SCAN_ROOT</code> + path guards on every repo-path endpoint);
+        SSRF allowlist for credential verification; HMAC-SHA256-verified GitHub webhook receiver (503 when
+        unconfigured); security headers (CSP, HSTS, X-Frame-Options, nosniff, referrer-policy, permissions-policy);
+        no CORS surface, no cookies. <strong>Feed pipeline:</strong> <code>src/dashboard/threat_feed.py</code> —
+        server-side fetch, 4 MB streaming cap, TTL caches (KEV 6 h, Feodo 15 min), stale-on-error fallback,
+        honest <code>ok/stale/unavailable</code> statuses; <code>GET /api/threat-feed/external</code> is
+        role-gated and runs in the threadpool. <strong>Custom rules:</strong> nested-quantifier pre-screen +
+        isolated child process with hard timeout (ReDoS).</p>
+      </div>
+
+      <div class="callout danger"><b>🚫 The honesty contract</b>
+        GitShield never shows fake attacks, invented events or simulated data as real. If a feed is down it says
+        so; if no intelligence is imported it shows import guidance. Dashboards, the threat map and gsAI all
+        operate under the same rule: <strong>real data or an honest "no data"</strong>.
+      </div>
+    </section>
+
+    <!-- ============ 08 DASHBOARDS ============ -->
+    <section class="block" id="dashboards">
+      <h2><span class="sec-num">08</span>Dashboards: Who Uses What</h2>
+      <p class="sec-lede">One platform, a workspace per role — everyone sees what they need, nothing they shouldn't.</p>
+
+      <table>
+        <tr><th>Workspace</th><th>For whom</th><th>What it's for</th></tr>
+        <tr><td>IRM Dashboard</td><td>Managers &amp; risk owners</td><td>Executive view: risk posture, SLA health, campaign status, compliance readiness.</td></tr>
+        <tr><td>Analyst Dashboard</td><td>Security analysts</td><td>The working queue: triage findings, investigate evidence, drive remediation, run scans.</td></tr>
+        <tr><td>Viewer Dashboard</td><td>Stakeholders, auditors</td><td>Read-only visibility — see status and reports without being able to change anything.</td></tr>
+        <tr><td>Super Admin</td><td>IT administrators</td><td>Control plane: users, roles, feature grants, token rotation, service registry, workspace hub.</td></tr>
+        <tr><td>Monitor Workspace</td><td>SOC / NOC walls</td><td>26-module compact workspace: live findings, dark web, incidents, SLA, NHI, observability.</td></tr>
+        <tr><td>Global Threat Map</td><td>Everyone</td><td>Situational awareness: real actor origins, CISA KEV, live C2 blocklist, your incidents — source-tagged.</td></tr>
+        <tr><td>gsAI Assistant</td><td>Everyone</td><td>Floating assistant (Ctrl+Shift+A): instant platform-knowledge answers + live-data Q&amp;A from your real database.</td></tr>
+      </table>
+
+      <div class="tech">
+        <span class="tag">Technical detail</span>
+        <p>Routes: <code>/IRM-dashboard</code>, <code>/Analyst-dashboard</code>, <code>/viewer-dashboard</code>,
+        <code>/super-admin-dashboard</code>, <code>/monitor</code> (26 sequenced modules served from the nested
+        tree), <code>/threat-map</code> (also at <code>monitor.localhost:8080</code>), gsAI on every dashboard.
+        Role gates: Viewer (read), Analyst (triage/actions), Admin (settings), Super Admin (users/roles/features/
+        tokens). API identities (<code>api-service-token</code>, <code>Role.API</code>) are read-only integrations,
+        not superusers. Feature flags per user via <code>/api/rbac/features</code>; sensitive actions are
+        audit-logged with actor attribution.</p>
+      </div>
+    </section>
+
+    <!-- ============ 09 TECHNICAL ============ -->
+    <section class="block" id="technical">
+      <h2><span class="sec-num">09</span>Technical Architecture &amp; Deployment</h2>
+      <p class="sec-lede">For engineers: the shape of the system, its surfaces, and how to run it in production.</p>
+
+      <div class="plain"><span class="tag">One-liner for skimmers</span>
+        <p>A self-contained Python service: scanner pipeline in, SQLite/PostgreSQL + audit ledger in the middle,
+        role-gated REST API out, served to five dashboard surfaces — deployable as a plain process, a container,
+        or a Kubernetes workload.</p>
+      </div>
+
+      <h3>Data flow</h3>
+      <pre><code>GitHub REST API (public repos, approved accounts only)
+   │  rate-limit backoff, quota-aware pausing
+   ▼
+Scanner pipeline  (src/scanner/, ~90 modules)
+   │  snapshot diff (SHA-256) → regex → entropy → ML → contextual
+   ▼
+Findings store  (SQLite / PostgreSQL)  +  append-only hash-chained audit ledger
+   │  risk scoring · dedup · dark-web correlation (one-way digests)
+   ▼
+FastAPI (~450 role-gated routes, bearer RBAC, rate limiting, CSP/HSTS)
+   │
+   ├─▶ Dashboards (vanilla JS + React)  ·  gsAI assistant  ·  threat popups
+   ├─▶ Alerting: SMTP / Slack / Teams / SIEM / Jira / ServiceNow
+   ├─▶ Exports: JSON · CSV · SARIF 2.1.0 · GDPR/SOC2/HIPAA packs
+   ├─▶ External intel: CISA KEV + Feodo C2 (threat_feed.py, TTL-cached)
+   └─▶ Clients: React Native mobile app · browser extension</code></pre>
+
+      <h3>Repository layout</h3>
+      <pre><code>src/            core: scanner, dashboard (API + static UI), integrations, rbac
+security-audit-service/   detection engine (patterns, custom rules, ML)
+scripts/        operational scripts + doc generators (PDF companions)
+tests/          pytest suite (196 tests)
+k8s/ helm/      Kubernetes manifests + Helm chart
+Dockerfile      container build        docker-compose.yml  one-command stack
+frontend/       React 18 / Vite / TS admin surface
+mobile/         React Native / Expo app
+browser-extension/  Chrome / Firefox / Edge extension
+docs/           architecture, roadmap, runbook, dark-web policy</code></pre>
+
+      <h3>Operations essentials</h3>
+      <ul>
+        <li><strong>Health &amp; version:</strong> <code>GET /api/health</code>, <code>GET /api/version</code> (public, no secrets).</li>
+        <li><strong>Tests:</strong> <code>python -m pytest tests -q</code> — run from the <code>Git Shield</code> directory.</li>
+        <li><strong>Production checklist:</strong> real RBAC tokens via env/RBAC store (never demo tokens), TLS termination in front of the loopback bind, <code>GITHUB_WEBHOOK_SECRET</code> set for inbound webhooks, database backups, <code>TOKEN_EXPIRY_SECONDS</code> tuned to policy.</li>
+        <li><strong>Observability:</strong> access-log middleware, <code>/api/metrics</code>, <code>/api/devops/status</code>, append-only audit trail.</li>
+      </ul>
+    </section>
+
+    <!-- ============ 10 GLOSSARY ============ -->
+    <section class="block" id="glossary">
+      <h2><span class="sec-num">10</span>Plain-Language Glossary</h2>
+      <p class="sec-lede">Every term this guide uses — explained without jargon.</p>
+      <table>
+        <tr><th>Term</th><th>What it means</th></tr>
+        <tr><td>Secret</td><td>Any credential that unlocks something: passwords, API keys, tokens, private keys, connection strings.</td></tr>
+        <tr><td>API key / token</td><td>A string of letters and numbers that lets a program prove who it is — like a keycard for software.</td></tr>
+        <tr><td>Leak</td><td>A secret or sensitive file that became visible somewhere it shouldn't be — usually a public repository.</td></tr>
+        <tr><td>Entropy</td><td>A randomness measure. Real secrets look scrambled; English text doesn't. High randomness = probably a secret.</td></tr>
+        <tr><td>Regex pattern</td><td>A template describing the "shape" of a known secret (e.g., AWS keys start with AKIA and are 20 characters).</td></tr>
+        <tr><td>CVE</td><td>A public ID for a known software vulnerability, like a recall number for buggy code.</td></tr>
+        <tr><td>KEV (CISA)</td><td>The US government's list of vulnerabilities that are <em>actually being attacked right now</em> — the urgent subset of CVEs.</td></tr>
+        <tr><td>C2 / botnet</td><td>Command-&amp;-control servers that criminals use to remote-control infected machines. Feodo tracks them; GitShield correlates against the list.</td></tr>
+        <tr><td>IOC</td><td>Indicator of Compromise — a detectable trace of an attack: a malicious IP, domain, or file hash.</td></tr>
+        <tr><td>MISP / STIX / CSV</td><td>Standard formats for sharing threat intelligence between security tools. GitShield imports all three.</td></tr>
+        <tr><td>MITRE ATT&amp;CK</td><td>A public catalog of attacker techniques — the "move dictionary" security teams use to describe how attacks unfold.</td></tr>
+        <tr><td>SARIF</td><td>A standard file format for security findings — lets GitShield upload results straight into GitHub code scanning.</td></tr>
+        <tr><td>SLA / MTTD / MTTR</td><td>Service-level agreements and their clocks: how fast leaks are <em>detected→triaged</em> (MTTD) and <em>triaged→fixed</em> (MTTR).</td></tr>
+        <tr><td>RBAC</td><td>Role-Based Access Control — everyone gets only the permissions their role needs (viewer, analyst, admin…).</td></tr>
+        <tr><td>Hash / SHA-256</td><td>A digital fingerprint of data. Identical data → identical fingerprint; you can verify integrity without exposing the content.</td></tr>
+        <tr><td>Deduplication</td><td>Never reporting the same leak twice — fingerprints make sure.</td></tr>
+        <tr><td>Webhook</td><td>An automatic message one system sends another the moment something happens (GitHub pings GitShield on every push).</td></tr>
+        <tr><td>Push protection</td><td>A checkpoint that blocks commits containing secrets <em>before</em> they can be published.</td></tr>
+        <tr><td>Dark web</td><td>Criminal marketplaces and paste sites. GitShield works only with legally imported, approved intelligence — never crawls anything illicit.</td></tr>
+        <tr><td>False positive</td><td>A "leak" that isn't really one (a test key, a documented example). Marked with one click and allowlisted.</td></tr>
+        <tr><td>Triage</td><td>The first human look: is this real, how bad, who fixes it.</td></tr>
+        <tr><td>Remediation</td><td>Fixing the leak: rotating the credential, removing the file, restricting access.</td></tr>
+        <tr><td>Audit trail</td><td>The tamper-evident record of every action — hash-chained so edits are detectable.</td></tr>
+      </table>
+    </section>
+
+    <!-- ============ 11 FAQ ============ -->
+    <section class="block" id="faq">
+      <h2><span class="sec-num">11</span>Frequently Asked Questions</h2>
+
+      <h3>Can GitShield see private repositories or unapproved accounts?</h3>
+      <div class="plain"><span class="tag">Answer</span><p><strong>No.</strong> Only the <em>public</em> repositories of accounts that were <em>explicitly approved</em> for monitoring. There is no background discovery of other people's accounts — approval is deliberate, recorded, and reversible at any time (offboarding).</p></div>
+
+      <h3>Is employee data safe with GitShield?</h3>
+      <div class="plain"><span class="tag">Answer</span><p><strong>Yes — by construction.</strong> GitShield is self-hosted (your data never leaves your infrastructure), applies data minimization (evidence is redacted; secrets are stored as one-way digests, never in plaintext), and monitors only public content with explicit consent.</p></div>
+
+      <h3>Can it stop a leak before it goes public?</h3>
+      <div class="plain"><span class="tag">Answer</span><p><strong>Yes — that's push protection.</strong> The same detection engines run as a pre-commit/pre-push gate on developer machines and in CI, so a commit containing a live secret is blocked before it reaches GitHub. Detection-after-publish is the second line; prevention is the first.</p></div>
+
+      <h3>What does it cost?</h3>
+      <div class="plain"><span class="tag">Answer</span><p><strong>Nothing — it's MIT-licensed open source.</strong> You pay only for the server it runs on (a small VM is enough for most teams) and your own GitHub API usage (free tier covers typical monitoring volumes).</p></div>
+
+      <h3>Does GitShield ever show fake or simulated attacks?</h3>
+      <div class="plain"><span class="tag">Answer</span><p><strong>Never — it's a contractual rule of the product.</strong> Every surface (dashboards, threat map, live feed, gsAI) plots real data only: CISA KEV, the Feodo C2 blocklist, your findings and your imported intelligence. If a source is unavailable, the UI says so honestly. The only "demo" content (like the video storyboard) is explicitly labeled as illustrative.</p></div>
+
+      <h3>What happens when a detection is a false positive?</h3>
+      <div class="plain"><span class="tag">Answer</span><p>One click: <em>Mark False Positive + Allowlist</em>. The finding is closed, the rule/path/evidence combination is suppressed for the future, and the suppression itself is audited. Detectors stay sharp; analysts stay sane.</p></div>
+
+      <h3>How fast are alerts?</h3>
+      <div class="plain"><span class="tag">Answer</span><p>As fast as your scan/webhook cadence: scheduled scans, on-demand scans, and real-time GitHub webhooks (every push can trigger an immediate check). Critical findings additionally flash on every dashboard within seconds of being recorded.</p></div>
+
+      <h3>Which secrets can it find?</h3>
+      <div class="plain"><span class="tag">Answer</span><p>50+ built-in pattern families (AWS, GitHub, GitLab, Slack, Stripe, Google, Azure, private keys, connection strings, JWTs…), plus high-entropy randomness even without a known shape, plus your own custom rules for organization-specific secrets.</p></div>
+    </section>
+
+    <!-- ============ 12 NEXT ============ -->
+    <section class="block" id="next">
+      <h2><span class="sec-num">12</span>Next Steps &amp; Links</h2>
+      <div class="grid c2">
+        <div class="card"><span class="ico">🎬</span><h4>Video walkthrough</h4><p><a href="/gsai-demo">/gsai-demo</a> — 10-scene animated tutorial with step-by-step sequences (and its own printable PDF).</p></div>
+        <div class="card"><span class="ico">🧭</span><h4>Installation guide</h4><p><a href="/installation-guide">/installation-guide</a> — the detailed install reference for your IT team.</p></div>
+        <div class="card"><span class="ico">📖</span><h4>Implementation guide</h4><p><a href="/guide">/guide</a> — detection rules, alerting, dark-web workflow, enterprise features, API reference.</p></div>
+        <div class="card"><span class="ico">🗺</span><h4>Global Threat Map</h4><p><a href="/threat-map">/threat-map</a> — live real-intelligence map + attack &amp; incident feed.</p></div>
+        <div class="card"><span class="ico">⬇</span><h4>This guide as PDF</h4><p><a href="/static/gitshield_tutorial.pdf">Download the PDF</a> — same content, printable, for distribution and offline reading.</p></div>
+        <div class="card"><span class="ico">💻</span><h4>Source code</h4><p><a href="https://github.com/bhabex0/GitShield" target="_blank" rel="noopener">github.com/bhabex0/GitShield</a> — MIT licensed. Read it, audit it, contribute.</p></div>
+      </div>
+
+      <footer class="doc-foot">
+        <p>GitShield Full Tutorial Guide · v0.2.0 · Generated 2026-12-28 · Developed by Bhabesh Kumar Das (BKD).</p>
+        <p>This document is product documentation. It describes real, shipped functionality; where examples are
+        illustrative they are labeled as such. GitShield's live surfaces report real data only — never simulated attacks.</p>
+      </footer>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* ---------- Audience toggle: Simple view hides every technical block ---------- */
+  var btn = document.getElementById('viewToggle');
+  function applySimple(simple) {
+    document.body.classList.toggle('simple', simple);
+    if (btn) btn.textContent = simple ? '🔧 Switch to Full technical detail' : '👤 Switch to Simple view';
+    try { localStorage.setItem('gitshield-tutorial-simple', simple ? '1' : '0'); } catch (e) {}
+  }
+  if (btn) {
+    btn.addEventListener('click', function () { applySimple(!document.body.classList.contains('simple')); });
+    var saved = null;
+    try { saved = localStorage.getItem('gitshield-tutorial-simple'); } catch (e) {}
+    if (saved === '1') applySimple(true);
+  }
+
+  /* ---------- Active TOC highlighting ---------- */
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a.toc-link'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  if ('IntersectionObserver' in window && sections.length) {
+    var obs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) {
+          links.forEach(function (a) { a.classList.remove('active'); });
+          var link = links[sections.indexOf(en.target)];
+          if (link) link.classList.add('active');
+        }
+      });
+    }, { rootMargin: '-10% 0px -80% 0px' });
+    sections.forEach(function (s) { obs.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>

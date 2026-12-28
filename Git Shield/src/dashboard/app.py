@@ -382,13 +382,28 @@ async def user_guide_ui():
 @app.get("/threat-map.html", response_class=HTMLResponse)
 async def threat_map_ui():
     """GitShield Global Threat Map (FortiGuard-style): REAL threat-actor
-    origins from imported intelligence + live platform stats, plus a
-    clearly-labeled SIMULATED attack-arc layer (GitShield monitors GitHub
-    data leakage, not network traffic). Served at monitor.localhost too."""
+    origins from imported intelligence + live platform stats + the Live
+    Attack & Incident Feed (CISA KEV / Feodo C2 / internal sources, all
+    source-tagged). Real data only - no simulated layers (GitShield
+    monitors GitHub data leakage, not network traffic). Served at
+    monitor.localhost too."""
     page = STATIC_DIR / "threat_map.html"
     if page.exists():
         return FileResponse(page)
     return _serve_irm_dashboard()
+
+
+@app.get("/tutorial", response_class=HTMLResponse)
+@app.get("/tutorial.html", response_class=HTMLResponse)
+async def tutorial_ui():
+    """GitShield Full Tutorial Guide - complete platform explanation for
+    non-technical AND technical readers: how it works, setup, findings
+    workflow, and data protection. Printable PDF companion:
+    /static/gitshield_tutorial.pdf (scripts/generate_tutorial_pdf.py)."""
+    page = STATIC_DIR / "tutorial.html"
+    if page.exists():
+        return FileResponse(page)
+    return HTMLResponse("<h1>Tutorial not found</h1>", status_code=404)
 
 
 @app.get("/gsai-demo", response_class=HTMLResponse)
