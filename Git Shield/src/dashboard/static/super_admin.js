@@ -1166,7 +1166,8 @@
       { key: 'audit', label: 'Audit Log', icon: 'i-scroll-text', seq: '01', endpoint: '/api/audit?limit=100', kind: 'rows', desc: 'Immutable audit trail of analyst and automation actions.' },
       { key: 'evidence', label: 'Evidence & SBOM', icon: 'i-archive', seq: '02', endpoint: '/api/evidence/summary', kind: 'obj', desc: 'Compliance evidence packages and SBOM correlation.' },
       { key: 'compliance', label: 'Compliance', icon: 'i-badge-check', seq: '03', endpoint: null, kind: 'compliance', desc: 'Compliance report generation (GDPR / SOC2 / HIPAA).' },
-      { key: 'nhi', label: 'NHI Governance', icon: 'i-key', seq: '04', endpoint: '/api/nhi/summary', kind: 'obj', desc: 'Non-human identity governance for tokens, keys and service accounts.' }
+      { key: 'nhi', label: 'NHI Governance', icon: 'i-key', seq: '04', endpoint: '/api/nhi/summary', kind: 'obj', desc: 'Non-human identity governance for tokens, keys and service accounts.' },
+      { key: 'ipaccess', label: 'IP Access Control', icon: 'i-shield-alert', seq: '05', endpoint: '/api/security/ip-rules', kind: 'ipaccess', desc: 'Allow/blocklist enforcement for dashboard access - rules, mode and blocked-attempt history.' }
     ]
   };
   var SA_CURRENT = { monitor: 'dashboard', response: null, governance: null };
@@ -1286,6 +1287,7 @@
     if (!body) return;
     if (m.kind === 'compliance') { renderComplianceModule(uid); if (meta) meta.textContent = 'Generate a report on demand.'; return; }
     if (m.kind === 'action') { renderActionModule(uid, m); if (meta) meta.textContent = 'On-demand action.'; return; }
+    if (m.kind === 'ipaccess') { renderIpAccessModule(uid); if (meta) meta.textContent = 'IP allow/blocklist policy.'; return; }
     body.innerHTML = '<div class="empty">Loading…</div>';
     if (meta) meta.textContent = 'Loading…';
     api(m.endpoint).then(function (payload) {
@@ -1350,6 +1352,113 @@
     html += '</tbody></table></div>';
     if (rows.length > 50) html += '<div class="muted" style="padding:8px">Showing first 50 of ' + rows.length + ' rows.</div>';
     body.innerHTML = html;
+  }
+
+  // -- IP Access Control module (2026-12-28): Super Admin managed
+  // allow/blocklist rules + enforcement mode + blocked-attempt history.
+  // Loopback is always allowed by the backend (lockout safety).
+  function renderIpAccessModule(uid) {
+    var body = el('saBody-' + uid);
+    if (!body) return;
+    body.innerHTML = '<div class="empty">Loading…</div>';
+    Promise.all([
+      api('/api/security/ip-rules'),
+      api('/api/security/ip-blocks').catch(function () { return { blocks: [] }; })
+    ]).then(function (res) {
+      renderIpAccess(body, uid, res[0], (res[1] && res[1].blocks) || []);
+    }).catch(function (err) {
+      body.innerHTML = '<div class="empty">Could not load: ' + escapeHtml(err.message) + '</div>';
+    });
+  }
+
+  function renderIpAccess(body, uid, data, blocks) {
+    var mode = data.mode || 'blocklist';
+    var rules = data.rules || [];
+    var html = '';
+    // -- enforcement mode
+    html += '<div class="row-actions" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;align-items:center;">'
+      + '<span class="muted" style="font-size:12px;">Enforcement mode:</span>'
+      + '<select id="ipMode-' + uid + '" class="form-grid-input">'
+      + '<option value="blocklist"' + (mode === 'blocklist' ? ' selected' : '') + '>Blocklist — deny only (safe default)</option>'
+      + '<option value="allowlist"' + (mode === 'allowlist' ? ' selected' : '') + '>Allowlist — only listed IPs pass</option>'
+      + '</select>'
+      + '<button class="btn small" id="ipModeApply-' + uid + '" type="button">Apply mode</button>'
+      + '<span class="pill online" title="Emergency lockout safety: 127.0.0.1/::1 are never blocked">loopback always allowed</span></div>';
+    // -- add rule
+    html += '<div class="row-actions" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;align-items:center;">'
+      + '<input id="ipCidr-' + uid + '" class="form-grid-input" placeholder="IP or CIDR (e.g. 203.0.113.7 or 198.51.100.0/24)" style="min-width:250px;">'
+      + '<select id="ipRuleMode-' + uid + '" class="form-grid-input"><option value="deny">deny (block)</option><option value="allow">allow (whitelist)</option></select>'
+      + '<input id="ipReason-' + uid + '" class="form-grid-input" placeholder="Reason (optional)" style="min-width:170px;">'
+      + '<button class="btn small" id="ipAdd-' + uid + '" type="button">Add rule</button></div>';
+    // -- rules table
+    html += '<div class="table-wrap"><table><thead><tr><th>id</th><th>ip / cidr</th><th>mode</th><th>reason</th><th>created by</th><th>created</th><th></th></tr></thead><tbody>';
+    if (!rules.length) {
+      html += '<tr><td colspan="7" class="muted">No rules yet — blocklist mode with an empty list allows everyone (rate limiting still applies).</td></tr>';
+    }
+    rules.forEach(function (r) {
+      html += '<tr><td>' + escapeHtml(String(r.id)) + '</td>'
+        + '<td><code>' + escapeHtml(r.cidr) + '</code></td>'
+        + '<td>' + statusPill(r.mode === 'deny' ? 'disabled' : 'configured') + ' <span class="muted">' + escapeHtml(r.mode) + '</span></td>'
+        + '<td>' + escapeHtml(r.reason || '-') + '</td>'
+        + '<td>' + escapeHtml(r.created_by || '-') + '</td>'
+        + '<td class="muted">' + escapeHtml(String(r.created_at || '').slice(0, 19)) + '</td>'
+        + '<td><button class="btn small" data-ipdel="' + escapeHtml(String(r.id)) + '" data-uid="' + escapeHtml(uid) + '" type="button">Remove</button></td></tr>';
+    });
+    html += '</tbody></table></div>';
+    // -- recent blocked attempts (audit ledger)
+    html += '<h4 style="margin:16px 0 6px;font-size:12px;">Recent blocked attempts <span class="muted">(tamper-evident audit ledger)</span></h4>';
+    if (!blocks.length) {
+      html += '<div class="muted" style="font-size:12px;">No blocked attempts recorded.</div>';
+    } else {
+      html += '<div class="table-wrap"><table><thead><tr><th>time</th><th>ip</th><th>method</th><th>path</th><th>rule</th><th>reason</th></tr></thead><tbody>';
+      blocks.slice(0, 20).forEach(function (b) {
+        html += '<tr><td class="muted">' + escapeHtml(String(b.time || '').slice(0, 19)) + '</td>'
+          + '<td><code>' + escapeHtml(b.ip || '-') + '</code></td>'
+          + '<td>' + escapeHtml(b.method || '') + '</td>'
+          + '<td class="muted">' + escapeHtml(String(b.path || '').slice(0, 60)) + '</td>'
+          + '<td>' + escapeHtml(b.rule || 'policy') + '</td>'
+          + '<td class="muted">' + escapeHtml(b.reason || '') + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    if (data.trusted_proxies) {
+      html += '<div class="muted" style="margin-top:10px;font-size:11px;">Trusted proxies (X-Forwarded-For honoured only from these): <code>' + escapeHtml(data.trusted_proxies) + '</code></div>';
+    }
+    body.innerHTML = html;
+    // -- wire events
+    var applyBtn = el('ipModeApply-' + uid);
+    if (applyBtn) applyBtn.addEventListener('click', function () {
+      var m = (el('ipMode-' + uid) || {}).value || 'blocklist';
+      if (m === 'allowlist' && !confirm('Switch to ALLOWLIST mode? Every IP except listed ones and loopback will be blocked.')) return;
+      api('/api/security/ip-mode', { method: 'POST', body: { mode: m } })
+        .then(function () { renderIpAccessModule(uid); })
+        .catch(function (e) { alert('Mode change failed: ' + e.message); });
+    });
+    var addBtn = el('ipAdd-' + uid);
+    if (addBtn) addBtn.addEventListener('click', function () {
+      var cidrEl = el('ipCidr-' + uid);
+      var cidr = cidrEl ? cidrEl.value : '';
+      if (!String(cidr).trim()) { alert('Enter an IP or CIDR first.'); return; }
+      api('/api/security/ip-rules', {
+        method: 'POST',
+        body: {
+          cidr: String(cidr).trim(),
+          mode: (el('ipRuleMode-' + uid) || {}).value || 'deny',
+          reason: (el('ipReason-' + uid) || {}).value || ''
+        }
+      }).then(function () { renderIpAccessModule(uid); })
+        .catch(function (e) { alert('Add rule failed: ' + e.message); });
+    });
+    body.querySelectorAll('[data-ipdel]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-ipdel');
+        var u = btn.getAttribute('data-uid');
+        if (!confirm('Remove IP rule #' + id + '?')) return;
+        api('/api/security/ip-rules/' + id, { method: 'DELETE' })
+          .then(function () { renderIpAccessModule(u); })
+          .catch(function (e) { alert('Remove failed: ' + e.message); });
+      });
+    });
   }
 
   function renderObjCards(body, payload) {

@@ -97,6 +97,19 @@
     <code>.env</code> has never appeared in any commit on any branch (<code>git log --all -- "**/.env"</code> is empty); only <code>.env.example</code> placeholder templates are tracked.
   </div>
 
+  <h2><span class="ico">🌐</span>IP access control (allow/blocklist) <span style="font:600 9px var(--mono);color:var(--green);letter-spacing:.1em;">ADDED 2026-12-28</span></h2>
+  <p>Super Admin managed IP rules — managed in <strong>Super Admin → Governance → IP Access Control</strong>. Enforcement runs after the rate limiter and before routing:</p>
+  <ul>
+    <li><strong>Blocklist mode (default, safe):</strong> deny-listed IPs receive 403; every blocked attempt is recorded in the tamper-evident audit ledger (<code>ip_blocked</code>) and visible in the UI</li>
+    <li><strong>Allowlist mode (explicit opt-in):</strong> only allow-listed IPs pass</li>
+    <li><strong>Loopback (127.0.0.0/8, ::1) is ALWAYS allowed</strong> — emergency lockout safety; console/SSH recovery is never locked out</li>
+    <li><strong>Emergency kill-switch:</strong> <code>GITSHIELD_IP_ACCESS_DISABLED=true</code> bypasses enforcement entirely</li>
+    <li><strong>Trusted proxies:</strong> <code>X-Forwarded-For</code> is honoured ONLY from peers listed in <code>GITSHIELD_TRUSTED_PROXIES</code> — direct clients cannot spoof their address via the header</li>
+    <li><strong>Failure policy:</strong> blocklist fails open on internal store errors (availability); allowlist fails closed when the rule store is unavailable (loopback remains reachable for recovery)</li>
+    <li><strong>Rules:</strong> single IPs or CIDRs, allow/deny, optional reason, creator + timestamp — every change audited (<code>ip_rule_added</code> / <code>ip_rule_removed</code> / <code>ip_mode_changed</code>)</li>
+  </ul>
+  <p>API (Super Admin only): <code>GET/POST /api/security/ip-rules</code> · <code>DELETE /api/security/ip-rules/{id}</code> · <code>POST /api/security/ip-mode</code> · <code>GET /api/security/ip-blocks</code></p>
+
   <h2><span class="ico">🛡</span>Defense layers (already active)</h2>
   <ol>
     <li><strong><code>.gitignore</code></strong> — <code>*.env</code>, <code>data/</code>, <code>.venv/</code>, caches</li>

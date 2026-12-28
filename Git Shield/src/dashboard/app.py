@@ -263,11 +263,16 @@ async def security_headers_middleware(request, call_next):
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     return response
 
-# Register the rate limiter and CSRF middleware (review item C12: both existed
-# but were never attached - there was no rate limiting and the CSRF logic was
-# dead code). Registered last so they wrap everything: request order is
-# rate-limit -> CSRF -> security-headers -> access-log -> routes -> feature-gate.
+# Register the rate limiter, IP access control and CSRF middleware (review
+# item C12: both existed but were never attached - there was no rate limiting
+# and the CSRF logic was dead code). Registered last so they wrap everything:
+# request order is rate-limit -> IP access -> CSRF -> security-headers ->
+# access-log -> routes -> feature-gate. IP access control (2026-12-28) closes
+# the allow/blocklist gap: Super Admin managed rules, loopback always allowed.
+from .ip_access import ip_access_middleware as _ip_access_middleware  # noqa: E402
+
 app.middleware("http")(csrf_protect_middleware)
+app.middleware("http")(_ip_access_middleware)
 app.middleware("http")(rate_limit_middleware)
 
 # ============================================================================
@@ -7195,3 +7200,10 @@ register_gateway(app)
 
 # Enterprise API: Custom Rules, Secret Scanning, Git History, Staged Files, Compliance, Download Tracking, Leak Attribution, Enterprise Secrets
 app.include_router(enterprise_router)
+
+# IP Access Control (2026-12-28): Super Admin managed allow/blocklist API.
+# The enforcement middleware is registered earlier in this module (between
+# the rate limiter and CSRF); these are the management routes.
+from .ip_access import register_ip_routes as _register_ip_routes  # noqa: E402
+
+_register_ip_routes(app, get_db_connection)

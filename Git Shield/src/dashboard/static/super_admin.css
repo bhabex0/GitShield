@@ -922,6 +922,22 @@ td .user-sub { font-size: 9.5px; color: var(--text-muted); font-family: var(--mo
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
+/* standalone inline inputs/selects (IP Access Control module etc.) */
+.form-grid-input {
+  background: var(--bg-input);
+  border: 1px solid var(--border-light);
+  border-radius: 7px;
+  color: var(--text-main);
+  font-size: 11.5px;
+  padding: 7px 9px;
+  font-family: var(--mono);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.form-grid-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
 .grant-head {
   display: flex;
   align-items: baseline;

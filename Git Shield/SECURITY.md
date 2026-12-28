@@ -16,6 +16,35 @@ Verified 2026-12-28: `.env` has never appeared in any commit on any branch
 (`git log --all -- "**/.env"` is empty); only `.env.example` templates are
 tracked.
 
+## IP access control (allow/blocklist) — added 2026-12-28
+
+Super Admin managed IP rules close the platform's former gap (rate
+limiting only). Enforcement middleware runs after the rate limiter and
+before routing:
+
+- **Blocklist mode (default, safe):** deny-listed IPs receive 403; every
+  blocked attempt is recorded in the tamper-evident audit ledger
+  (`ip_blocked` events, viewable in Super Admin → Governance → IP Access
+  Control)
+- **Allowlist mode (explicit opt-in, confirm dialog in UI):** only
+  allow-listed IPs pass
+- **Loopback (127.0.0.0/8, ::1) is ALWAYS allowed** — emergency lockout
+  safety; console/SSH recovery is never locked out
+- **Emergency kill-switch:** `GITSHIELD_IP_ACCESS_DISABLED=true` bypasses
+  enforcement entirely
+- **Trusted proxies:** `X-Forwarded-For` is honoured ONLY when the direct
+  peer is listed in `GITSHIELD_TRUSTED_PROXIES` (CIDRs) — direct clients
+  cannot spoof their address via the header
+- **Failure policy:** blocklist mode fails open on internal store errors
+  (availability); allowlist mode fails closed when the rule store is
+  completely unavailable (loopback remains reachable for recovery)
+- Rules: single IPs or CIDRs (`203.0.113.7`, `198.51.100.0/24`), allow or
+  deny, optional reason, creator + timestamp, all changes audited
+  (`ip_rule_added` / `ip_rule_removed` / `ip_mode_changed`)
+- API (Super Admin only): `GET/POST /api/security/ip-rules`,
+  `DELETE /api/security/ip-rules/{id}`, `POST /api/security/ip-mode`,
+  `GET /api/security/ip-blocks`
+
 ## Defense layers (already active)
 
 1. **`.gitignore`** — `*.env`, `data/`, `.venv/`, caches
