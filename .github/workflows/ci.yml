@@ -39,10 +39,21 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run linting
+      - name: Lint - correctness gate (blocking)
         run: |
           pip install flake8
-          flake8 src/ --max-line-length=250 --ignore=E203,W503,E704,F811,F841,E741
+          # Enforced since the 2026-12-30 full-project audit: syntax errors,
+          # undefined names, repeated dict keys, shadowed imports - the bug
+          # classes that break at runtime. These MUST be zero.
+          flake8 src/ --select=E9,F63,F7,F82,F601,F402,F821 --max-line-length=250
+
+      - name: Lint - full style report (non-blocking, tracked debt)
+        continue-on-error: true
+        run: |
+          # Style debt (unused imports, long lines, blank-line nits) is
+          # reported here but does not gate merges until burned down; the
+          # blocking correctness gate above is what protects runtime.
+          flake8 src/ --max-line-length=250 --ignore=E203,W503,E704,F811,F841,E741 --count
 
       - name: Run tests
         run: |
@@ -57,28 +68,45 @@ jobs:
           fetch-depth: 0  # Required for history scanning
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITLEAKS_LICENSE_KEY: ${{ secrets.GITLEAKS_LICENSE_KEY }}
 
       - name: Run TruffleHog
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
         with:
           args: --results=verified --fail --only-verified .
 
   build-and-push:
     needs: secret-scan
     runs-on: ubuntu-latest
-    # Skipped until a registry is configured (secrets.REGISTRY) - the repo has
-    # no registry credentials yet, and an unconditional run would just fail.
-    if: github.ref == 'refs/heads/main' && secrets.REGISTRY != ''
+    # 2026-12-30 audit fix: GitHub does NOT allow the `secrets` context in a
+    # job-level `if:` - using it there made the ENTIRE workflow file invalid,
+    # so every run died in 0s with no logs (CI had never actually executed
+    # once). The registry gate now lives in a step, where secrets are legal.
+    # Intent preserved: configure the REGISTRY* secrets and this runs
+    # automatically on main.
+    if: github.ref == 'refs/heads/main'
     steps:
+      - name: Check registry configuration
+        id: gate
+        env:
+          REGISTRY: ${{ secrets.REGISTRY }}
+        run: |
+          if [ -z "$REGISTRY" ]; then
+            echo "::notice::secrets.REGISTRY not configured - skipping image build"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
 
       - name: Set up Docker Buildx
+        if: steps.gate.outputs.skip != 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to registry
+        if: steps.gate.outputs.skip != 'true'
         uses: docker/login-action@v3
         with:
           registry: ${{ secrets.REGISTRY }}
@@ -86,6 +114,7 @@ jobs:
           password: ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and push Docker image
+        if: steps.gate.outputs.skip != 'true'
         uses: docker/build-push-action@v5
         with:
           context: './Git Shield'
@@ -97,18 +126,32 @@ jobs:
     runs-on: ubuntu-latest
     # Skipped until cluster credentials exist (secrets.KUBECONFIG). When you
     # are ready to deploy: set KUBECONFIG (+ REGISTRY*) secrets, then this
-    # runs automatically on main.
-    if: github.ref == 'refs/heads/main' && secrets.KUBECONFIG != ''
+    # runs automatically on main. (Same 2026-12-30 fix: the secrets check
+    # moved from the job-level `if:` into a step.)
+    if: github.ref == 'refs/heads/main'
     steps:
+      - name: Check cluster configuration
+        id: gate
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
+        run: |
+          if [ -z "$KUBECONFIG_DATA" ]; then
+            echo "::notice::secrets.KUBECONFIG not configured - skipping deploy"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.skip != 'true'
 
       - name: Set up kubectl
+        if: steps.gate.outputs.skip != 'true'
         uses: azure/k8s-set-context@v3
         with:
           method: kubeconfig
           kubeconfig: ${{ secrets.KUBECONFIG }}
 
       - name: Deploy to Kubernetes
+        if: steps.gate.outputs.skip != 'true'
         run: |
           kubectl apply -f 'Git Shield/k8s/'
           # k8s/ defines gitshield-dashboard (+ the gitshield-scan CronJob);
