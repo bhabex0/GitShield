@@ -345,22 +345,33 @@ async def upload_update(file: UploadFile = File(...),
                             detail="not a valid zip file - download the repo "
                                    "zip from GitHub (Code -> Download ZIP)")
     try:
-        names = zf.namelist()
-        # GitHub zips wrap everything in one top folder ("Repo-main/").
-        tops = {n.split("/")[0] for n in names if n and not n.startswith("/")}
-        root_prefix = ""
-        if len(tops) == 1:
-            cand = next(iter(tops))
-            if all(n == cand + "/" or n.startswith(cand + "/") for n in names):
-                root_prefix = cand + "/"
-        marker = root_prefix + "src/dashboard/app.py"
-        if marker not in names:
+        names = [n.replace("\\", "/") for n in zf.namelist()]
+        # Locate the project root INSIDE the zip via the marker file. This
+        # handles every real shape: a plain zip (root = ""), GitHub's
+        # wrapper folder ("GitShield-main/") AND the nested layout of this
+        # repo ("GitShield-main/Git Shield/" - the workspace root is the
+        # GitHub repo, the project lives in a subfolder). Exactly ONE
+        # candidate prefix is accepted; zero or several = honest refusal.
+        marker = "src/dashboard/app.py"
+        prefixes = set()
+        for nn in names:
+            if nn == marker or nn.endswith("/" + marker):
+                # keep the trailing slash: "GitShield-main/" style prefixes
+                prefixes.add("" if nn == marker else nn[: -len(marker)])
+        if len(prefixes) == 1:
+            root_prefix = next(iter(prefixes))
+        elif not prefixes:
             # (the finally clause below closes zf and removes the incoming
             # file - unlinking here would hit a Windows lock, WinError 32)
             raise HTTPException(
                 status_code=400,
-                detail="this zip is not a GitShield repo (missing "
+                detail="this zip is not a GitShield repo (no folder contains "
                        "src/dashboard/app.py) - refusing to stage it")
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="ambiguous zip: the GitShield marker appears under "
+                       "multiple folders - refusing to guess the project root")
 
         staging = _updates_dir() / f"staging_{ts}"
         staging.mkdir(parents=True, exist_ok=True)
@@ -370,6 +381,7 @@ async def upload_update(file: UploadFile = File(...),
         skipped_unsafe: List[str] = []
         skipped_symlink: List[str] = []
         skipped_junk: List[str] = []
+        skipped_outside_root: List[str] = []
         max_bytes = EXTRACT_MAX_MB * 1024 * 1024
         staging_real = staging.resolve()
         for member in zf.infolist():
@@ -378,12 +390,16 @@ async def upload_update(file: UploadFile = File(...),
             if extracted >= EXTRACT_MAX_FILES:
                 skipped_unsafe.append(member.filename + " (file count cap)")
                 continue
-            # Strip the GitHub wrapper folder ("Repo-main/") so staged paths
-            # match the live tree; members outside the wrapper keep their
-            # full name (and get rejected by _safe_member_name if they
-            # contain ".." or other escapes).
-            raw = member.filename
-            if root_prefix and raw.startswith(root_prefix):
+            # Strip the project root inside the zip (GitHub wrapper folder
+            # and/or the nested "Git Shield/" layout) so staged paths match
+            # the live tree. Members OUTSIDE the root (workspace-level files
+            # like .github/ or a root AGENTS.md in a full-repo zip) are
+            # skipped - an update only ever touches the project directory.
+            raw = member.filename.replace("\\", "/")
+            if root_prefix:
+                if not raw.startswith(root_prefix):
+                    skipped_outside_root.append(raw)
+                    continue
                 raw = raw[len(root_prefix):]
             rel = _safe_member_name(raw)
             if rel is None:
@@ -457,11 +473,13 @@ async def upload_update(file: UploadFile = File(...),
                 "skipped_protected": len(skipped_protected),
                 "skipped_unsafe": len(skipped_unsafe),
                 "skipped_symlink": len(skipped_symlink),
+                "skipped_outside_root": len(skipped_outside_root),
             },
             "changed": changed[:500], "added": added[:500],
             "deleted_reported": deleted_reported[:500],
             "skipped_protected_list": skipped_protected[:100],
             "skipped_unsafe_list": skipped_unsafe[:100],
+            "skipped_outside_root_list": skipped_outside_root[:100],
             "requirements_changed": requirements_changed,
             "policy": {
                 "deleted_files": "REPORTED ONLY - never removed (the user's "

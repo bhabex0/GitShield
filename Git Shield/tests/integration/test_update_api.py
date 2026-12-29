@@ -153,6 +153,54 @@ def test_upload_diff_classifies_every_file_honestly(env):
     assert not (root / "src" / "new_module.py").exists()
 
 
+def test_upload_nested_repo_layout_and_outside_root_skipped(env):
+    """The real GitHub zip of this repo nests the project under
+    'GitShield-main/Git Shield/' (workspace root = repo). Root detection
+    must find it, and workspace-level members (.github/, root AGENTS.md)
+    must be skipped - an update only touches the project directory."""
+    client, root = env
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("GitShield-main/Git Shield/src/a.py", "# v2\nVALUE = 2\n")
+        zf.writestr("GitShield-main/Git Shield/src/dashboard/app.py", "# marker\n")
+        zf.writestr("GitShield-main/Git Shield/requirements.txt", "fastapi==0.0.0\n")
+        # workspace-level members OUTSIDE the project root:
+        zf.writestr("GitShield-main/.github/workflows/ci.yml", "on: push\n")
+        zf.writestr("GitShield-main/AGENTS.md", "# workspace rules\n")
+    r = client.post("/api/system/update/upload",
+                    files={"file": ("nested.zip", buf.getvalue(), "application/zip")},
+                    headers=SA_HEADERS)
+    assert r.status_code == 200, r.text
+    diff = r.json()
+    assert diff["counts"]["changed"] == 1        # src/a.py v1 -> v2
+    assert diff["counts"]["skipped_outside_root"] == 2
+    assert any(p.endswith(".github/workflows/ci.yml")
+               for p in diff["skipped_outside_root_list"])
+    assert any(p.endswith("AGENTS.md") for p in diff["skipped_outside_root_list"])
+    # apply must NOT create workspace-level junk inside the project
+    staging = diff["staging_id"]
+    r2 = client.post("/api/system/update/apply",
+                     json={"staging_id": staging, "confirm": "APPLY"},
+                     headers=SA_HEADERS)
+    assert r2.status_code == 200
+    assert not (root / ".github").exists()
+    assert not (root / "AGENTS.md").exists()
+    assert (root / "src" / "a.py").read_text(encoding="utf-8").startswith("# v2")
+
+
+def test_upload_ambiguous_marker_rejected(env):
+    client, root = env
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("a/src/dashboard/app.py", "# marker\n")
+        zf.writestr("b/src/dashboard/app.py", "# marker\n")
+    r = client.post("/api/system/update/upload",
+                    files={"file": ("ambiguous.zip", buf.getvalue(), "application/zip")},
+                    headers=SA_HEADERS)
+    assert r.status_code == 400
+    assert "ambiguous" in r.json()["detail"]
+
+
 def test_upload_zip_slip_members_are_rejected(env):
     client, root = env
     # Escape attempts relative to the wrapper folder (a crafted zip can
