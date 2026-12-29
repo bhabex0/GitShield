@@ -1752,6 +1752,162 @@ def get_finding_detail(finding_id: int, current_user: dict = Depends(require_vie
         conn.close()
 
 
+# =============================================================================
+# MONITOR MAP OVERVIEW (2026-12-29): monitored accounts + REAL profile
+# locations for the Global Threat Map findings layer. The location chain is
+# fully real and fully labelled:
+#   GitHub profile "location" field (self-declared, via api.github.com,
+#   24h cache) -> geocoded via OpenStreetMap Nominatim (30d cache,
+#   1-req/s policy respected through caching).
+# Honest states: no profile location -> null (no pin, nothing invented);
+# geocode failure -> location string without coordinates (no pin).
+# =============================================================================
+
+_PROFILE_CACHE_DDL = """
+CREATE TABLE IF NOT EXISTS profile_geo_cache (
+    username TEXT PRIMARY KEY,
+    location TEXT,
+    lat REAL,
+    lon REAL,
+    geocoded_at TEXT,
+    profile_fetched_at TEXT
+);
+"""
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _ts_stale(ts: Any, hours: float) -> bool:
+    try:
+        t = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - t).total_seconds() > hours * 3600
+    except (TypeError, ValueError):
+        return True
+
+
+def _profile_location_for(conn, username: str) -> dict:
+    """Cached real profile location + geocode for one account. Never guesses."""
+    import requests
+
+    conn.execute(_PROFILE_CACHE_DDL)
+    conn.commit()
+    row = conn.execute(
+        "SELECT location, lat, lon, geocoded_at, profile_fetched_at "
+        "FROM profile_geo_cache WHERE username=?", (username,)).fetchone()
+    cached = dict(row) if row is not None else {}
+
+    # 1) GitHub profile location (24h cache; unreachable/rate-limited keeps
+    #    the previous cached value - reported honestly, never fabricated)
+    location = cached.get("location")
+    if not cached.get("location") or _ts_stale(cached.get("profile_fetched_at"), 24):
+        try:
+            headers = {"User-Agent": "GitShield-monitor/0.2 (defensive security tool)",
+                       "Accept": "application/vnd.github+json"}
+            token = os.getenv("GITHUB_TOKEN", "").strip()
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
+            resp = requests.get(f"https://api.github.com/users/{username}",
+                                headers=headers, timeout=(5, 10))
+            if resp.status_code == 200:
+                location = str(resp.json().get("location") or "").strip() or None
+                conn.execute(
+                    """INSERT INTO profile_geo_cache
+                           (username, location, profile_fetched_at)
+                       VALUES (?, ?, ?)
+                       ON CONFLICT(username) DO UPDATE SET
+                           location=excluded.location,
+                           profile_fetched_at=excluded.profile_fetched_at""",
+                    (username, location, _utc_now_iso()))
+                conn.commit()
+        except Exception:
+            pass  # GitHub unreachable: keep cached value (may be None)
+
+    if not location:
+        return {"location": None, "lat": None, "lon": None, "geocode": None,
+                "note": "GitHub profile has no location field (or profile unreachable) - no pin plotted; nothing is invented."}
+
+    # 2) Nominatim geocode (30d cache; single-digit requests/day overall)
+    lat, lon = cached.get("lat"), cached.get("lon")
+    if lat is None or lon is None or _ts_stale(cached.get("geocoded_at"), 24 * 30):
+        lat = lon = None
+        try:
+            resp = requests.get(
+                "https://nominatim.openstreetmap.org/search",
+                params={"q": location, "format": "json", "limit": 1},
+                headers={"User-Agent":
+                         "GitShield-monitor/0.2 (defensive security tool; cached single-digit daily requests)"},
+                timeout=(5, 10))
+            if resp.status_code == 200:
+                results = resp.json()
+                if isinstance(results, list) and results:
+                    lat = float(results[0].get("lat"))
+                    lon = float(results[0].get("lon"))
+                    conn.execute(
+                        "UPDATE profile_geo_cache SET lat=?, lon=?, geocoded_at=? "
+                        "WHERE username=?", (lat, lon, _utc_now_iso(), username))
+                    conn.commit()
+        except Exception:
+            lat = lon = None  # geocode failed: honest string-only state
+
+    geocoded = lat is not None and lon is not None
+    return {
+        "location": location,
+        "lat": lat, "lon": lon,
+        "geocode": "OpenStreetMap Nominatim" if geocoded else None,
+        "note": ("Location is the account's SELF-DECLARED GitHub profile field, "
+                 "geocoded via OpenStreetMap Nominatim."
+                 if geocoded else
+                 "Location string from the GitHub profile; geocoding unavailable - "
+                 "no pin plotted (coordinates are never estimated)."),
+    }
+
+
+@app.get("/api/monitor/overview")
+def monitor_overview(current_user: dict = Depends(require_viewer)):
+    """Monitored accounts + real profile locations + finding counts (map layer)."""
+    conn = get_db_connection()
+    try:
+        users = conn.execute(
+            "SELECT id, company_user_id, github_username, status "
+            "FROM monitored_users ORDER BY id").fetchall()
+        sev_counts: dict[int, dict[str, int]] = {}
+        for r in conn.execute(
+                "SELECT monitored_user_id, severity, COUNT(*) FROM findings "
+                "GROUP BY monitored_user_id, severity").fetchall():
+            sev_counts.setdefault(r[0], {})[str(r[1] or "unknown")] = r[2]
+        repo_counts = {r[0]: r[1] for r in conn.execute(
+            "SELECT monitored_user_id, COUNT(*) FROM repositories "
+            "GROUP BY monitored_user_id").fetchall()}
+        accounts = []
+        for u in users:
+            uid, cid, username, status = u[0], u[1], u[2], u[3]
+            if not username:
+                continue
+            entry = {
+                "user_id": uid, "company_user_id": cid, "username": username,
+                "status": status,
+                "repos": repo_counts.get(uid, 0),
+                "findings": sev_counts.get(uid, {}),
+                "findings_total": sum(sev_counts.get(uid, {}).values()),
+            }
+            entry.update(_profile_location_for(conn, username))
+            accounts.append(entry)
+        return {
+            "generated_at": _utc_now_iso(),
+            "accounts": accounts,
+            "honesty": ("Profile locations are self-declared GitHub fields geocoded "
+                        "via OpenStreetMap; accounts without a resolvable location "
+                        "get no pin. GitHub never discloses who leaked a secret or "
+                        "from where - GitShield shows only what is real."),
+        }
+    finally:
+        conn.close()
+
+
 @app.patch("/api/findings/{finding_id}")
 def patch_finding(finding_id: int, body: dict, current_user: dict = Depends(require_analyst)):
     """Update allowed fields on a finding (analyst/admin)."""

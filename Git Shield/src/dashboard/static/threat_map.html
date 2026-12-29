@@ -322,12 +322,36 @@
   .tf-btn[disabled] { opacity: 0.5; cursor: default; }
   .tf-note { color: var(--text-dim); font-size: 10px; margin-top: 7px; line-height: 1.45; }
 
-  .map-btn { position: absolute; bottom: 13px; left: 50%; transform: translateX(-50%); z-index: 22;
-    background: rgba(8,14,26,0.82); border: 1px solid var(--border-light); color: var(--text);
+  .map-btns { position: absolute; bottom: 13px; left: 50%; transform: translateX(-50%); z-index: 22;
+    display: flex; gap: 8px; }
+  .map-btn { background: rgba(8,14,26,0.82); border: 1px solid var(--border-light); color: var(--text);
     border-radius: 999px; padding: 6px 14px; font-size: 11.5px; cursor: pointer; font-family: inherit;
-    backdrop-filter: blur(6px); display: none; align-items: center; gap: 7px; }
+    backdrop-filter: blur(6px); display: none; align-items: center; gap: 7px; white-space: nowrap; }
   .map-btn:hover { border-color: var(--accent); color: var(--accent); }
   .map-btn .cnt { font-family: ui-monospace, Consolas, monospace; color: var(--accent); font-weight: 700; }
+
+  /* map zoom/pan controls (2026-12-29): wheel + drag + buttons */
+  .map-zoom { position: absolute; top: 12px; right: 12px; z-index: 22; display: flex;
+    flex-direction: column; gap: 5px; align-items: stretch; }
+  .map-zoom button { width: 30px; height: 30px; background: rgba(8,14,26,0.82);
+    border: 1px solid var(--border-light); color: var(--text); border-radius: 8px;
+    cursor: pointer; font-size: 15px; line-height: 1; font-family: inherit;
+    backdrop-filter: blur(6px); }
+  .map-zoom button:hover { border-color: var(--accent); color: var(--accent); }
+  .map-zoom .zoom-lvl { text-align: center; font-size: 9.5px; color: var(--text-dim);
+    font-family: ui-monospace, Consolas, monospace; background: rgba(8,14,26,0.7);
+    border-radius: 6px; padding: 2px 4px; }
+  .sev-pill { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 9.5px;
+    font-family: ui-monospace, Consolas, monospace; border: 1px solid; text-transform: uppercase; }
+  .sev-pill.critical { color: #fda4af; border-color: rgba(248,113,113,0.55); background: rgba(248,113,113,0.1); }
+  .sev-pill.high { color: #fdba74; border-color: rgba(251,146,60,0.55); background: rgba(251,146,60,0.1); }
+  .sev-pill.medium { color: #fde68a; border-color: rgba(234,179,8,0.5); background: rgba(234,179,8,0.08); }
+  .sev-pill.low { color: #9be8f7; border-color: rgba(34,211,238,0.45); background: rgba(34,211,238,0.07); }
+  .sev-filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sev-filter-row button { background: rgba(8,14,26,0.8); border: 1px solid var(--border-light);
+    color: var(--text-dim); border-radius: 999px; padding: 3px 11px; font-size: 10.5px;
+    cursor: pointer; font-family: inherit; }
+  .sev-filter-row button.active { color: var(--accent); border-color: var(--accent); }
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(2,6,16,0.74); z-index: 200;
     display: flex; align-items: center; justify-content: center; padding: 18px;
@@ -449,6 +473,11 @@
         </section>
 
         <section class="tm-card">
+          <h3>Findings snapshot <small>· top real leaks</small></h3>
+          <div id="fndSnap"><div class="tm-empty">Waiting for findings…</div></div>
+        </section>
+
+        <section class="tm-card">
           <h3>Live C2 blocklist <small>· Feodo online</small></h3>
           <div id="c2List" class="c2-list"><div class="tm-empty">Waiting for the abuse.ch Feodo feed…</div></div>
         </section>
@@ -474,9 +503,20 @@
       <div class="map-tip" id="mapTip" hidden></div>
       <button class="drawer-chip left" id="chipTelemetry" type="button" aria-label="Open telemetry panel">◧ Telemetry</button>
       <button class="drawer-chip right" id="chipFeed" type="button" aria-label="Open live feed panel">Feed ◨</button>
-      <button class="map-btn" id="btnIndicatorBrowser" type="button" aria-label="Open indicator browser">
-        ⛨ Indicator browser <span class="cnt" id="iocBrowserCount">0</span>
-      </button>
+      <div class="map-zoom" aria-label="Map zoom controls">
+        <button id="zoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+        <button id="zoomReset" type="button" title="Reset view" aria-label="Reset view">⌂</button>
+        <span class="zoom-lvl" id="zoomLevel">1.0×</span>
+      </div>
+      <div class="map-btns">
+        <button class="map-btn" id="btnFindingsBrowser" type="button" aria-label="Open findings browser">
+          ⚑ Findings <span class="cnt" id="findingsBrowserCount">0</span>
+        </button>
+        <button class="map-btn" id="btnIndicatorBrowser" type="button" aria-label="Open indicator browser">
+          ⛨ Indicators <span class="cnt" id="iocBrowserCount">0</span>
+        </button>
+      </div>
       <div class="map-legend" aria-hidden="true">
         <span class="lg"><i class="diamond" style="background:var(--red)"></i> actor origin: critical</span>
         <span class="lg"><i class="diamond" style="background:var(--orange)"></i> actor origin: high</span>
@@ -484,7 +524,8 @@
         <span class="lg"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f87171"></i> C2 server</span>
         <span class="lg"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#eab308"></i> malicious IP</span>
         <span class="lg"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid #60a5fa"></i> malicious netblock</span>
-        <span class="lg" style="color:var(--text-dim)">hover for detail · click for full record</span>
+        <span class="lg"><i class="diamond" style="background:#34d399"></i> monitored account (profile location)</span>
+        <span class="lg" style="color:var(--text-dim)">scroll = zoom · drag = pan · click node = full record</span>
       </div>
       <div class="real-note">
         <b>No simulated data — ever.</b> Telemetry, map and feed plot real GitShield
@@ -568,10 +609,50 @@
     return d.innerHTML;
   }
 
-  /* ------------------------------------------------ projection & map data */
+  /* ------------------------------------------------ projection & map data
+     Zoom/pan view state (2026-12-29): equirectangular projection with a
+     zoom factor around a centre point. Nodes store REAL lon/lat and are
+     projected every frame - positions are never faked, only the viewport
+     changes. */
   var W = 0, H = 0, DPR = 1;
+  var view = { zoom: 1, lonC: 12, latC: 18 };
+  var ZOOM_MIN = 1, ZOOM_MAX = 16;
+  var baseDirty = true;
+
+  function pxPerDegLon() { return (W / 360) * view.zoom; }
+  function pxPerDegLat() { return (H / 180) * view.zoom; }
+
   function project(lon, lat) {
-    return { x: (lon + 180) / 360 * W, y: (90 - lat) / 180 * H };
+    var dLon = ((lon - view.lonC + 540) % 360) - 180;  // shortest wrap
+    return {
+      x: W / 2 + dLon * pxPerDegLon(),
+      y: H / 2 - (lat - view.latC) * pxPerDegLat()
+    };
+  }
+  function unproject(x, y) {
+    return {
+      lon: view.lonC + (x - W / 2) / pxPerDegLon(),
+      lat: view.latC - (y - H / 2) / pxPerDegLat()
+    };
+  }
+  function clampView() {
+    view.latC = Math.max(-85, Math.min(85, view.latC));
+    view.lonC = ((view.lonC + 180) % 360 + 360) % 360 - 180;
+  }
+  function setZoom(z, anchorX, anchorY) {
+    var z0 = view.zoom;
+    z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    if (z === z0) return;
+    if (anchorX == null) { anchorX = W / 2; anchorY = H / 2; }
+    var before = unproject(anchorX, anchorY);
+    view.zoom = z;
+    var after = unproject(anchorX, anchorY);
+    view.lonC += before.lon - after.lon;
+    view.latC += before.lat - after.lat;
+    clampView();
+    baseDirty = true;
+    var zl = document.getElementById('zoomLevel');
+    if (zl) zl.textContent = (view.zoom >= 10 ? view.zoom.toFixed(0) : view.zoom.toFixed(1)) + '×';
   }
 
   // Coarse continent polygons (lon/lat) - hand-simplified for the dot-matrix
@@ -673,13 +754,17 @@
     baseCanvas.width = W * DPR; baseCanvas.height = H * DPR;
     baseCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
     baseCtx.clearRect(0, 0, W, H);
+    // Dot-matrix continents through the CURRENT viewport: every screen dot
+    // is unprojected to real lon/lat, so zoom/pan stays geographically true.
     var step = Math.max(4, Math.round(W / 240));
     var r = step >= 7 ? 1.4 : 1.1;
     baseCtx.fillStyle = 'rgba(148,163,184,0.17)';
     for (var y = 0; y <= H; y += step) {
       for (var x = 0; x <= W; x += step) {
-        var lon = x / W * 360 - 180;
-        var lat = 90 - y / H * 180;
+        var ll = unproject(x, y);
+        var lat = ll.lat;
+        if (lat > 85 || lat < -85) continue;  // beyond the plotted landmass
+        var lon = ((ll.lon + 180) % 360 + 360) % 360 - 180;
         for (var c = 0; c < CONTINENTS.length; c += 1) {
           if (pointInPoly(lon, lat, CONTINENTS[c])) {
             baseCtx.beginPath();
@@ -690,15 +775,26 @@
         }
       }
     }
+    // graticule: equator + meridians at the current projection
     baseCtx.strokeStyle = 'rgba(148,163,184,0.06)';
     baseCtx.lineWidth = 1;
-    baseCtx.beginPath(); baseCtx.moveTo(0, H / 2); baseCtx.lineTo(W, H / 2); baseCtx.stroke();
-    baseCtx.beginPath(); baseCtx.moveTo(W / 2, 0); baseCtx.lineTo(W / 2, H); baseCtx.stroke();
+    var eq = project(0, 0);
+    if (eq.y >= 0 && eq.y <= H) {
+      baseCtx.beginPath(); baseCtx.moveTo(0, eq.y); baseCtx.lineTo(W, eq.y); baseCtx.stroke();
+    }
+    for (var mlon = -180; mlon <= 180; mlon += 30) {
+      var pm = project(mlon, view.latC);
+      if (pm.x >= 0 && pm.x <= W) {
+        baseCtx.beginPath(); baseCtx.moveTo(pm.x, 0); baseCtx.lineTo(pm.x, H); baseCtx.stroke();
+      }
+    }
+    baseDirty = false;
   }
 
   /* ------------------------------------------------ real-data state */
-  var actorNodes = [];   // {x,y,label,sub,color} from REAL actor origins
+  var actorNodes = [];        // {lon,lat,x,y,off,label,sub,color,detail}
   var actorCount = 0;
+  var findingUserNodes = [];  // monitored accounts w/ REAL geocoded profile location
 
   function sevColor(conf) {
     var c = String(conf || '').toLowerCase();
@@ -901,6 +997,12 @@
       setCount('stCritical', stats.critical_count);
       setCount('stHigh', stats.high_count);
       setCount('stRepos', stats.total_repos);
+      var fbc = document.getElementById('findingsBrowserCount');
+      if (fbc && stats.total_findings != null) {
+        fbc.textContent = Number(stats.total_findings).toLocaleString();
+      }
+      var fbtn = document.getElementById('btnFindingsBrowser');
+      if (fbtn && stats.total_findings > 0) fbtn.style.display = 'flex';
       // telemetry: severity bars + 7-day trend + footprint (all REAL)
       renderSeverity(stats);
       setCount('fpRepos', stats.total_repos);
@@ -917,9 +1019,8 @@
       items.forEach(function (a) {
         var cent = countryCentroid(a.origin);
         if (!cent) return;
-        var p = project(cent[1], cent[0]);
         actorNodes.push({
-          x: p.x, y: p.y,
+          lon: cent[1], lat: cent[0], x: 0, y: 0, off: true,
           label: a.name || 'Unknown actor',
           sub: (a.origin || '') + (a.confidence ? ' · ' + a.confidence : ''),
           color: sevColor(a.confidence),
@@ -967,6 +1068,7 @@
     apiGet('/api/findings?limit=100').then(function (payload) {
       var items = (payload && (payload.findings || payload.items)) || [];
       renderRiskGauge(items);
+      renderFindingSnapshot(items);
       items.slice(0, 3).forEach(function (f) {
         var key = 'fnd:' + (f.id || f.finding_id || JSON.stringify(f).slice(0, 40));
         if (feedSeen[key]) return;
@@ -1010,6 +1112,8 @@
     // REAL synced threat-feed indicators + honest feed status (2026-12-29)
     loadMapNodes();
     loadFeedStatus();
+    // REAL monitored accounts (geocoded profile locations) for the findings layer
+    loadMonitorOverview();
   }
 
   // REAL incident campaigns (GitShield internal)
@@ -1102,7 +1206,7 @@
     var ov = document.getElementById('mapOverlay');
     var txt = document.getElementById('mapOverlayText');
     if (!ov || !txt) return;
-    if (actorNodes.length === 0 && indicatorNodes.length === 0) {
+    if (actorNodes.length === 0 && indicatorNodes.length === 0 && findingUserNodes.length === 0) {
       var iocPart = iocTotal > 0
         ? '<b>' + iocTotal.toLocaleString() + ' real indicators synced</b> — map pins need the free MaxMind GeoLite2-City database (data/GeoLite2-City.mmdb); use <b>⛨ Indicator browser</b> meanwhile.<br>'
         : '';
@@ -1118,14 +1222,63 @@
   /* ------------------------------------------------ render loop (real nodes only) */
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Project a node list through the current viewport; n.off = culled.
+  function projectNodes(list) {
+    for (var i = 0; i < list.length; i += 1) {
+      var n = list[i];
+      var p = project(n.lon, n.lat);
+      n.x = p.x; n.y = p.y;
+      n.off = p.x < -60 || p.x > W + 60 || p.y < -60 || p.y > H + 60;
+    }
+  }
+
   function draw() {
     tickCounts(performance.now());
+    if (baseDirty) renderBase();
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(baseCanvas, 0, 0, W, H);
 
-    // REAL actor nodes: pulsing diamonds + rings + labels
+    // Nodes carry REAL lon/lat; positions follow the viewport every frame.
+    projectNodes(actorNodes);
+    projectNodes(indicatorNodes);
+    projectNodes(findingUserNodes);
+
+    // REAL monitored-account pins: profile location (self-declared,
+    // geocoded) + real finding counts. No resolvable location -> no pin.
     var now = Date.now();
+    findingUserNodes.forEach(function (n, idx) {
+      if (n.off) return;
+      var a = n.detail || {};
+      var pulse = reduceMotion ? 0 : (Math.sin(now / 700 + idx) + 1) / 2;
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#34d399';
+      ctx.shadowColor = '#34d399';
+      ctx.shadowBlur = 8 + pulse * 6;
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.restore();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 10 + pulse * 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#34d399';
+      ctx.globalAlpha = 0.35 - pulse * 0.2;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.font = '700 10px Inter, system-ui, sans-serif';
+      ctx.fillStyle = '#e6edf7';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(a.username || 'account'), n.x, n.y - 16);
+      ctx.font = '500 8.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = 'rgba(139,152,173,0.9)';
+      ctx.fillText((a.findings_total != null ? a.findings_total.toLocaleString() + ' findings' : '') +
+        (a.location ? ' · ' + String(a.location).slice(0, 24) : ''), n.x, n.y + 24);
+    });
+
+    // REAL actor nodes: pulsing diamonds + rings + labels
     actorNodes.forEach(function (n, idx) {
+      if (n.off) return;
       var pulse = reduceMotion ? 0 : (Math.sin(now / 600 + idx) + 1) / 2;
       ctx.save();
       ctx.translate(n.x, n.y);
@@ -1156,6 +1309,7 @@
     // servers pulse. Positions are real GeoLite2 coordinates only - nodes
     // without real lat/lon are never plotted (they stay in the browser).
     indicatorNodes.forEach(function (n, idx) {
+      if (n.off) return;
       var isC2 = n.kind === 'c2_server';
       var pulse = (isC2 && !reduceMotion) ? (Math.sin(now / 500 + idx) + 1) / 2 : 0;
       ctx.beginPath();
@@ -1185,21 +1339,31 @@
   var mapTip = document.getElementById('mapTip');
   var mapArea = document.querySelector('.map-area');
 
-  // Shared hit-test: actor diamonds (18px reach) + indicator circles (9px).
+  // Shared hit-test: actors (18px) / indicators (9px) / account pins (14px),
+  // closest wins. Positions are the per-frame projected ones (zoom-aware).
   function hitTest(mx, my) {
-    var bestActor = null, bestAD = 18;
-    actorNodes.forEach(function (n) {
-      var d = Math.sqrt((n.x - mx) * (n.x - mx) + (n.y - my) * (n.y - my));
-      if (d < bestAD) { bestAD = d; bestActor = n; }
-    });
-    var bestIoc = null, bestID = 9;
-    indicatorNodes.forEach(function (n) {
-      var d = Math.sqrt((n.x - mx) * (n.x - mx) + (n.y - my) * (n.y - my));
-      if (d < bestID) { bestID = d; bestIoc = n; }
-    });
-    if (bestIoc && (!bestActor || bestID <= bestAD)) return { kind: 'ioc', node: bestIoc };
-    if (bestActor) return { kind: 'actor', node: bestActor };
-    return null;
+    var best = null, bestD = Infinity;
+    function consider(kind, node, reach) {
+      if (node.off) return;
+      var d = Math.sqrt((node.x - mx) * (node.x - mx) + (node.y - my) * (node.y - my));
+      if (d <= reach && d < bestD) { bestD = d; best = { kind: kind, node: node }; }
+    }
+    actorNodes.forEach(function (n) { consider('actor', n, 18); });
+    indicatorNodes.forEach(function (n) { consider('ioc', n, 9); });
+    findingUserNodes.forEach(function (n) { consider('user', n, 14); });
+    return best;
+  }
+
+  function userTipHtml(node) {
+    var a = node.detail || {};
+    return '<b>' + esc(a.username || 'account') + '</b>' +
+      '<div class="tip-row"><span class="tip-k">Type</span>Monitored account (your real findings)</div>' +
+      (a.location ? '<div class="tip-row"><span class="tip-k">Profile location</span>' +
+        esc(a.location) + ' · self-declared' + (a.geocode ? ', geocoded' : '') + '</div>' : '') +
+      (a.findings_total != null ? '<div class="tip-row"><span class="tip-k">Findings</span>' +
+        Number(a.findings_total).toLocaleString() + ' real leaks</div>' : '') +
+      (a.repos != null ? '<div class="tip-row"><span class="tip-k">Repos</span>' + a.repos + '</div>' : '') +
+      '<div class="tip-row" style="color:var(--text-dim);margin-top:5px">Click for this account\'s findings</div>';
   }
 
   function actorTipHtml(node) {
@@ -1235,9 +1399,15 @@
       var rect = canvas.getBoundingClientRect();
       var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
       var hit = hitTest(mx, my);
-      if (!hit) { mapTip.hidden = true; canvas.style.cursor = ''; return; }
-      canvas.style.cursor = 'pointer';
-      mapTip.innerHTML = hit.kind === 'ioc' ? iocTipHtml(hit.node) : actorTipHtml(hit.node);
+      if (!hit) {
+        mapTip.hidden = true;
+        canvas.style.cursor = panDrag ? 'grabbing' : 'grab';  // pan affordance
+        return;
+      }
+      canvas.style.cursor = panDrag ? 'grabbing' : 'pointer';
+      mapTip.innerHTML = hit.kind === 'ioc' ? iocTipHtml(hit.node)
+        : hit.kind === 'user' ? userTipHtml(hit.node)
+        : actorTipHtml(hit.node);
       mapTip.hidden = false;
       var areaW = mapArea.clientWidth, areaH = mapArea.clientHeight;
       var tx = hit.node.x + 16, ty = hit.node.y - 12;
@@ -1253,8 +1423,10 @@
       mapTip.hidden = true;
       canvas.style.cursor = '';
     });
-    // click-through: indicator -> full real record; actor -> full dossier
+    // click-through: indicator -> full real record; actor -> full dossier;
+    // account pin -> that account's findings. A pan-drag never counts.
     canvas.addEventListener('click', function (ev) {
+      if (suppressClick) { suppressClick = false; return; }
       var rect = canvas.getBoundingClientRect();
       var hit = hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
       if (hit && hit.kind === 'ioc' && hit.node.detail && hit.node.detail.indicator_id != null) {
@@ -1265,7 +1437,58 @@
         openActorDetail(hit.node.detail.id);
         return;
       }
+      if (hit && hit.kind === 'user' && hit.node.detail) {
+        openUserFindings(hit.node.detail.username);
+        return;
+      }
       if (isSmall()) closeDrawers();
+    });
+  }
+
+  /* ------------------------------------------------ zoom & pan (2026-12-29)
+     Wheel = zoom at cursor, drag = pan, buttons = zoom/reset. All node
+     positions follow the real projection - geography is never distorted. */
+  var panDrag = null;
+  var suppressClick = false;
+  if (canvas) {
+    canvas.addEventListener('wheel', function (ev) {
+      ev.preventDefault();
+      var rect = canvas.getBoundingClientRect();
+      var factor = Math.pow(1.0018, -ev.deltaY);
+      setZoom(view.zoom * factor, ev.clientX - rect.left, ev.clientY - rect.top);
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', function (ev) {
+      if (ev.button !== 0) return;
+      panDrag = { x: ev.clientX, y: ev.clientY, lonC: view.lonC, latC: view.latC, moved: false };
+    });
+    window.addEventListener('mousemove', function (ev) {
+      if (!panDrag) return;
+      var dx = ev.clientX - panDrag.x, dy = ev.clientY - panDrag.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) panDrag.moved = true;
+      view.lonC = panDrag.lonC - dx / pxPerDegLon();
+      view.latC = panDrag.latC + dy / pxPerDegLat();
+      clampView();
+      baseDirty = true;
+    });
+    window.addEventListener('mouseup', function () {
+      if (panDrag) {
+        suppressClick = panDrag.moved;
+        panDrag = null;
+        if (canvas) canvas.style.cursor = '';
+      }
+    });
+
+    var zin = document.getElementById('zoomIn');
+    var zout = document.getElementById('zoomOut');
+    var zreset = document.getElementById('zoomReset');
+    if (zin) zin.addEventListener('click', function () { setZoom(view.zoom * 1.5); });
+    if (zout) zout.addEventListener('click', function () { setZoom(view.zoom / 1.5); });
+    if (zreset) zreset.addEventListener('click', function () {
+      view.zoom = 1; view.lonC = 12; view.latC = 18;
+      baseDirty = true;
+      var zl = document.getElementById('zoomLevel');
+      if (zl) zl.textContent = '1.0×';
     });
   }
 
@@ -1423,9 +1646,9 @@
       var nodes = (payload && payload.indicator_nodes) || [];
       nodes.forEach(function (n) {
         if (n.lat == null || n.lon == null) return; // country-only: not plottable,
-        var p = project(n.lon, n.lat);               // still in the browser
-        indicatorNodes.push({
-          x: p.x, y: p.y, kind: n.kind, detail: n,
+        indicatorNodes.push({                        // still in the browser
+          lon: n.lon, lat: n.lat, x: 0, y: 0, off: true,
+          kind: n.kind, detail: n,
           color: n.kind === 'c2_server' ? '#f87171'
                : n.kind === 'malicious_ip' ? '#eab308'
                : n.kind === 'malicious_domain' ? '#22d3ee' : '#60a5fa'
@@ -1433,6 +1656,23 @@
       });
       updateOverlay();
     }).catch(function () { /* endpoint down: map keeps actor layer only */ });
+  }
+
+  /* ---- findings layer: monitored accounts (real geocoded profile
+     locations only - accounts without one get no pin, ever) ---- */
+  function loadMonitorOverview() {
+    apiGet('/api/monitor/overview').then(function (payload) {
+      findingUserNodes = [];
+      var accounts = (payload && payload.accounts) || [];
+      accounts.forEach(function (a) {
+        if (a.lat == null || a.lon == null) return;  // no real coords -> no pin
+        findingUserNodes.push({
+          lon: a.lon, lat: a.lat, x: 0, y: 0, off: true,
+          kind: 'monitored_account', detail: a
+        });
+      });
+      updateOverlay();
+    }).catch(function () { /* endpoint down: map keeps other layers */ });
   }
 
   /* ---- feed status card ---- */
@@ -1668,12 +1908,164 @@
     });
   }
 
+  /* ---- finding detail (click-through: the full real record) ---- */
+  function openFindingDetail(id) {
+    openModal('Finding detail', 'loading real record…', '<div class="modal-empty">Loading…</div>');
+    apiGet('/api/findings/' + encodeURIComponent(id)).then(function (f) {
+      var sev = String(f.severity || 'unknown').toLowerCase();
+      openModal(
+        (f.rule_name || 'Finding') + ' · #' + (f.id != null ? f.id : '?'),
+        '<span class="sev-pill ' + esc(sev) + '">' + esc(sev) + '</span> ' + esc(f.category || ''),
+        '<div class="kv-grid">' +
+          '<div class="k">Repository</div><div class="v">' + esc(f.repo_full_name || f.repo || '—') +
+            (f.html_url ? ' · <a href="' + esc(f.html_url) + '" target="_blank" rel="noopener noreferrer">repo</a>' : '') + '</div>' +
+          '<div class="k">File</div><div class="v mono">' + esc(f.file_path || '—') +
+            (f.file_url ? ' · <a href="' + esc(f.file_url) + '" target="_blank" rel="noopener noreferrer">view on GitHub</a>' : '') + '</div>' +
+          '<div class="k">Commit</div><div class="v mono">' + esc(String(f.commit_sha || '—').slice(0, 12)) + '</div>' +
+          '<div class="k">Rule</div><div class="v">' + esc(f.rule_name || f.rule_id || '—') + '</div>' +
+          '<div class="k">Evidence (redacted)</div><div class="v mono">' + esc(f.evidence_redacted || '—') + '</div>' +
+          '<div class="k">Matches</div><div class="v">' + (f.match_count != null ? f.match_count : '—') + '</div>' +
+          '<div class="k">Risk score</div><div class="v">' + (f.risk_score != null ? f.risk_score + ' / 100' : '—') + '</div>' +
+          '<div class="k">Status</div><div class="v">' + esc(f.status || '—') + '</div>' +
+          '<div class="k">Account</div><div class="v">' + esc(f.github_username || '—') +
+            (f.company_user_id ? ' (' + esc(f.company_user_id) + ')' : '') + '</div>' +
+          '<div class="k">First seen</div><div class="v">' + esc(f.first_seen_at || '—') + '</div>' +
+          '<div class="k">Last seen</div><div class="v">' + esc(f.last_seen_at || '—') + '</div>' +
+          '<div class="k">Fingerprint</div><div class="v mono dim">' + esc(String(f.finding_fingerprint || '').slice(0, 24)) + '…</div>' +
+        '</div>' +
+        '<div class="tf-note" style="margin-top:12px">Everything above is what GitShield actually observed. ' +
+        'GitHub does not disclose who leaked a secret or from where — there is no attacker IP/location to show, ' +
+        'and none is ever invented here.</div>'
+      );
+    }).catch(function (err) {
+      openModal('Finding detail', 'error', '<div class="modal-empty">Could not load: ' +
+        esc(String((err && err.message) || err)) + '</div>');
+    });
+  }
+
+  function findingRowHtml(f) {
+    var sev = String(f.severity || '').toLowerCase();
+    return '<tr class="row-click" data-finding="' + esc(f.id) + '">' +
+      '<td><span class="sev-pill ' + esc(sev) + '">' + esc(sev || '?') + '</span></td>' +
+      '<td>' + esc(String(f.rule_name || f.rule_id || '').slice(0, 30)) + '</td>' +
+      '<td class="dim">' + esc(String(f.file_path || '').slice(0, 34)) +
+        '<br>' + esc(String(f.repo_full_name || '').slice(0, 34)) + '</td>' +
+      '<td class="dim">' + esc(f.status || '') + '</td>' +
+      '<td class="dim">' + timeAgo(f.last_seen_at || f.first_seen_at) + '</td></tr>';
+  }
+  function bindFindingRows(root) {
+    (root || modalBody).querySelectorAll('tr[data-finding]').forEach(function (tr) {
+      tr.addEventListener('click', function () { openFindingDetail(tr.getAttribute('data-finding')); });
+    });
+  }
+
+  /* ---- per-account findings (click an account pin) ---- */
+  function openUserFindings(username) {
+    openModal('Findings · ' + username, 'loading…', '<div class="modal-empty">Loading…</div>');
+    apiGet('/api/findings?limit=100').then(function (payload) {
+      var all = payload.findings || payload.items || [];
+      var mine = all.filter(function (f) { return f.github_username === username; });
+      var total = payload.total != null ? payload.total : all.length;
+      openModal(
+        'Findings · ' + username,
+        mine.length + ' of the latest 100 shown · ' + total.toLocaleString() + ' total · click a row for the full record',
+        mine.length
+          ? '<table class="ioc-table"><thead><tr><th>sev</th><th>rule</th><th>file / repo</th><th>status</th><th>seen</th></tr></thead><tbody>' +
+            mine.map(findingRowHtml).join('') + '</tbody></table>'
+          : '<div class="modal-empty">No findings for this account in the latest 100. Use the ⚑ Findings browser for the full list.</div>'
+      );
+      bindFindingRows();
+    }).catch(function (err) {
+      openModal('Findings', 'error', '<div class="modal-empty">Could not load: ' +
+        esc(String((err && err.message) || err)) + '</div>');
+    });
+  }
+
+  /* ---- findings browser (filter + paging, full record on click) ---- */
+  var fndState = { severity: '', page: 1, total: 0 };
+  function openFindingsBrowser() {
+    fndState = { severity: '', page: 1, total: 0 };
+    openModal('Findings browser', 'real leak findings — click any row for the full record',
+      '<div class="sev-filter-row" id="fndFilterRow">' +
+        ['all', 'critical', 'high', 'medium', 'low'].map(function (s) {
+          return '<button type="button" data-sev="' + s + '"' + (s === 'all' ? ' class="active"' : '') + '>' + s + '</button>';
+        }).join('') +
+      '</div><div id="fndListBody"><div class="modal-empty">Loading…</div></div>');
+    loadFindingRows();
+    modalBody.querySelectorAll('#fndFilterRow button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        modalBody.querySelectorAll('#fndFilterRow button').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        fndState.severity = b.getAttribute('data-sev') === 'all' ? '' : b.getAttribute('data-sev');
+        fndState.page = 1;
+        loadFindingRows();
+      });
+    });
+  }
+  function loadFindingRows() {
+    var q = '/api/findings?per_page=100&page=' + fndState.page +
+      (fndState.severity ? '&severity=' + encodeURIComponent(fndState.severity) : '');
+    apiGet(q).then(function (payload) {
+      var items = payload.findings || payload.items || [];
+      fndState.total = payload.total != null ? payload.total : items.length;
+      var body = document.getElementById('fndListBody');
+      if (!body) return;
+      if (!items.length) {
+        body.innerHTML = '<div class="modal-empty">No findings match this filter.</div>';
+        return;
+      }
+      body.innerHTML =
+        '<table class="ioc-table"><thead><tr><th>sev</th><th>rule</th><th>file / repo</th><th>status</th><th>seen</th></tr></thead><tbody>' +
+        items.map(findingRowHtml).join('') + '</tbody></table>' +
+        '<div class="tf-note">page ' + fndState.page + ' · ' + fndState.total.toLocaleString() + ' total · ' +
+        (fndState.page * 100 < fndState.total
+          ? '<a href="#" id="fndMore" style="color:var(--accent)">load more…</a>' : '') + '</div>';
+      var more = document.getElementById('fndMore');
+      if (more) more.addEventListener('click', function (e) {
+        e.preventDefault(); fndState.page += 1; loadFindingRows();
+      });
+      bindFindingRows(body);
+    }).catch(function (err) {
+      var body = document.getElementById('fndListBody');
+      if (body) body.innerHTML = '<div class="modal-empty">Could not load findings: ' +
+        esc(String((err && err.message) || err)) + '</div>';
+    });
+  }
+
+  /* ---- telemetry: findings snapshot (top rules/repos, latest 100) ---- */
+  function renderFindingSnapshot(items) {
+    var el = document.getElementById('fndSnap');
+    if (!el) return;
+    if (!items || !items.length) {
+      el.innerHTML = '<div class="tm-empty">No findings yet — run a scan.</div>';
+      return;
+    }
+    var rules = {}, repos = {};
+    items.forEach(function (f) {
+      var r = f.rule_name || f.rule_id;
+      if (r) rules[r] = (rules[r] || 0) + 1;
+      var rp = f.repo_full_name;
+      if (rp) repos[rp] = (repos[rp] || 0) + 1;
+    });
+    var top = function (obj) {
+      return Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, 3);
+    };
+    el.innerHTML =
+      '<div class="tf-note" style="margin-top:2px"><b>Top rules:</b> ' +
+        (top(rules).map(function (k) { return esc(k) + ' ×' + rules[k]; }).join(' · ') || '—') + '</div>' +
+      '<div class="tf-note" style="margin-top:4px"><b>Top repos:</b> ' +
+        (top(repos).map(function (k) { return esc(k) + ' ×' + repos[k]; }).join(' · ') || '—') + '</div>' +
+      '<div class="tf-note" style="margin-top:6px;color:var(--text-dim)">from the latest 100 real findings · click ⚑ Findings for the full browser</div>';
+  }
+
   /* ---- wire buttons ---- */
   var btnBrowse = document.getElementById('btnBrowseIocs');
   var btnMapBrowser = document.getElementById('btnIndicatorBrowser');
+  var btnFindingsBtn = document.getElementById('btnFindingsBrowser');
   var btnSync = document.getElementById('btnSyncFeeds');
   if (btnBrowse) btnBrowse.addEventListener('click', function () { openBrowser(true); });
   if (btnMapBrowser) btnMapBrowser.addEventListener('click', function () { openBrowser(true); });
+  if (btnFindingsBtn) btnFindingsBtn.addEventListener('click', function () { openFindingsBrowser(); });
   if (btnSync) btnSync.addEventListener('click', syncNow);
 
   /* ------------------------------------------------ timers */

@@ -239,6 +239,18 @@ CREATE TABLE IF NOT EXISTS iocs (
     UNIQUE(type, value)
 );
 
+-- Monitor map profile-geo cache (2026-12-29): self-declared GitHub profile
+-- locations + OpenStreetMap Nominatim geocodes (cached; honest nulls when
+-- unavailable - coordinates are never estimated).
+CREATE TABLE IF NOT EXISTS profile_geo_cache (
+    username TEXT PRIMARY KEY,
+    location TEXT,
+    lat REAL,
+    lon REAL,
+    geocoded_at TEXT,
+    profile_fetched_at TEXT
+);
+
 -- Threat-feed sync registry (2026-12-29): honest per-feed status for the
 -- Global Threat Map (ok / error / skipped_no_key / never_synced). The sync
 -- engine also self-heals this table at runtime (ensure_intel_schema).
