@@ -514,6 +514,9 @@
         <button class="map-btn" id="btnHunt" type="button" aria-label="Open threat hunt" style="display:flex">
           ⌕ Hunt
         </button>
+        <button class="map-btn" id="btnSocRadar" type="button" aria-label="Open SocRadar console" style="display:flex">
+          ◈ SocRadar
+        </button>
         <button class="map-btn" id="btnFindingsBrowser" type="button" aria-label="Open findings browser">
           ⚑ Findings <span class="cnt" id="findingsBrowserCount">0</span>
         </button>
@@ -2074,9 +2077,11 @@
   /* ---- role-aware sync gate (2026-12-29: viewer sessions kept clicking
      Sync and getting honest-but-confusing 403s; disable the button with a
      clear reason instead. Server-side auto-sync runs regardless.) ---- */
+  var userRole = 'viewer';
   function applyRoleGate() {
     apiGet('/api/auth/me').then(function (me) {
       var role = String((me && me.role) || 'viewer').toLowerCase();
+      userRole = role;
       var canSync = ['analyst', 'admin', 'super_admin'].indexOf(role) >= 0;
       var btn = document.getElementById('btnSyncFeeds');
       if (btn) {
@@ -2216,6 +2221,316 @@
     }).finally(function () { if (btn) btn.disabled = false; });
   }
 
+  /* ======================================================================
+     SocRadar console (2026-12-29): Attack Surface Mgmt / Digital Risk /
+     Vulnerability Intel / Threat Hunting — the scanner modules' real data
+     via their APIs. Reads for every role; mutations need analyst+ (buttons
+     disable with a reason, same contract as Sync). Honest empty states.
+     ====================================================================== */
+  var socRadarTabName = 'vuln';
+
+  function socradarCanAct() {
+    return ['analyst', 'admin', 'super_admin'].indexOf(userRole) >= 0;
+  }
+  function srEmpty(msg) {
+    return '<div class="modal-empty">' + msg + '</div>';
+  }
+  function srStatus(msg, isError) {
+    var el = document.getElementById('srStatus');
+    if (el) {
+      el.innerHTML = '<span style="color:' + (isError ? '#f87171' : 'var(--text-dim)') + '">' + esc(msg) + '</span>';
+    }
+  }
+  function srTable(headers, rowsHtml) {
+    return '<table class="ioc-table"><thead><tr>' +
+      headers.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+  }
+  function srActionBtn(id, label, title) {
+    var can = socradarCanAct();
+    return '<button class="tf-btn" id="' + id + '" type="button"' +
+      (can ? '' : ' disabled title="Requires analyst role or above (signed in as ' + esc(userRole) + ')"') +
+      '>' + label + '</button>';
+  }
+  function apiDelete(path) {
+    return fetch(path, {
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + token() },
+      credentials: 'same-origin'
+    }).then(function (r) {
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      return r.json();
+    });
+  }
+
+  function openSocRadar() {
+    openModal('SocRadar console',
+      'attack surface · digital risk · vulnerability intel · hunting — real module data',
+      '<div class="sev-filter-row" id="srTabs">' +
+        [['vuln', 'Vuln Intel'], ['asm', 'Attack Surface'], ['drp', 'Digital Risk'], ['hunt', 'Hunting']]
+          .map(function (t) {
+            return '<button type="button" data-tab="' + t[0] + '"' +
+              (t[0] === 'vuln' ? ' class="active"' : '') + '>' + t[1] + '</button>';
+          }).join('') +
+      '</div><div id="srStatus"></div><div id="srBody"><div class="modal-empty">Loading…</div></div>');
+    modalBody.querySelectorAll('#srTabs button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        modalBody.querySelectorAll('#srTabs button').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        socRadarTabName = b.getAttribute('data-tab');
+        renderSocRadarTab();
+      });
+    });
+    renderSocRadarTab();
+  }
+
+  function renderSocRadarTab() {
+    var body = document.getElementById('srBody');
+    if (!body) return;
+    body.innerHTML = '<div class="modal-empty">Loading…</div>';
+    if (socRadarTabName === 'vuln') renderVulnTab(body);
+    else if (socRadarTabName === 'asm') renderAsmTab(body);
+    else if (socRadarTabName === 'drp') renderDrpTab(body);
+    else renderHuntTab(body);
+  }
+
+  function renderVulnTab(body) {
+    apiGet('/api/vuln/records?limit=50').then(function (p) {
+      var records = p.records || [];
+      var html = '<div class="tf-actions" style="margin:0 0 10px">' +
+        srActionBtn('srKevSync', '⟳ Sync CISA KEV', '') + '</div>';
+      html += (p.total
+        ? srTable(['CVE', 'severity', 'CVSS', 'risk', 'KEV', 'exploit', 'source'],
+            records.map(function (r) {
+              return '<tr class="row-click" data-cve="' + esc(r.cve_id) + '"><td class="mono">' + esc(r.cve_id) + '</td>' +
+                '<td><span class="sev-pill ' + esc(String(r.severity || '').toLowerCase()) + '">' + esc(r.severity || '?') + '</span></td>' +
+                '<td>' + (r.cvss_score != null ? esc(r.cvss_score) : '—') + '</td>' +
+                '<td>' + (r.risk_score != null ? esc(r.risk_score) : '—') + '</td>' +
+                '<td>' + (r.kev_exploited ? '<b>YES</b>' : '—') + '</td>' +
+                '<td>' + (r.exploit_available ? 'YES' : '—') + '</td>' +
+                '<td class="dim">' + esc(String(r.source || '').slice(0, 22)) + '</td></tr>';
+            }).join('')) +
+          '<div class="tf-note">' + Number(p.total).toLocaleString() + ' records · sorted by risk · click a CVE to enrich from NVD (analyst+)</div>'
+        : srEmpty('No vulnerability records yet. "⟳ Sync CISA KEV" (analyst+) pulls the real CISA catalog — nothing is pre-filled.'));
+      body.innerHTML = html;
+      var syncBtn = document.getElementById('srKevSync');
+      if (syncBtn) syncBtn.addEventListener('click', function () {
+        syncBtn.disabled = true; syncBtn.textContent = '⟳ Syncing…';
+        apiPostJson('/api/vuln/sync/kev', {}).then(function () {
+          srStatus('CISA KEV sync done — reloading…');
+          renderSocRadarTab();
+        }).catch(function (e) {
+          syncBtn.disabled = false; syncBtn.textContent = '⟳ Sync CISA KEV';
+          srStatus('KEV sync failed: ' + String((e && e.message) || e), true);
+        });
+      });
+      body.querySelectorAll('tr[data-cve]').forEach(function (tr) {
+        tr.addEventListener('click', function () {
+          var cve = tr.getAttribute('data-cve');
+          if (!socradarCanAct()) { srStatus('NVD enrichment requires analyst+ (signed in as ' + userRole + ')', true); return; }
+          srStatus('Enriching ' + cve + ' from NVD…');
+          apiGet('/api/vuln/enrich/' + encodeURIComponent(cve)).then(function (rec) {
+            srStatus(cve + ': severity=' + (rec.severity || '?') + ' cvss=' +
+              (rec.cvss_score != null ? rec.cvss_score : '—') + ' risk=' +
+              (rec.risk_score != null ? rec.risk_score : '—') + ' — ' +
+              esc(String(rec.description || '').slice(0, 120)));
+          }).catch(function (e) {
+            srStatus('Enrich failed for ' + cve + ': ' + String((e && e.message) || e), true);
+          });
+        });
+      });
+    }).catch(function (e) {
+      body.innerHTML = srEmpty('Could not load vuln intel: ' + esc(String((e && e.message) || e)));
+    });
+  }
+
+  function renderAsmTab(body) {
+    Promise.all([
+      apiGet('/api/asm/domains'),
+      apiGet('/api/asm/assets?limit=50')
+    ]).then(function (res) {
+      var domains = res[0].domains || [];
+      var p = res[1];
+      var assets = p.assets || [];
+      var html = '<div style="display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap">' +
+        '<input class="ioc-search" id="srAsmDomain" style="flex:1;min-width:160px;margin:0" placeholder="domain (e.g. example.com)" value="">' +
+        srActionBtn('srAsmAdd', '＋ Add domain', '') +
+        srActionBtn('srAsmDiscover', '⌕ Discover assets', '') + '</div>';
+      html += '<div class="tf-note" style="margin:0 0 8px">Monitored domains: ' +
+        (domains.length ? domains.map(function (d) { return esc(d.domain); }).join(', ')
+                        : '<i>none yet — add one (analyst+)</i>') + '</div>';
+      html += (p.total
+        ? srTable(['kind', 'value', 'source', 'confidence', 'first seen', 'last seen'],
+            assets.map(function (a) {
+              return '<tr><td>' + esc(a.kind) + '</td><td class="mono">' + esc(String(a.value).slice(0, 44)) + '</td>' +
+                '<td class="dim">' + esc(String(a.source || '').slice(0, 22)) + '</td>' +
+                '<td class="dim">' + esc(a.confidence || '—') + '</td>' +
+                '<td class="dim">' + esc(String(a.first_seen || '').slice(0, 10)) + '</td>' +
+                '<td class="dim">' + esc(String(a.last_seen || '').slice(0, 10)) + '</td></tr>';
+            }).join('')) +
+          '<div class="tf-note">' + Number(p.total).toLocaleString() + ' assets discovered</div>'
+        : srEmpty('No assets discovered yet. Add a domain, then "⌕ Discover assets" runs the real passive discovery (analyst+).'));
+      body.innerHTML = html;
+      var addBtn = document.getElementById('srAsmAdd');
+      var discBtn = document.getElementById('srAsmDiscover');
+      function domVal() {
+        var el = document.getElementById('srAsmDomain');
+        return el ? el.value.trim() : '';
+      }
+      if (addBtn) addBtn.addEventListener('click', function () {
+        var d = domVal();
+        if (!d) { srStatus('Enter a domain first.', true); return; }
+        apiPostJson('/api/asm/domains', { domain: d }).then(function () {
+          srStatus('Domain added: ' + d); renderSocRadarTab();
+        }).catch(function (e) { srStatus('Add failed: ' + String((e && e.message) || e), true); });
+      });
+      if (discBtn) discBtn.addEventListener('click', function () {
+        var d = domVal();
+        if (!d) { srStatus('Enter a domain first.', true); return; }
+        discBtn.disabled = true; discBtn.textContent = '⌕ Discovering…';
+        apiPostJson('/api/asm/discover', { domain: d, probe_ports: false }).then(function (r) {
+          srStatus('Discovery done: ' + ((r.assets || []).length) + ' asset(s) for ' + d);
+          renderSocRadarTab();
+        }).catch(function (e) {
+          discBtn.disabled = false; discBtn.textContent = '⌕ Discover assets';
+          srStatus('Discovery failed: ' + String((e && e.message) || e), true);
+        });
+      });
+    }).catch(function (e) {
+      body.innerHTML = srEmpty('Could not load attack surface: ' + esc(String((e && e.message) || e)));
+    });
+  }
+
+  function renderDrpTab(body) {
+    Promise.all([
+      apiGet('/api/drp/brands'),
+      apiGet('/api/drp/alerts?limit=50')
+    ]).then(function (res) {
+      var brands = res[0].brands || [];
+      var p = res[1];
+      var alerts = p.alerts || [];
+      var html = '<div style="display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap">' +
+        '<input class="ioc-search" id="srDrpName" style="flex:1;min-width:110px;margin:0" placeholder="brand name" value="">' +
+        '<input class="ioc-search" id="srDrpDomain" style="flex:1;min-width:130px;margin:0" placeholder="brand domain" value="">' +
+        srActionBtn('srDrpAdd', '＋ Add brand', '') +
+        srActionBtn('srDrpDetect', '⚠ Detect typosquats', '') + '</div>';
+      html += '<div class="tf-note" style="margin:0 0 8px">Monitored brands: ' +
+        (brands.length ? brands.map(function (b) { return esc(b.name) + ' (' + esc(b.domain) + ')'; }).join(', ')
+                       : '<i>none yet — add one (analyst+)</i>') + '</div>';
+      html += (p.total
+        ? srTable(['kind', 'severity', 'title', 'indicator', 'confidence', 'first seen'],
+            alerts.map(function (a) {
+              return '<tr><td>' + esc(a.kind) + '</td>' +
+                '<td><span class="sev-pill ' + esc(String(a.severity || '').toLowerCase()) + '">' + esc(a.severity || '?') + '</span></td>' +
+                '<td>' + esc(String(a.title || '').slice(0, 40)) + '</td>' +
+                '<td class="mono">' + esc(String(a.indicator_value || '').slice(0, 34)) + '</td>' +
+                '<td class="dim">' + esc(a.confidence || '—') + '</td>' +
+                '<td class="dim">' + esc(String(a.first_seen || '').slice(0, 10)) + '</td></tr>';
+            }).join('')) +
+          '<div class="tf-note">' + Number(p.total).toLocaleString() + ' digital-risk alerts</div>'
+        : srEmpty('No digital-risk alerts yet. Add your brand, then "⚠ Detect typosquats" runs the real detection (analyst+). Nothing is pre-filled.'));
+      body.innerHTML = html;
+      function brandVals() {
+        var n = document.getElementById('srDrpName'), d = document.getElementById('srDrpDomain');
+        return { name: n ? n.value.trim() : '', domain: d ? d.value.trim() : '' };
+      }
+      var addBtn = document.getElementById('srDrpAdd');
+      var detBtn = document.getElementById('srDrpDetect');
+      if (addBtn) addBtn.addEventListener('click', function () {
+        var v = brandVals();
+        if (!v.name || !v.domain) { srStatus('Brand name and domain are both required.', true); return; }
+        apiPostJson('/api/drp/brands', v).then(function () {
+          srStatus('Brand added: ' + v.name); renderSocRadarTab();
+        }).catch(function (e) { srStatus('Add failed: ' + String((e && e.message) || e), true); });
+      });
+      if (detBtn) detBtn.addEventListener('click', function () {
+        var v = brandVals();
+        if (!v.name || !v.domain) { srStatus('Brand name and domain are both required.', true); return; }
+        detBtn.disabled = true; detBtn.textContent = '⚠ Detecting…';
+        apiPostJson('/api/drp/detect/typosquatting', v).then(function (r) {
+          srStatus('Typosquat detection done: ' + ((r.alerts || []).length) + ' alert(s) for ' + v.name);
+          renderSocRadarTab();
+        }).catch(function (e) {
+          detBtn.disabled = false; detBtn.textContent = '⚠ Detect typosquats';
+          srStatus('Detection failed: ' + String((e && e.message) || e), true);
+        });
+      });
+    }).catch(function (e) {
+      body.innerHTML = srEmpty('Could not load digital risk: ' + esc(String((e && e.message) || e)));
+    });
+  }
+
+  function renderHuntTab(body) {
+    Promise.all([
+      apiGet('/api/hunt/rules'),
+      apiGet('/api/hunt/results?limit=50')
+    ]).then(function (res) {
+      var rules = res[0].rules || [];
+      var results = (res[1].results || []);
+      var html = '<div style="display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap">' +
+        '<input class="ioc-search" id="srHuntName" style="flex:1;min-width:100px;margin:0" placeholder="rule name" value="">' +
+        '<select class="ioc-search" id="srHuntKind" style="width:110px;margin:0">' +
+          '<option value="ioc">ioc</option><option value="keyword">keyword</option><option value="correlation">correlation</option>' +
+        '</select>' +
+        '<input class="ioc-search" id="srHuntExpr" style="flex:2;min-width:140px;margin:0" placeholder="expression (IOC value / keyword / pattern)" value="">' +
+        srActionBtn('srHuntAdd', '＋ Add rule', '') + '</div>';
+      html += rules.length
+        ? srTable(['name', 'kind', 'expression', 'severity', 'enabled', 'actions'],
+            rules.map(function (r) {
+              return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.kind) + '</td>' +
+                '<td class="mono dim">' + esc(String(r.expression || '').slice(0, 40)) + '</td>' +
+                '<td>' + esc(r.severity || '—') + '</td><td>' + (r.enabled ? '✓' : '—') + '</td>' +
+                '<td>' + srActionBtn('srRun_' + esc(String(r.rule_id).replace(/[^A-Za-z0-9_-]/g, '_')), '▶ Run', '') + ' ' +
+                srActionBtn('srDel_' + esc(String(r.rule_id).replace(/[^A-Za-z0-9_-]/g, '_')), '✕', '') + '</td></tr>';
+            }).join(''))
+        : '<div class="tf-note" style="margin:0 0 8px"><i>No hunting rules yet — add one above (analyst+). Rules run against your real findings + synced intel.</i></div>';
+      html += results.length
+        ? '<h4 style="margin:12px 0 4px;font-size:12px;color:var(--text)">Latest hunt results (' + results.length + ')</h4>' +
+          srTable(['rule', 'finding', 'reason', 'matched value', 'severity', 'matched at'],
+            results.map(function (x) {
+              return '<tr><td class="dim">' + esc(String(x.rule_id || '').slice(0, 18)) + '</td>' +
+                '<td class="mono">' + esc(String(x.finding_id || '').slice(0, 14)) + '</td>' +
+                '<td class="dim">' + esc(String(x.match_reason || '').slice(0, 30)) + '</td>' +
+                '<td class="mono">' + esc(String(x.matched_value || '').slice(0, 30)) + '</td>' +
+                '<td>' + esc(x.severity || '—') + '</td>' +
+                '<td class="dim">' + timeAgo(x.matched_at) + '</td></tr>';
+            }).join(''))
+        : '<div class="tf-note"><i>No hunt results yet — add a rule and press ▶ Run.</i></div>';
+      body.innerHTML = html;
+      var addBtn = document.getElementById('srHuntAdd');
+      if (addBtn) addBtn.addEventListener('click', function () {
+        var n = document.getElementById('srHuntName'), k = document.getElementById('srHuntKind'), e2 = document.getElementById('srHuntExpr');
+        var payload = { name: (n && n.value.trim()) || '', kind: (k && k.value) || 'ioc', expression: (e2 && e2.value.trim()) || '', severity: 'medium' };
+        if (!payload.name || !payload.expression) { srStatus('Rule name and expression are required.', true); return; }
+        apiPostJson('/api/hunt/rules', payload).then(function () {
+          srStatus('Hunt rule added: ' + payload.name); renderSocRadarTab();
+        }).catch(function (err) { srStatus('Add failed: ' + String((err && err.message) || err), true); });
+      });
+      rules.forEach(function (r) {
+        var safe = String(r.rule_id).replace(/[^A-Za-z0-9_-]/g, '_');
+        var runBtn = document.getElementById('srRun_' + safe);
+        if (runBtn) runBtn.addEventListener('click', function () {
+          runBtn.disabled = true; runBtn.textContent = '▶ …';
+          apiPostJson('/api/hunt/run/' + encodeURIComponent(r.rule_id), {}).then(function (res2) {
+            srStatus('Hunt "' + r.name + '" done: ' + JSON.stringify(res2).slice(0, 140));
+            renderSocRadarTab();
+          }).catch(function (err) {
+            runBtn.disabled = false; runBtn.textContent = '▶ Run';
+            srStatus('Hunt failed: ' + String((err && err.message) || err), true);
+          });
+        });
+        var delBtn = document.getElementById('srDel_' + safe);
+        if (delBtn) delBtn.addEventListener('click', function () {
+          apiDelete('/api/hunt/rules/' + encodeURIComponent(r.rule_id)).then(function () {
+            srStatus('Rule deleted: ' + r.name); renderSocRadarTab();
+          }).catch(function (err) { srStatus('Delete failed: ' + String((err && err.message) || err), true); });
+        });
+      });
+    }).catch(function (e) {
+      body.innerHTML = srEmpty('Could not load hunting: ' + esc(String((e && e.message) || e)));
+    });
+  }
+
   /* ---- wire buttons ---- */
   var btnBrowse = document.getElementById('btnBrowseIocs');
   var btnMapBrowser = document.getElementById('btnIndicatorBrowser');
@@ -2223,12 +2538,14 @@
   var btnSync = document.getElementById('btnSyncFeeds');
   var btnHunt = document.getElementById('btnHunt');
   var btnExport = document.getElementById('btnExportIntel');
+  var btnSocRadar = document.getElementById('btnSocRadar');
   if (btnBrowse) btnBrowse.addEventListener('click', function () { openBrowser(true); });
   if (btnMapBrowser) btnMapBrowser.addEventListener('click', function () { openBrowser(true); });
   if (btnFindingsBtn) btnFindingsBtn.addEventListener('click', function () { openFindingsBrowser(); });
   if (btnSync) btnSync.addEventListener('click', syncNow);
   if (btnHunt) btnHunt.addEventListener('click', openHunt);
   if (btnExport) btnExport.addEventListener('click', openExportModal);
+  if (btnSocRadar) btnSocRadar.addEventListener('click', openSocRadar);
 
   /* ------------------------------------------------ timers */
   var sessionStart = Date.now();

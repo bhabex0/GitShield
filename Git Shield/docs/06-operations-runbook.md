@@ -45,3 +45,32 @@ Log these events with timestamp, actor, scan/finding ID, old/new value:
 - Review rules quarterly.
 - Review monitored user inventory on onboarding/offboarding.
 - Test backup/restore and audit log integrity.
+
+## Automation & Monitoring Console (2026-12-29)
+
+**Auto-scan scheduler** — a server-side daemon thread runs a real scan
+every `monitoring.scan_interval_hours` from `src/config.yaml` (default 6;
+`SCAN_INTERVAL_HOURS` env overrides). It NEVER stacks scans: the shared
+`_live_running_scan()` guard (same liveness rules as the manual trigger)
+closes phantom rows from dead workers and starts fresh. Disable with
+`SCAN_SCHEDULER_DISABLED=1` (tests/CI). Worker output: `data/scan_worker.log`
+(markers say `by scan-scheduler` vs `by <user>`).
+
+**Threat-feed auto-sync** — every `THREAT_FEED_SYNC_HOURS` (default 6):
+Spamhaus DROP, blocklist.de, Feodo C2 always; ThreatFox/URLhaus with
+`ABUSE_CH_API_KEY`. See docs/10.
+
+**Monitor console** (`monitor.localhost:8080`) — zoom/pan world map with
+real geo-located indicator pins (city precision via the self-hosted
+GeoLite2 DB or MaxMind .mmdb), actor dossiers, findings layer (account
+pins at self-declared profile locations), ⌕ Hunt pivot, ⚑ Findings
+browser, ⛨ Indicators browser, ⇩ Export (MISP/STIX/CSV/Elastic/JSON),
+and the **◈ SocRadar console**: Vulnerability Intel (CISA KEV sync + NVD
+enrich), Attack Surface Management (domains/assets/discovery), Digital
+Risk Protection (brands/typosquat detection), and Threat Hunting (rules +
+runs) — reads for all roles, mutations analyst+ (role-gated buttons).
+
+**Alert honesty** — critical-only emails during first bulk scan
+(`min_severity` in dashboard settings); dedup + rate limiting (50/10 min)
++ circuit breaker. Intentional-repo floods (CTF/pentest collections) are
+a known triage topic: findings stay visible on the dashboard regardless.

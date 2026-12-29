@@ -7051,6 +7051,129 @@ def _pid_alive(pid: int) -> bool:
         return True
 
 
+def _live_running_scan() -> dict | None:
+    """Return the newest 'running' scan when its worker is ALIVE (busy).
+
+    Phantom rows (worker process dead) are closed honestly here and None is
+    returned ("safe to start"). Shared by the manual trigger AND the
+    auto-scan scheduler so both enforce identical liveness rules.
+    """
+    conn = get_db_connection()
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(scans)").fetchall()}
+        pid_sel = ", worker_pid" if "worker_pid" in cols else ""
+        row = conn.execute(
+            f"SELECT id, started_at{pid_sel} FROM scans WHERE status='running' "
+            "ORDER BY id DESC LIMIT 1").fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    worker_pid = row[2] if len(row) > 2 else None
+    if worker_pid and not _pid_alive(int(worker_pid)):
+        conn = get_db_connection()
+        try:
+            conn.execute(
+                "UPDATE scans SET status='failed', error=? "
+                "WHERE status='running' AND worker_pid=?",
+                ("interrupted: worker process no longer running "
+                 "(detected by duplicate-scan guard)", int(worker_pid)))
+            conn.commit()
+        finally:
+            conn.close()
+        logging.getLogger(__name__).warning(
+            "Closed phantom running scan (dead worker pid %s)", worker_pid)
+        return None
+    return {"id": row[0], "started_at": str(row[1] or ""), "worker_pid": worker_pid}
+
+
+def _spawn_scan_worker(triggeredBy: str) -> dict:
+    """Spawn a real scan worker with an honest log marker. Shared by the
+    manual trigger and the scheduler.
+
+    HANDLE LIFECYCLE (live-caught bug 2026-12-29): the log handle MUST stay
+    open through the Popen call - subprocess dups the OS handle into the
+    child AT SPAWN, so closing after Popen returns is safe, but a `with`
+    block that closes BEFORE Popen raises 'I/O operation on closed file'
+    and no worker is spawned (the first scheduler run died exactly this
+    way). Never wrap this handle in `with ... : Popen`."""
+    config_path = BASE_DIR / "src" / "config.yaml"
+    if not config_path.exists():
+        config_path = BASE_DIR / "src" / "config.example.yaml"
+    log_path = BASE_DIR / "data" / "scan_worker.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_handle = open(log_path, "a", encoding="utf-8")
+    try:
+        log_handle.write(
+            f"\n=== scan triggered {datetime.now(timezone.utc).isoformat()} "
+            f"by {triggeredBy} config={config_path.name} ===\n")
+        log_handle.flush()
+        process = subprocess.Popen(
+            [sys.executable, "-m", "src.main", "--config", str(config_path)],
+            cwd=str(BASE_DIR),
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+    finally:
+        log_handle.close()  # safe AFTER spawn: the child has its own handle
+    return {"pid": process.pid, "config": config_path.name}
+
+
+def _scan_interval_hours() -> float:
+    """Auto-scan interval: SCAN_INTERVAL_HOURS env, else the instance
+    config's monitoring.scan_interval_hours, else 6. Was dead config until
+    the scheduler existed (2026-12-29)."""
+    env = os.getenv("SCAN_INTERVAL_HOURS", "").strip()
+    if env:
+        try:
+            return max(0.25, float(env))
+        except ValueError:
+            pass
+    try:
+        import yaml
+        cfg_path = BASE_DIR / "src" / "config.yaml"
+        if cfg_path.exists():
+            cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+            hours = float((cfg.get("monitoring") or {}).get(
+                "scan_interval_hours", 6))
+            return max(0.25, hours)
+    except Exception:
+        pass
+    return 6.0
+
+
+def _scan_scheduler_loop() -> None:
+    """Auto-scan scheduler: honors monitoring.scan_interval_hours from the
+    instance config. NEVER stacks scans - _live_running_scan() governs
+    (a live scan blocks; a dead worker's phantom is closed and a fresh scan
+    starts). Same liveness rules as the manual trigger."""
+    _log = logging.getLogger(__name__)
+    time.sleep(180)  # boot settle: feed sync + first requests before scans
+    while True:
+        interval = _scan_interval_hours()
+        try:
+            if _live_running_scan() is None:
+                info = _spawn_scan_worker("scan-scheduler")
+                _log.info("scheduled scan started: pid=%s config=%s interval=%gh",
+                          info["pid"], info["config"], interval)
+        except Exception as exc:
+            _log.warning("scan scheduler failed: %s: %s",
+                         type(exc).__name__, exc)
+        time.sleep(interval * 3600)
+
+
+@app.on_event("startup")
+async def _start_scan_scheduler() -> None:
+    # In-process TestClients without a context manager never fire startup
+    # events; the env guards are belt-and-braces for pytest/CI runs.
+    if (os.getenv("PYTEST_CURRENT_TEST")
+            or os.getenv("SCAN_SCHEDULER_DISABLED") == "1"):
+        return
+    threading.Thread(target=_scan_scheduler_loop, name="scan-scheduler",
+                     daemon=True).start()
+
+
 @app.post("/api/scan/trigger")
 async def trigger_scan(current_user: dict = Depends(require_analyst)):
     """Start a real GitShield scan in a background process.
@@ -7070,77 +7193,35 @@ async def trigger_scan(current_user: dict = Depends(require_analyst)):
     the fallback for legacy rows without a recorded worker pid.
     """
     stale_hours = float(os.getenv("SCAN_STALE_HOURS", "12"))
-    conn = get_db_connection()
-    try:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(scans)").fetchall()}
-        pid_sel = ", worker_pid" if "worker_pid" in cols else ""
-        running = conn.execute(
-            f"SELECT started_at{pid_sel} FROM scans WHERE status='running' "
-            "ORDER BY id DESC LIMIT 1").fetchone()
-        worker_pid = running[1] if (running and pid_sel) else None
-    finally:
-        conn.close()
+    running = _live_running_scan()
     if running:
-        started_raw = str(running[0] or "").strip()
-        if worker_pid and not _pid_alive(int(worker_pid)):
-            # Phantom scan: the worker process is gone (crash/kill). Close
-            # the row honestly and let this trigger start a fresh scan.
-            conn = get_db_connection()
-            try:
-                conn.execute(
-                    "UPDATE scans SET status='failed', error=? "
-                    "WHERE status='running' AND worker_pid=?",
-                    ("interrupted: worker process no longer running "
-                     "(detected by duplicate-scan guard)", int(worker_pid)))
-                conn.commit()
-            finally:
-                conn.close()
-            logging.getLogger(__name__).warning(
-                "Closed phantom running scan (dead worker pid %s)", worker_pid)
-        else:
-            try:
-                started = datetime.fromisoformat(started_raw.replace("Z", "+00:00"))
-                if started.tzinfo is None:
-                    started = started.replace(tzinfo=timezone.utc)
-                age_hours = (datetime.now(timezone.utc) - started).total_seconds() / 3600
-            except ValueError:
-                age_hours = 0.0  # unparseable -> treat as fresh (conservative)
-            if age_hours < stale_hours:
-                hint = ("Wait for it to finish." if worker_pid else
-                        f"(legacy row without worker pid - auto-clears after {stale_hours:g}h)")
-                raise HTTPException(
-                    status_code=409,
-                    detail=(f"A scan is already running (started {started_raw}, "
-                            f"~{age_hours:.1f}h ago). {hint}"),
-                )
+        started_raw = running["started_at"].strip()
+        try:
+            started = datetime.fromisoformat(started_raw.replace("Z", "+00:00"))
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+            age_hours = (datetime.now(timezone.utc) - started).total_seconds() / 3600
+        except ValueError:
+            age_hours = 0.0  # unparseable -> treat as fresh (conservative)
+        if age_hours < stale_hours:
+            hint = ("Wait for it to finish." if running["worker_pid"] else
+                    f"(legacy row without worker pid - auto-clears after {stale_hours:g}h)")
+            raise HTTPException(
+                status_code=409,
+                detail=(f"A scan is already running (started {started_raw}, "
+                        f"~{age_hours:.1f}h ago). {hint}"),
+            )
     try:
-        config_path = BASE_DIR / "src" / "config.yaml"
-        if not config_path.exists():
-            config_path = BASE_DIR / "src" / "config.example.yaml"
-        log_path = BASE_DIR / "data" / "scan_worker.log"
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        log_handle = open(log_path, "a", encoding="utf-8")
-        log_handle.write(
-            f"\n=== scan triggered {datetime.now(timezone.utc).isoformat()} "
-            f"by {current_user.get('id', 'unknown')} config={config_path.name} ===\n"
-        )
-        log_handle.flush()
-        process = subprocess.Popen(
-            [sys.executable, "-m", "src.main", "--config", str(config_path)],
-            cwd=str(BASE_DIR),
-            stdout=log_handle,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        return {
-            "status": "started",
-            "message": "Scan initiated in background",
-            "pid": process.pid,
-            "config": config_path.name,
-            "log": "data/scan_worker.log",
-        }
+        info = _spawn_scan_worker(str(current_user.get("id") or "unknown"))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Unable to start scan: {exc}")
+    return {
+        "status": "started",
+        "message": "Scan initiated in background",
+        "pid": info["pid"],
+        "config": info["config"],
+        "log": "data/scan_worker.log",
+    }
 
 
 @app.get("/api/compliance-report/{framework}")
