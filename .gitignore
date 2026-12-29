@@ -47,3 +47,7 @@ techhealth-8k-5.jpg
 uncensored-llm-studio/
 vapt_report/
 vapt-studio/
+
+# GitShield instance config - contains real monitored identities (owner directive:
+# no real PII in the repo). Canonical example lives in src/config.example.yaml.
+Git Shield/src/config.yaml

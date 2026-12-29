@@ -37,11 +37,10 @@ def connect(db_url: str) -> sqlite3.Connection:
 
 def init_db(conn: sqlite3.Connection, schema_path: str | Path) -> None:
     schema = Path(schema_path).read_text(encoding="utf-8")
-    conn.executescript(schema)
 
     # Lightweight migrations keep existing self-hosted SQLite deployments
     # usable without requiring a separate migration command.
-    for table, column, ddl in (
+    LIGHT_MIGRATIONS = (
         ("findings", "risk_score", "ALTER TABLE findings ADD COLUMN risk_score INTEGER DEFAULT 0"),
         ("findings", "exposure_at", "ALTER TABLE findings ADD COLUMN exposure_at TEXT"),
         ("findings", "detected_at", "ALTER TABLE findings ADD COLUMN detected_at TEXT"),
@@ -51,10 +50,39 @@ def init_db(conn: sqlite3.Connection, schema_path: str | Path) -> None:
         ("monitored_users", "org_id", "ALTER TABLE monitored_users ADD COLUMN org_id INTEGER"),
         ("monitored_users", "team_id", "ALTER TABLE monitored_users ADD COLUMN team_id INTEGER"),
         ("iocs", "ioc_value_hash", "ALTER TABLE iocs ADD COLUMN ioc_value_hash TEXT"),
-    ):
-        columns = [row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()]
-        if column not in columns:
-            conn.execute(ddl)
+        # 2026-12-29: dark_web_alerts.indicator_value_hash was added to the
+        # schema after early deployments shipped. On drifted databases the
+        # schema script crashed (a later statement references the missing
+        # column) BEFORE the migration loop ever ran - scans died silently.
+        ("dark_web_alerts", "indicator_value_hash",
+         "ALTER TABLE dark_web_alerts ADD COLUMN indicator_value_hash TEXT"),
+        # Same drift class, second table (found by the full 45-table diff):
+        # idx_threat_intel_feeds_value_hash referenced the missing column.
+        ("threat_intel_feeds", "indicator_value_hash",
+         "ALTER TABLE threat_intel_feeds ADD COLUMN indicator_value_hash TEXT"),
+    )
+
+    def _migrate() -> None:
+        for table, column, ddl in LIGHT_MIGRATIONS:
+            try:
+                columns = [row[1] for row in
+                           conn.execute(f"PRAGMA table_info({table})").fetchall()]
+                if column not in columns:
+                    conn.execute(ddl)
+            except sqlite3.Error:
+                pass  # table not created yet - CREATE TABLE IF NOT EXISTS handles it
+
+    try:
+        conn.executescript(schema)
+    except sqlite3.OperationalError:
+        # Drifted legacy deployment: pre-existing tables predate the current
+        # schema, so later statements (indexes etc.) fail on missing columns.
+        # Apply the lightweight migrations, then retry the script ONCE. A
+        # second failure propagates (visible in the scan worker log) - it is
+        # never swallowed into a fake "clean" state.
+        _migrate()
+        conn.executescript(schema)
+    _migrate()
 
     # Advanced dark web threat tracking tables - create if not exist
     advanced_tables = (

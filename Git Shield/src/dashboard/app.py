@@ -6818,12 +6818,30 @@ _schedule_thread.start()
 
 @app.post("/api/scan/trigger")
 async def trigger_scan(current_user: dict = Depends(require_analyst)):
-    """Start a real GitShield scan in a background process."""
+    """Start a real GitShield scan in a background process.
+
+    2026-12-28 fixes: (1) prefer src/config.yaml (the real instance config)
+    over the hardcoded config.example.yaml, which carried a FICTIONAL
+    example-user and min_severity=low alerting; (2) worker output goes to
+    data/scan_worker.log instead of an unread stdout PIPE - the pipe both
+    hid crashes and could deadlock once its buffer filled.
+    """
     try:
+        config_path = BASE_DIR / "src" / "config.yaml"
+        if not config_path.exists():
+            config_path = BASE_DIR / "src" / "config.example.yaml"
+        log_path = BASE_DIR / "data" / "scan_worker.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_handle = open(log_path, "a", encoding="utf-8")
+        log_handle.write(
+            f"\n=== scan triggered {datetime.now(timezone.utc).isoformat()} "
+            f"by {current_user.get('id', 'unknown')} config={config_path.name} ===\n"
+        )
+        log_handle.flush()
         process = subprocess.Popen(
-            [sys.executable, "-m", "src.main", "--config", "src/config.example.yaml"],
+            [sys.executable, "-m", "src.main", "--config", str(config_path)],
             cwd=str(BASE_DIR),
-            stdout=subprocess.PIPE,
+            stdout=log_handle,
             stderr=subprocess.STDOUT,
             text=True,
         )
@@ -6831,6 +6849,8 @@ async def trigger_scan(current_user: dict = Depends(require_analyst)):
             "status": "started",
             "message": "Scan initiated in background",
             "pid": process.pid,
+            "config": config_path.name,
+            "log": "data/scan_worker.log",
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Unable to start scan: {exc}")
