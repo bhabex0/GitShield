@@ -1,24 +1,44 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-sqlalchemy==2.0.23
-alembic==1.13.1
-pydantic==2.5.3
-python-dotenv==1.0.0
-pyjwt==2.8.0
-python-multipart==0.0.6
-requests==2.31.0
-boto3==1.28.50
-# Runtime dependencies previously missing (review item H39 / C8):
+# ============================================================================
+# Dependency pins - REALIGNED 2026-12-30 (full-project audit)
+#
+# The previous pins were 2023-era (fastapi 0.104.1, pydantic 2.5.3,
+# pytest 7.4.3) while the live instance and the 300-test suite actually run
+# 2025/26-era versions (fastapi 0.165.0, pydantic 2.14.4, pytest 9.2.0).
+# CI and Docker were therefore testing a dependency set that existed
+# nowhere. Exact pins below = the versions the suite passes against.
+#
+# Removed: watchdog (zero imports/references anywhere), pytest-asyncio
+# (zero async tests; the old 0.21.1 pin conflicts with pytest 9).
+# ============================================================================
+
+# Core runtime (exact pins = tested versions; all pure-Python or with
+# cp311 wheels, so CI's Python 3.11 and Docker's python:3.11-slim install
+# exactly these)
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.0.59
+alembic==1.20.1
+pydantic==2.14.4
+python-dotenv==1.2.4
+pyjwt==2.15.1
+python-multipart==0.0.34
+requests==2.34.2
+boto3==1.44.11
+
+# Numeric/ML stack: ranges - CI (3.11) and Docker (3.11-slim) resolve the
+# newest 3.11-compatible builds; tested locally against numpy 2.5.5 /
+# scikit-learn 1.10.0 / maxminddb 3.3.0 on Python 3.15.
 numpy>=1.26          # UEBA stream processor (src/scanner/stream_processor.py)
 PyYAML>=6.0          # YAML config handling (src/dashboard/operations.py)
 scikit-learn>=1.3    # ML detector + cli train-ml (Dockerfile installs libgomp1 for this)
 joblib>=1.3          # ML model persistence
 maxminddb>=2.6       # GeoLite2 MMDB reader (threat-feed geo enrichment)
 geoip2>=4.8          # city/country lookups (src/scanner/geoip.py)
-# Test dependencies (kept here for single-file installs; see pyproject [dev] extra):
-pytest==7.4.3
-pytest-asyncio==0.21.1
-httpx==0.24.1
-watchdog==6.0.0
-aiohttp==3.9.5
-apscheduler==3.10.4
+
+# Test + HTTP client (fastapi TestClient requires httpx)
+pytest==9.2.0
+httpx==0.28.1
+
+# Integrations / misc
+apscheduler==3.11.3
+aiohttp==3.14.5
