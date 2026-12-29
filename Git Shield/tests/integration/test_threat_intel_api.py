@@ -31,6 +31,17 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("GEOLITE2_CITY_PATH", str(tmp_path / "absent.mmdb"))
     monkeypatch.delenv("GEOLITE2_ACCOUNT_ID", raising=False)
     monkeypatch.delenv("GEOLITE2_LICENSE_KEY", raising=False)
+    # Hermetic geo: the real machine's own DB / mmdb must never leak in.
+    monkeypatch.setenv("GEOLOCATION_OWN_DB_PATH", str(tmp_path / "absent-own.db"))
+    from src.scanner import geoip
+    geoip._geo_status_cache = None
+    geoip._geo_status_at = 0.0
+    try:
+        from src.scanner import geo_own_db
+        geo_own_db._status_cache = None
+        geo_own_db._status_at = 0.0
+    except ImportError:
+        pass
 
     db_path = tmp_path / "ti.db"
     conn = sqlite3.connect(db_path)

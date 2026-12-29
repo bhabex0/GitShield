@@ -488,6 +488,7 @@
           <div class="tf-row" style="margin-top:6px"><span class="tf-name">Geolocation</span><span class="tf-state" id="tfGeo">…</span></div>
           <div class="tf-actions">
             <button class="tf-btn" id="btnBrowseIocs" type="button">⛨ Browse indicators</button>
+            <button class="tf-btn" id="btnExportIntel" type="button" title="Export indicators: MISP / STIX 2.1 / CSV / Elastic bulk / JSON">⇩ Export…</button>
             <button class="tf-btn" id="btnSyncFeeds" type="button" title="Sync the real public feeds now">⟳ Sync now</button>
           </div>
           <div class="tf-note" id="tfNote">Feeds sync every 6h (server-side). ThreatFox/URLhaus need a free abuse.ch key (ABUSE_CH_API_KEY); geolocation needs a free MaxMind GeoLite2-City database. Until configured, those states are reported honestly — never faked.</div>
@@ -510,6 +511,9 @@
         <span class="zoom-lvl" id="zoomLevel">1.0×</span>
       </div>
       <div class="map-btns">
+        <button class="map-btn" id="btnHunt" type="button" aria-label="Open threat hunt" style="display:flex">
+          ⌕ Hunt
+        </button>
         <button class="map-btn" id="btnFindingsBrowser" type="button" aria-label="Open findings browser">
           ⚑ Findings <span class="cnt" id="findingsBrowserCount">0</span>
         </button>
@@ -1763,15 +1767,24 @@
         : d.type === 'domain' ? 'malicious_domain' : d.type;
       var geoHtml;
       if (d.geo_city || d.geo_country || d.geo_lat != null) {
+        var geoSrc = d.geo_source
+          ? esc(String(d.geo_source))
+          : 'real database lookup';
         geoHtml = '<div class="k">Location</div><div class="v">' +
           esc([d.geo_city, d.geo_country].filter(Boolean).join(', ') || '—') +
           (d.geo_lat != null ? ' · ' + Number(d.geo_lat).toFixed(3) + ', ' + Number(d.geo_lon).toFixed(3) : '') +
-          '</div><div class="k">Geo source</div><div class="v">MaxMind GeoLite2-City (real lookup)' +
+          '</div><div class="k">Geo source</div><div class="v">' +
+          esc(geoSrc) +
           (d.type === 'cidr' ? ' · coordinates are the block base address (approximate by nature)' : '') + '</div>';
+        if (d.geo_asn) {
+          geoHtml += '<div class="k">ASN</div><div class="v">AS' + esc(d.geo_asn) +
+            (d.geo_asn_org ? ' · ' + esc(d.geo_asn_org) : '') + ' (GeoLite2-ASN)</div>';
+        }
       } else {
         geoHtml = '<div class="k">Location</div><div class="v dim">—</div>' +
           '<div class="k">Geo source</div><div class="v dim">Geolocation not configured. Add a free MaxMind ' +
-          'GeoLite2-City database (data/GeoLite2-City.mmdb) to light up real coordinates. Nothing is estimated.</div>';
+          'GeoLite2-City database (data/GeoLite2-City.mmdb) or build the self-hosted DB ' +
+          '(python -m scanner.geo_own_db build) to light up real coordinates. Nothing is estimated.</div>';
       }
       var corr = d.findings_correlations || [];
       var corrHtml = corr.length
@@ -2058,15 +2071,164 @@
       '<div class="tf-note" style="margin-top:6px;color:var(--text-dim)">from the latest 100 real findings · click ⚑ Findings for the full browser</div>';
   }
 
+  /* ---- role-aware sync gate (2026-12-29: viewer sessions kept clicking
+     Sync and getting honest-but-confusing 403s; disable the button with a
+     clear reason instead. Server-side auto-sync runs regardless.) ---- */
+  function applyRoleGate() {
+    apiGet('/api/auth/me').then(function (me) {
+      var role = String((me && me.role) || 'viewer').toLowerCase();
+      var canSync = ['analyst', 'admin', 'super_admin'].indexOf(role) >= 0;
+      var btn = document.getElementById('btnSyncFeeds');
+      if (btn) {
+        btn.disabled = !canSync;
+        btn.title = canSync
+          ? 'Sync the real public feeds now'
+          : 'Manual sync needs analyst+ (signed in as ' + role +
+            '). Automatic server-side sync still runs every 6h.';
+      }
+    }).catch(function () { /* no session: button stays as-is */ });
+  }
+
+  /* ---- threat hunt pivot (indicators + findings + actors + campaigns) ---- */
+  function openHunt() {
+    openModal('Threat hunt', 'one query across every real store — click a result for its full record',
+      '<input class="ioc-search" id="huntInput" type="search" placeholder="IP, domain, hash, username, rule, malware family…" value="">' +
+      '<div id="huntResults"><div class="modal-empty">Type a query (2+ characters).</div></div>');
+    var input = document.getElementById('huntInput');
+    var deb = null;
+    input.addEventListener('input', function () {
+      clearTimeout(deb);
+      deb = setTimeout(function () { runHunt(input.value.trim()); }, 400);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') runHunt(input.value.trim());
+    });
+    input.focus();
+  }
+  function huntGroupHtml(title, group, kind) {
+    if (!group || !group.total) return '';
+    var rows = (group.items || []).map(function (it) {
+      if (kind === 'indicators') {
+        return '<tr class="row-click" data-hunt="indicator" data-id="' + esc(it.id) + '">' +
+          '<td class="mono">' + esc(String(it.value).slice(0, 44)) + '</td><td>' + esc(it.type) +
+          '</td><td class="dim">' + esc(String(it.source || '').slice(0, 24)) +
+          '</td><td class="dim">' + timeAgo(it.last_seen) + '</td></tr>';
+      }
+      if (kind === 'findings') {
+        return '<tr class="row-click" data-hunt="finding" data-id="' + esc(it.id) + '">' +
+          '<td><span class="sev-pill ' + esc(String(it.severity || '').toLowerCase()) + '">' +
+          esc(it.severity || '?') + '</span></td><td>' + esc(String(it.rule_name || '').slice(0, 26)) +
+          '</td><td class="dim">' + esc(String(it.file_path || '').slice(0, 30)) +
+          '</td><td class="dim">' + esc(String(it.repo_full_name || '').slice(0, 24)) + '</td></tr>';
+      }
+      if (kind === 'actors') {
+        return '<tr class="row-click" data-hunt="actor" data-id="' + esc(it.id) + '">' +
+          '<td>' + esc(it.name || '?') + '</td><td class="dim">' + esc(it.origin || '—') +
+          '</td><td class="dim">' + esc(it.confidence || '—') + '</td><td></td></tr>';
+      }
+      return '<tr><td>' + esc(it.name || '?') + '</td><td class="dim">' + esc(it.status || '') +
+        '</td><td class="dim"></td><td></td></tr>';
+    }).join('');
+    var heads = {
+      indicators: ['value', 'type', 'source', 'last seen'],
+      findings: ['sev', 'rule', 'file', 'repo'],
+      actors: ['actor', 'origin', 'confidence', ''],
+      campaigns: ['campaign', 'status', '', '']
+    }[kind] || [];
+    return '<h4 style="margin:12px 0 4px;font-size:12px;color:var(--text)">' + esc(title) +
+      ' <span class="dim">(' + Number(group.total).toLocaleString() + ')</span></h4>' +
+      '<table class="ioc-table"><thead><tr>' +
+      heads.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+  function runHunt(q) {
+    var box = document.getElementById('huntResults');
+    if (!box) return;
+    if (!q || q.length < 2) {
+      box.innerHTML = '<div class="modal-empty">Type a query (2+ characters).</div>';
+      return;
+    }
+    box.innerHTML = '<div class="modal-empty">Hunting across real stores…</div>';
+    apiGet('/api/threat-feed/hunt?q=' + encodeURIComponent(q) + '&limit=10').then(function (r) {
+      var html = huntGroupHtml('Indicators', r.indicators, 'indicators') +
+        huntGroupHtml('Your findings', r.findings, 'findings') +
+        huntGroupHtml('Threat actors', r.actors, 'actors') +
+        huntGroupHtml('Campaigns', r.campaigns, 'campaigns');
+      var totalHits = (r.indicators.total + r.findings.total +
+        r.actors.total + r.campaigns.total) || 0;
+      box.innerHTML = (totalHits
+        ? html
+        : '<div class="modal-empty">No real matches for "' + esc(q) + '" in any store. ' +
+          'Empty results are honest — nothing is invented.</div>') +
+        '<div class="tf-note" style="margin-top:10px">' + esc(r.honesty || '') + '</div>';
+      box.querySelectorAll('tr[data-hunt]').forEach(function (tr) {
+        tr.addEventListener('click', function () {
+          var kind = tr.getAttribute('data-hunt'), id = tr.getAttribute('data-id');
+          if (kind === 'indicator') openIndicatorDetail(id);
+          else if (kind === 'finding') openFindingDetail(id);
+          else if (kind === 'actor') openActorDetail(id);
+        });
+      });
+    }).catch(function (err) {
+      box.innerHTML = '<div class="modal-empty">Hunt failed: ' +
+        esc(String((err && err.message) || err)) + '</div>';
+    });
+  }
+
+  /* ---- export downloads (MISP / STIX / CSV / Elastic / JSON) ---- */
+  function openExportModal() {
+    openModal('Export indicators', 'real synced indicators — every file carries source provenance',
+      '<div class="tf-actions" style="margin-top:0">' +
+        ['misp', 'stix', 'csv', 'elastic', 'json'].map(function (f) {
+          return '<button class="tf-btn" data-fmt="' + f + '">⇩ ' + f.toUpperCase() + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="tf-note" style="margin-top:10px">MISP: event JSON for import/push into your MISP instance. ' +
+      'STIX 2.1: bundle with deterministic indicator UUIDs. CSV: round-trips back through the import endpoint. ' +
+      'Elastic: _bulk NDJSON for Elasticsearch (gitshield-indicators-YYYY.MM index, ECS-ish fields). ' +
+      'JSON: full fidelity + feed registry. Exports contain exactly what the server synced — nothing fabricated.</div>' +
+      '<div id="exportStatus" class="tf-note"></div>');
+    modalBody.querySelectorAll('button[data-fmt]').forEach(function (b) {
+      b.addEventListener('click', function () { downloadExport(b.getAttribute('data-fmt'), b); });
+    });
+  }
+  function downloadExport(fmt, btn) {
+    var status = document.getElementById('exportStatus');
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = 'Exporting ' + fmt + '…';
+    fetch('/api/threat-feed/export?format=' + encodeURIComponent(fmt) + '&limit=20000', {
+      headers: { 'Authorization': 'Bearer ' + token() }, credentials: 'same-origin'
+    }).then(function (r) {
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      return r.blob();
+    }).then(function (blob) {
+      var ext = { misp: 'json', stix: 'json', csv: 'csv', elastic: 'ndjson', json: 'json' }[fmt] || 'txt';
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gitshield_indicators_' + fmt + '.' + ext;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      if (status) status.textContent = 'Downloaded ' + fmt + ' (' +
+        Math.max(1, Math.round(blob.size / 1024)) + ' KB) — real synced data only.';
+    }).catch(function (err) {
+      if (status) status.textContent = 'Export failed: ' + String((err && err.message) || err);
+    }).finally(function () { if (btn) btn.disabled = false; });
+  }
+
   /* ---- wire buttons ---- */
   var btnBrowse = document.getElementById('btnBrowseIocs');
   var btnMapBrowser = document.getElementById('btnIndicatorBrowser');
   var btnFindingsBtn = document.getElementById('btnFindingsBrowser');
   var btnSync = document.getElementById('btnSyncFeeds');
+  var btnHunt = document.getElementById('btnHunt');
+  var btnExport = document.getElementById('btnExportIntel');
   if (btnBrowse) btnBrowse.addEventListener('click', function () { openBrowser(true); });
   if (btnMapBrowser) btnMapBrowser.addEventListener('click', function () { openBrowser(true); });
   if (btnFindingsBtn) btnFindingsBtn.addEventListener('click', function () { openFindingsBrowser(); });
   if (btnSync) btnSync.addEventListener('click', syncNow);
+  if (btnHunt) btnHunt.addEventListener('click', openHunt);
+  if (btnExport) btnExport.addEventListener('click', openExportModal);
 
   /* ------------------------------------------------ timers */
   var sessionStart = Date.now();
@@ -2108,7 +2270,7 @@
   window.addEventListener('resize', function () { resize(); refreshRealData(); });
   resize();
   refreshRealData();
-  if (token()) loadExternalFeed();
+  if (token()) { loadExternalFeed(); applyRoleGate(); }
   requestAnimationFrame(draw);
 })();
 </script>

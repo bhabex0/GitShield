@@ -7522,6 +7522,254 @@ from .response_extras import register_response_extras as _register_response_extr
 _register_response_extras(app, get_db_connection)
 
 # ============================================================================
+# SocRadar-inspired modules (Digital Risk Protection, Attack Surface
+# Management, Vulnerability Intelligence, Threat Hunting). All data comes
+# from real/public sources or the organization's own store - never
+# simulated. Unconfigured sources report honest empty states.
+# ============================================================================
+from pydantic import BaseModel  # noqa: E402 (already imported at top)
+
+
+# --------------------------------------------------------------------------
+# Digital Risk Protection (DRP)
+# --------------------------------------------------------------------------
+
+class DRPBrandRequest(BaseModel):
+    name: str
+    domain: str
+    keywords: Optional[List[str]] = None
+
+
+@app.get("/api/drp/brands")
+def drp_list_brands(current_user: dict = Depends(require_viewer)):
+    from ..scanner.digital_risk import DRPDatabase
+    db = DRPDatabase()
+    return {"brands": db.list_brands()}
+
+
+@app.post("/api/drp/brands")
+def drp_add_brand(body: DRPBrandRequest,
+                  current_user: dict = Depends(require_analyst)):
+    from ..scanner.digital_risk import DRPDatabase
+    db = DRPDatabase()
+    try:
+        rid = db.upsert_brand(body.name, body.domain, body.keywords,
+                              str(current_user.get("id") or "system"))
+    except Exception as exc:
+        raise HTTPException(status_code=400,
+                            detail=f"{type(exc).__name__}: {str(exc)[:200]}")
+    return {"status": "ok", "brand_id": rid}
+
+
+@app.get("/api/drp/alerts")
+def drp_list_alerts(
+        kind: Optional[str] = Query(None),
+        severity: Optional[str] = Query(None),
+        limit: int = Query(100, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+        current_user: dict = Depends(require_viewer)):
+    from ..scanner.digital_risk import DRPDatabase
+    db = DRPDatabase()
+    return {"alerts": db.list_alerts(kind=kind, severity=severity,
+                                     limit=limit, offset=offset),
+            "total": db.count_alerts()}
+
+
+@app.post("/api/drp/detect/typosquatting")
+def drp_detect_typosquatting(
+        body: dict, current_user: dict = Depends(require_analyst)):
+    from ..scanner.digital_risk import DRPDatabase, DRPDetector
+    brand_name = str(body.get("name") or "").strip()
+    brand_domain = str(body.get("domain") or "").strip()
+    if not brand_name or not brand_domain:
+        raise HTTPException(status_code=400, detail="name and domain are required")
+    db = DRPDatabase()
+    detector = DRPDetector(db)
+    alerts = detector.detect_typosquatting(brand_name, brand_domain)
+    for a in alerts:
+        db.add_alert(a)
+    return {"status": "ok", "alerts": [a.__dict__ for a in alerts]}
+
+
+# --------------------------------------------------------------------------
+# Attack Surface Management (ASM)
+# --------------------------------------------------------------------------
+
+class ASMDomainRequest(BaseModel):
+    domain: str
+
+
+class ASMDiscoverRequest(BaseModel):
+    domain: str
+    probe_ports: bool = False
+
+
+@app.get("/api/asm/domains")
+def asm_list_domains(current_user: dict = Depends(require_viewer)):
+    from ..scanner.attack_surface import ASMDatabase
+    db = ASMDatabase()
+    return {"domains": db.list_monitored_domains()}
+
+
+@app.post("/api/asm/domains")
+def asm_add_domain(body: ASMDomainRequest,
+                   current_user: dict = Depends(require_analyst)):
+    from ..scanner.attack_surface import ASMDatabase
+    db = ASMDatabase()
+    domain = str(body.domain or "").strip()
+    if not domain:
+        raise HTTPException(status_code=400, detail="domain is required")
+    try:
+        rid = db.upsert_monitored_domain(domain)
+    except Exception as exc:
+        raise HTTPException(status_code=400,
+                            detail=f"{type(exc).__name__}: {str(exc)[:200]}")
+    return {"status": "ok", "domain_id": rid}
+
+
+@app.get("/api/asm/assets")
+def asm_list_assets(
+        kind: Optional[str] = Query(None),
+        limit: int = Query(100, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+        current_user: dict = Depends(require_viewer)):
+    from ..scanner.attack_surface import ASMDatabase
+    db = ASMDatabase()
+    return {"assets": db.list_assets(kind=kind, limit=limit, offset=offset),
+            "total": db.count_assets()}
+
+
+@app.post("/api/asm/discover")
+def asm_discover(body: ASMDiscoverRequest,
+                 current_user: dict = Depends(require_analyst)):
+    from ..scanner.attack_surface import ASMDatabase, ASMDetector
+    domain = str(body.domain or "").strip()
+    if not domain:
+        raise HTTPException(status_code=400, detail="domain is required")
+    db = ASMDatabase()
+    detector = ASMDetector(db)
+    assets = detector.discover_assets(domain, probe_ports=body.probe_ports)
+    for a in assets:
+        db.add_asset(a)
+    return {"status": "ok", "assets": [a.__dict__ for a in assets]}
+
+
+# --------------------------------------------------------------------------
+# Vulnerability Intelligence
+# --------------------------------------------------------------------------
+
+@app.get("/api/vuln/records")
+def vuln_list_records(
+        kev_only: bool = Query(False),
+        min_risk: Optional[int] = Query(None),
+        severity: Optional[str] = Query(None),
+        limit: int = Query(100, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+        current_user: dict = Depends(require_viewer)):
+    from ..scanner.vuln_intel import VulnDatabase
+    db = VulnDatabase()
+    return {"records": db.list_records(kev_only=kev_only, min_risk=min_risk,
+                                       severity=severity, limit=limit,
+                                       offset=offset),
+            "total": db.count_records()}
+
+
+@app.post("/api/vuln/sync/kev")
+def vuln_sync_kev(current_user: dict = Depends(require_analyst)):
+    from ..scanner.vuln_intel import VulnDatabase, VulnDetector
+    db = VulnDatabase()
+    detector = VulnDetector(db)
+    result = detector.sync_cisa_kev()
+    return result
+
+
+@app.get("/api/vuln/enrich/{cve_id}")
+def vuln_enrich_cve(cve_id: str, current_user: dict = Depends(require_analyst)):
+    from ..scanner.vuln_intel import VulnDatabase, VulnDetector
+    db = VulnDatabase()
+    detector = VulnDetector(db)
+    record = detector.enrich_from_nvd(cve_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="CVE not found or NVD unavailable")
+    return record.__dict__
+
+
+# --------------------------------------------------------------------------
+# Threat Hunting
+# --------------------------------------------------------------------------
+
+class HuntRuleRequest(BaseModel):
+    name: str
+    kind: str  # ioc | keyword | correlation
+    expression: str
+    severity: str = "medium"
+
+
+@app.get("/api/hunt/rules")
+def hunt_list_rules(enabled_only: bool = Query(False),
+                    current_user: dict = Depends(require_viewer)):
+    from ..scanner.threat_hunt import HuntDatabase
+    db = HuntDatabase()
+    return {"rules": db.list_rules(enabled_only=enabled_only)}
+
+
+@app.post("/api/hunt/rules")
+def hunt_create_rule(body: HuntRuleRequest,
+                     current_user: dict = Depends(require_analyst)):
+    from ..scanner.threat_hunt import ThreatHunter, HuntDatabase
+    from ..scanner.threat_intel import ThreatIntelDatabase
+    tidb = ThreatIntelDatabase()
+    hdb = HuntDatabase()
+    hunter = ThreatHunter(tidb, hdb)
+    rid = hunter.create_rule(body.name, body.kind, body.expression,
+                             body.severity)
+    return {"status": "ok", "rule_id": rid}
+
+
+@app.delete("/api/hunt/rules/{rule_id}")
+def hunt_delete_rule(rule_id: str, current_user: dict = Depends(require_analyst)):
+    from ..scanner.threat_hunt import HuntDatabase
+    db = HuntDatabase()
+    ok = db.delete_rule(rule_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Hunt rule not found")
+    return {"status": "ok"}
+
+
+@app.get("/api/hunt/results")
+def hunt_list_results(
+        rule_id: Optional[str] = Query(None),
+        limit: int = Query(100, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+        current_user: dict = Depends(require_viewer)):
+    from ..scanner.threat_hunt import HuntDatabase
+    db = HuntDatabase()
+    return {"results": db.list_results(rule_id=rule_id, limit=limit,
+                                       offset=offset)}
+
+
+@app.post("/api/hunt/run/{rule_id}")
+def hunt_run_rule(rule_id: str,
+                  current_user: dict = Depends(require_analyst)):
+    from ..scanner.threat_hunt import HuntDatabase, ThreatHunter
+    from ..scanner.threat_intel import ThreatIntelDatabase
+    hdb = HuntDatabase()
+    tidb = ThreatIntelDatabase()
+    hunter = ThreatHunter(tidb, hdb)
+    rule = next((r for r in hdb.list_rules() if r["rule_id"] == rule_id), None)
+    if not rule:
+        raise HTTPException(status_code=404, detail="Hunt rule not found")
+    # Pull findings from the local DB for the hunt.
+    conn = get_db_connection()
+    try:
+        findings = [dict(r) for r in conn.execute(
+            "SELECT * FROM findings ORDER BY id DESC LIMIT 500").fetchall()]
+    finally:
+        conn.close()
+    results = hunter.run_rule(rule, findings)
+    return {"status": "ok", "rule_id": rule_id, "matches": [r.__dict__ for r in results]}
+
+# ============================================================================
 # Threat Intel Feeds (2026-12-29): real-feed sync + indicator API powering
 # the Global Threat Map (monitor.localhost). REAL DATA ONLY - feeds without
 # a configured abuse.ch key report skipped_no_key; geolocation without a
@@ -7531,6 +7779,13 @@ _register_response_extras(app, get_db_connection)
 from .threat_intel_api import router as threat_intel_router  # noqa: E402
 
 app.include_router(threat_intel_router)
+
+# Threat-intel integration layer (2026-12-29): MISP/STIX/CSV/JSON/Elastic
+# exports, SIEM/SOAR webhook push, enrichment + hunt pivots over the
+# unified indicator store.
+from .intel_exports import router as intel_exports_router  # noqa: E402
+
+app.include_router(intel_exports_router)
 
 _THREAT_SYNC_INTERVAL_HOURS = float(os.getenv("THREAT_FEED_SYNC_HOURS", "6"))
 

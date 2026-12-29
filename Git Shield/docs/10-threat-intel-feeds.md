@@ -86,6 +86,58 @@ reports `imported` (dark-web monitor DB) and `mirrored_to_iocs`
 (main indicator store) separately; a mirror failure is reported in
 `mirror_error` and never fails the import.
 
+## Self-hosted geolocation (no key needed)
+
+`src/scanner/geo_own_db.py` builds a **self-hosted city-level geolocation
+database** from the GeoLite2-City CSVs already in `data/`:
+
+    python -m scanner.geo_own_db build     # offline, from local CSVs
+    python -m scanner.geo_own_db status    # honest state + row counts
+
+Lookup order (`src/scanner/geoip.py`): **own DB first** (offline, no
+credentials), then `GeoLite2-City.mmdb` (local file or auto-download with
+`GEOLITE2_ACCOUNT_ID`/`GEOLITE2_LICENSE_KEY`). ASN enrichment reads
+`GeoLite2-ASN.mmdb` when present. Every stored geo carries `geo_source` —
+which real database provided it. Coordinates are never estimated.
+
+## Integration layer (2026-12-29)
+
+`src/dashboard/intel_exports.py` — built on the unified `iocs` store:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/threat-feed/export?format=misp\|stix\|csv\|json\|elastic` | Interoperable exports (see below) |
+| `POST /api/threat-feed/export/push` (analyst+) | Push a batch to `SIEM_WEBHOOK_URL` / `SOAR_WEBHOOK_URL` — audited, honest delivery status |
+| `GET /api/threat-feed/enrich?value=&type=` | Reputation + live geo/ASN + related findings/actors for any IP/domain/hash/URL |
+| `GET /api/threat-feed/hunt?q=` | Threat-hunting pivot across indicators, findings, actors, campaigns |
+
+**Export formats**
+- **MISP**: event JSON (`Event.Attribute` objects; ip-dst/domain/url/hash
+  types; CIDR + generic hashes honestly typed `other` with provenance
+  comments — MISP has no CIDR attribute type). Tags sanitized to MISP rules.
+- **STIX 2.1**: bundle with deterministic `indicator--` UUIDs (uuid5),
+  standard patterns (`ipv4-addr`, `domain-name`, `url`, `file:hash`,
+  `email-addr`); CIDR uses the documented `gitshield:block` extension;
+  generic hashes are SKIPPED with a counted reason (a pattern would be a
+  guess).
+- **CSV**: round-trips back through `POST /api/dark-web/import`
+  (`indicator_value,indicator_type,source,confidence,tags` + geo columns).
+- **Elastic**: `_bulk` NDJSON for Elasticsearch — monthly index
+  `gitshield-indicators-YYYY.MM`, ECS-ish fields (`ip`, `domain`, `url`,
+  `file.hash.*`, `as.number`, `as.organization.name`, `geo.location`,
+  `labels`) + `gitshield.*` provenance.
+- **JSON**: full fidelity + feed-registry metadata.
+
+**SIEM/SOAR push**: set `SIEM_WEBHOOK_URL` or `SOAR_WEBHOOK_URL` in `.env`
+(collector endpoint accepting JSON POST). Unconfigured → honest 400 with
+setup guidance; HTTP failures reported with the real status; every push is
+audited (`threat_intel_pushed`).
+
+**Map UI**: ⌕ Hunt button (pivot search), ⇩ Export… button (all five
+formats, downloaded with auth), role-aware Sync button (viewer sessions get
+a clear explanation instead of repeated 403s), geo_source shown in every
+indicator's detail modal.
+
 ## Operations
 
 - Sync schedule: `THREAT_FEED_SYNC_HOURS` (default 6). First sync runs

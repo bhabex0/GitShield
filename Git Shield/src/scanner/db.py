@@ -67,6 +67,9 @@ def init_db(conn: sqlite3.Connection, schema_path: str | Path) -> None:
         ("iocs", "geo_city", "ALTER TABLE iocs ADD COLUMN geo_city TEXT"),
         ("iocs", "geo_lat", "ALTER TABLE iocs ADD COLUMN geo_lat REAL"),
         ("iocs", "geo_lon", "ALTER TABLE iocs ADD COLUMN geo_lon REAL"),
+        ("iocs", "geo_asn", "ALTER TABLE iocs ADD COLUMN geo_asn INTEGER"),
+        ("iocs", "geo_asn_org", "ALTER TABLE iocs ADD COLUMN geo_asn_org TEXT"),
+        ("iocs", "geo_source", "ALTER TABLE iocs ADD COLUMN geo_source TEXT"),
         # 2026-12-29: scan worker liveness anchor (duplicate-scan guard).
         ("scans", "worker_pid", "ALTER TABLE scans ADD COLUMN worker_pid INTEGER"),
     )

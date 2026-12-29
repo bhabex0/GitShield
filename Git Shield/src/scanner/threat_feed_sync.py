@@ -79,7 +79,10 @@ FEEDS: Dict[str, Dict[str, Any]] = {
         "label": "abuse.ch ThreatFox",
         "kind": "threatfox_api",
         "auth_env": "ABUSE_CH_API_KEY",
-        "max_bytes": 8 * 1024 * 1024,
+        # 7 days of ThreatFox IOCs routinely exceeds 8 MB (observed 2026-12-29:
+        # truncated at the old cap -> mid-JSON cutoff -> JSONDecodeError).
+        "max_bytes": 48 * 1024 * 1024,
+        "days": 7,
         "note": "Rich IOC feed (ip:port, domains, URLs, hashes + malware families).",
     },
     "urlhaus": {
@@ -87,7 +90,7 @@ FEEDS: Dict[str, Dict[str, Any]] = {
         "label": "abuse.ch URLhaus",
         "kind": "urlhaus_api",
         "auth_env": "ABUSE_CH_API_KEY",
-        "max_bytes": 8 * 1024 * 1024,
+        "max_bytes": 16 * 1024 * 1024,
         "note": "Malicious URL feed with threat labels + tags.",
     },
 }
@@ -137,6 +140,9 @@ _IOC_GEO_COLUMNS = (
     ("geo_city", "ALTER TABLE iocs ADD COLUMN geo_city TEXT"),
     ("geo_lat", "ALTER TABLE iocs ADD COLUMN geo_lat REAL"),
     ("geo_lon", "ALTER TABLE iocs ADD COLUMN geo_lon REAL"),
+    ("geo_asn", "ALTER TABLE iocs ADD COLUMN geo_asn INTEGER"),
+    ("geo_asn_org", "ALTER TABLE iocs ADD COLUMN geo_asn_org TEXT"),
+    ("geo_source", "ALTER TABLE iocs ADD COLUMN geo_source TEXT"),
 )
 
 
@@ -177,7 +183,12 @@ def _fetch(url: str, max_bytes: int, auth_key: Optional[str] = None,
         for chunk in resp.iter_content(65536):
             buf.write(chunk)
             if buf.tell() > max_bytes:
-                break  # truncation guard - feeds are small; cap is safety
+                # Honest failure: a truncated body is corrupt JSON/CSV -
+                # returning it would produce cryptic parse errors (or worse,
+                # silent partial data). Raise an actionable error instead.
+                raise ValueError(
+                    f"feed response exceeded the {max_bytes // (1024 * 1024)} MB "
+                    f"cap - refusing to parse truncated data")
         return buf.getvalue().decode("utf-8", errors="replace")
     finally:
         resp.close()
@@ -287,8 +298,50 @@ def _hash_type(ioc_type: str) -> Optional[str]:
     return None
 
 
+def _tf_emit(out: List[Dict[str, Any]], source: str, ioc_type: str, value: str,
+             base_tags: List[str], first_seen: Optional[str], last_seen: Optional[str],
+             conf: Optional[str]) -> None:
+    """Map one ThreatFox IOC into normalized indicator(s).
+
+    Shared by BOTH response shapes (legacy nested + 2026 flat).
+    """
+    if not value:
+        return
+    tags = list(base_tags)
+    if ioc_type == "ip:port" or (":" in value and not value.startswith("[")):
+        ip, _, port = value.rpartition(":")
+        try:
+            ipaddress.ip_address(ip)
+            typ = "ipv6" if ":" in ip else "ipv4"
+            out.append(_ind(typ, ip, source, tags + [f"port:{port}"],
+                            first_seen=first_seen, last_seen=last_seen, confidence=conf))
+            return
+        except ValueError:
+            pass  # fall through to generic handling
+    typ = _hash_type(ioc_type)
+    if typ:
+        out.append(_ind(typ, value, source, tags + [f"ioc_type:{ioc_type}"],
+                        first_seen=first_seen, last_seen=last_seen, confidence=conf))
+    elif ioc_type == "domain" or ("." in value and " " not in value and "/" not in value):
+        out.append(_ind("domain", value, source, tags,
+                        first_seen=first_seen, last_seen=last_seen, confidence=conf))
+    elif ioc_type == "url" or value.startswith(("http://", "https://")):
+        out.append(_ind("url", value, source, tags,
+                        first_seen=first_seen, last_seen=last_seen, confidence=conf))
+    else:
+        out.append(_ind("other", value, source,
+                        tags + [f"ioc_type:{ioc_type or 'unknown'}"],
+                        first_seen=first_seen, last_seen=last_seen, confidence=conf))
+
+
 def parse_threatfox(payload: Any, source: str = "abuse.ch ThreatFox") -> List[Dict[str, Any]]:
-    """ThreatFox API get_iocs response: {'query_status':'ok','data':[item,...]}."""
+    """ThreatFox API get_iocs response.
+
+    Handles BOTH shapes (2026-12-29: the live API verified flat with 13k items):
+      * legacy nested: {'data': [{'malware':..., 'iocs': [{'ioc_type','ioc_value',...}]}]}
+      * 2026 flat:     {'data': [{'ioc': value, 'ioc_type': t, 'malware_printable':...,
+                        'confidence_level': n, 'first_seen'/'last_seen': ...}]}
+    """
     if isinstance(payload, dict):
         if str(payload.get("query_status")) != "ok":
             raise ValueError(f"ThreatFox query_status={payload.get('query_status')}")
@@ -302,54 +355,36 @@ def parse_threatfox(payload: Any, source: str = "abuse.ch ThreatFox") -> List[Di
         if not isinstance(item, dict):
             continue
         malware = str(item.get("malware_printable") or item.get("malware") or "").strip()
+        # old API: 'confidencelevel'; 2026 flat API: 'confidence_level'
         conf_raw = item.get("confidencelevel")
+        if conf_raw is None:
+            conf_raw = item.get("confidence_level")
         conf = str(conf_raw) if conf_raw is not None else None
         base_tags = [f"malware:{malware}"[:64]] if malware else []
         if item.get("threat_type"):
             base_tags.append(f"threat_type:{item['threat_type']}")
+        if item.get("is_compromised"):
+            base_tags.append("is_compromised")
+        # --- 2026 flat format: one IOC per item ---
+        if "ioc" in item:
+            _tf_emit(out, source,
+                     str(item.get("ioc_type") or "").lower(),
+                     str(item.get("ioc") or "").strip(),
+                     base_tags,
+                     item.get("first_seen"), item.get("last_seen"), conf)
+            continue
+        # --- legacy nested format ---
         for ioc in (item.get("iocs") or []):
             if not isinstance(ioc, dict):
                 continue
-            ioc_type = str(ioc.get("ioc_type") or "").lower()
-            value = str(ioc.get("ioc_value") or "").strip()
-            if not value:
-                continue
-            tags = list(base_tags)
-            if ioc.get("reference"):
-                tags.append("reference")
-            if ioc_type == "ip:port" or (":" in value and not value.startswith("[")):
-                ip, _, port = value.rpartition(":")
-                try:
-                    ipaddress.ip_address(ip)
-                    typ = "ipv6" if ":" in ip else "ipv4"
-                    out.append(_ind(typ, ip, source, tags + [f"port:{port}"],
-                                    first_seen=ioc.get("first_seen"),
-                                    last_seen=ioc.get("last_seen") or item.get("last_seen_submitted"),
-                                    confidence=conf))
-                    continue
-                except ValueError:
-                    pass  # fall through to generic handling
-            typ = _hash_type(ioc_type)
-            if typ:
-                out.append(_ind(typ, value, source, tags + [f"ioc_type:{ioc_type}"],
-                                first_seen=ioc.get("first_seen"),
-                                last_seen=ioc.get("last_seen") or item.get("last_seen_submitted"),
-                                confidence=conf))
-            elif ioc_type == "domain" or ("." in value and " " not in value and "/" not in value):
-                out.append(_ind("domain", value, source, tags,
-                                first_seen=ioc.get("first_seen"),
-                                last_seen=ioc.get("last_seen") or item.get("last_seen_submitted"),
-                                confidence=conf))
-            elif ioc_type == "url" or value.startswith(("http://", "https://")):
-                out.append(_ind("url", value, source, tags,
-                                first_seen=ioc.get("first_seen"),
-                                last_seen=ioc.get("last_seen") or item.get("last_seen_submitted"),
-                                confidence=conf))
-            else:
-                out.append(_ind("other", value, source, tags + [f"ioc_type:{ioc_type or 'unknown'}"],
-                                first_seen=ioc.get("first_seen"),
-                                last_seen=ioc.get("last_seen"),
-                                confidence=conf))
+            ioc_tags = base_tags + (["reference"] if ioc.get("reference") else [])
+            _tf_emit(out, source,
+                     str(ioc.get("ioc_type") or "").lower(),
+                     str(ioc.get("ioc_value") or "").strip(),
+                     ioc_tags,
+                     ioc.get("first_seen"),
+                     ioc.get("last_seen") or item.get("last_seen_submitted"),
+                     conf)
     return out
 
 
@@ -464,7 +499,13 @@ def indicators_from_csv_text(text: str, source: str = "CSV import") -> List[Dict
         if not value:
             continue
         itype = str(row.get("indicator_type", "")).strip().lower()
-        if itype in ("ipv4", "ip"):
+        if itype == "cidr":
+            try:
+                ipaddress.ip_network(value, strict=False)
+                typ = "cidr"
+            except ValueError:
+                typ = None
+        elif itype in ("ipv4", "ip"):
             typ = _ip_type(value)
             if typ == "ipv6":
                 typ = "ipv4"  # row says ipv4; value says v6 -> trust validation
@@ -649,7 +690,8 @@ def sync_feed(conn: sqlite3.Connection, feed_name: str) -> Dict[str, Any]:
         if definition["kind"] == "threatfox_api":
             raw = _fetch(definition["url"], definition["max_bytes"],
                          auth_key=auth_key, method="POST",
-                         json_body={"query": "get_iocs", "days": 7})
+                         json_body={"query": "get_iocs",
+                                    "days": int(definition.get("days", 7))})
             indicators = parse_threatfox(json.loads(raw))
         elif definition["kind"] == "urlhaus_api":
             raw = _fetch(definition["url"], definition["max_bytes"], auth_key=auth_key)
@@ -677,22 +719,42 @@ def sync_feed(conn: sqlite3.Connection, feed_name: str) -> Dict[str, Any]:
         return {"feed": feed_name, "status": "error", "error": err, "duration_ms": duration}
 
 
-def enrich_geo(conn: sqlite3.Connection, limit: int = 5000) -> Dict[str, int]:
+def enrich_geo(conn: sqlite3.Connection, limit: int = 5000,
+               max_rounds: int = 10) -> Dict[str, int]:
     """Attach REAL GeoLite2 geo to IP/CIDR indicators lacking it.
 
     CIDR blocks are looked up at their network base address and labeled as
     such in the UI (approximate by nature). Unconfigured -> no-op, honest.
+
+    Loops in batches until no un-enriched rows remain (or max_rounds):
+    bulk syncs can insert 10k+ rows at once (ThreatFox), and a single
+    capped pass would leave the tail without geo for another 6h cycle.
     """
     from . import geoip
 
     status = geoip.geo_status()
     if not status.get("configured"):
         return {"looked_up": 0, "enriched": 0, "configured": False}
-    rows = conn.execute(
-        "SELECT id, type, value FROM iocs "
-        "WHERE type IN ('ipv4','ipv6','cidr') AND geo_country IS NULL "
-        "ORDER BY id LIMIT ?", (limit,)
-    ).fetchall()
+    looked_up = 0
+    enriched = 0
+    rows: List[tuple] = []
+    for _round in range(max_rounds):
+        rows = conn.execute(
+            "SELECT id, type, value FROM iocs "
+            "WHERE type IN ('ipv4','ipv6','cidr') AND geo_country IS NULL "
+            "ORDER BY id LIMIT ?", (limit,)
+        ).fetchall()
+        if not rows:
+            break
+        looked_up += len(rows)
+        enriched += _enrich_rows(conn, rows, geoip)
+        conn.commit()
+        if len(rows) < limit:
+            break
+    return {"looked_up": looked_up, "enriched": enriched, "configured": True}
+
+
+def _enrich_rows(conn: sqlite3.Connection, rows: List[tuple], geoip) -> int:
     enriched = 0
     for row in rows:
         rid, typ, value = row
@@ -703,20 +765,34 @@ def enrich_geo(conn: sqlite3.Connection, limit: int = 5000) -> Dict[str, int]:
             except ValueError:
                 continue
         geo = geoip.lookup_ip(lookup_ip)
-        if not geo:
+        asn = geoip.lookup_asn(lookup_ip)
+        if not geo and not asn:
             continue
         conn.execute(
-            "UPDATE iocs SET geo_country=?, geo_city=?, geo_lat=?, geo_lon=? WHERE id=?",
-            (geo.get("country"), geo.get("city"), geo.get("lat"), geo.get("lon"), rid))
+            "UPDATE iocs SET geo_country=?, geo_city=?, geo_lat=?, geo_lon=?, "
+            "geo_asn=?, geo_asn_org=?, geo_source=? WHERE id=?",
+            (geo.get("country") if geo else None,
+             geo.get("city") if geo else None,
+             geo.get("lat") if geo else None,
+             geo.get("lon") if geo else None,
+             asn.get("asn") if asn else None,
+             asn.get("org") if asn else None,
+             (geo or asn or {}).get("source") if (geo or asn) else None,
+             rid))
         enriched += 1
-    conn.commit()
-    return {"looked_up": len(rows), "enriched": enriched, "configured": True}
+    return enriched  # caller commits per round
 
 
 def sync_all(db_path: Optional[Path] = None, feed_names: Optional[List[str]] = None,
              enrich: bool = True) -> Dict[str, Any]:
     """Sync every feed (or a subset), then geo-enrich. Own connection."""
     from . import geoip
+
+    # NOTE: no load_dotenv() here - the dashboard server loads .env at import
+    # time (app.py) and the scanner CLI via db_connect_from_env, so every real
+    # entry point already has the credentials. Loading here too would leak the
+    # developer's .env into test processes (observed 2026-12-29: real
+    # ABUSE_CH_API_KEY defeating the "no key" honesty test).
 
     path = db_path or resolve_db_path()
     # timeout=30: the scan worker writes concurrently; wait on locks instead

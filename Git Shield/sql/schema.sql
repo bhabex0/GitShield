@@ -236,6 +236,11 @@ CREATE TABLE IF NOT EXISTS iocs (
     geo_city TEXT,
     geo_lat REAL,
     geo_lon REAL,
+    geo_asn INTEGER,
+    geo_asn_org TEXT,
+    -- Which real database provided the geo (own DB vs MaxMind .mmdb):
+    -- honest provenance, never guessed.
+    geo_source TEXT,
     UNIQUE(type, value)
 );
 

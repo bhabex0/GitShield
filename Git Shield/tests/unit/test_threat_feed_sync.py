@@ -64,9 +64,27 @@ URLHAUS_FIXTURE = {
     ],
 }
 
+# Test fixture hashes: sha256("") and md5("") - well-known values, TEST ONLY.
+SHA256_EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+MD5_EMPTY = "d41d8cd98f00b204e9800998ecf8427e"
+
 
 @pytest.fixture
-def db(tmp_path):
+def db(tmp_path, monkeypatch):
+    # Hermetic geo environment: the real machine may have GeoLite2 files and
+    # the self-hosted geo_own_db (built 2026-12-29) - tests must never see
+    # them (they would flip configured=True and pollute lookups).
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GEOLITE2_CITY_PATH", str(tmp_path / "absent-city.mmdb"))
+    monkeypatch.setenv("GEOLOCATION_OWN_DB_PATH", str(tmp_path / "absent-own.db"))
+    geoip._geo_status_cache = None
+    geoip._geo_status_at = 0.0
+    try:
+        from src.scanner import geo_own_db
+        geo_own_db._status_cache = None
+        geo_own_db._status_at = 0.0
+    except ImportError:
+        pass
     path = tmp_path / "intel.db"
     conn = sqlite3.connect(path)
     conn.executescript(SCHEMA)
@@ -146,6 +164,49 @@ def test_parse_threatfox_splits_ioc_types():
 def test_parse_threatfox_error_status_raises():
     with pytest.raises(ValueError):
         tfs.parse_threatfox({"query_status": "no_results"})
+
+
+# 2026 flat API format (verified live 2026-12-29: one IOC per item,
+# 'ioc'/'ioc_type'/'confidence_level' at top level). TEST-NET fixtures.
+THREATFOX_FLAT_FIXTURE = {
+    "query_status": "ok",
+    "data": [
+        {"id": "f-1", "ioc": "203.0.113.77:443", "ioc_type": "ip:port",
+         "malware_printable": "FlatBot", "malware": "flatbot",
+         "confidence_level": 100, "first_seen": "2026-12-27", "last_seen": "2026-12-28",
+         "threat_type": "payload", "is_compromised": 0},
+        {"id": "f-2", "ioc": "flat.example", "ioc_type": "domain",
+         "malware": "flatbot", "confidence_level": 75,
+         "first_seen": "2026-12-27", "last_seen": "2026-12-28"},
+        {"id": "f-3", "ioc": SHA256_EMPTY, "ioc_type": "sha256",
+         "malware": "flatbot", "first_seen": "2026-12-27", "last_seen": "2026-12-28"},
+        {"id": "f-4", "ioc": "", "ioc_type": "domain", "malware": "flatbot"},
+    ],
+}
+
+
+def test_parse_threatfox_flat_2026_format():
+    out = tfs.parse_threatfox(THREATFOX_FLAT_FIXTURE)
+    by_value = {i["value"]: i for i in out}
+    assert "203.0.113.77" in by_value          # ip:port split
+    ip_row = by_value["203.0.113.77"]
+    assert ip_row["type"] == "ipv4"
+    assert "port:443" in ip_row["tags"]
+    assert "malware:FlatBot" in ip_row["tags"]
+    assert "threat_type:payload" in ip_row["tags"]
+    assert ip_row["confidence"] == "100"
+    assert by_value["flat.example"]["type"] == "domain"
+    assert by_value["flat.example"]["confidence"] == "75"  # confidence_level field
+    assert SHA256_EMPTY in by_value and by_value[SHA256_EMPTY]["type"] == "sha256"
+    assert "" not in by_value                  # empty ioc skipped
+
+
+def test_parse_threatfox_nested_format_still_works():
+    # backward compat: the legacy nested shape must keep parsing
+    out = tfs.parse_threatfox(THREATFOX_FIXTURE)
+    types = {i["type"]: i["value"] for i in out}
+    assert types["ipv4"] == "203.0.113.50"
+    assert types["domain"] == "bad.example"
 
 
 def test_parse_urlhaus_extracts_host_and_tags():
@@ -300,10 +361,6 @@ MISP_FIXTURE = {"Event": {"id": "4242", "Attribute": [
     {"type": "regex", "value": "whatever"},             # unknown type -> skipped
 ]}}
 
-# Test fixture hashes: sha256("") and md5("") - well-known values, TEST ONLY.
-SHA256_EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-MD5_EMPTY = "d41d8cd98f00b204e9800998ecf8427e"
-
 CSV_FIXTURE = ("indicator_value,indicator_type,source,confidence,tags\n"
                "203.0.113.88,ipv4,My Provider,high,\"tag1,tag2\"\n"
                "bad.example,domain,,,,\n"
@@ -365,7 +422,17 @@ def test_geo_status_unconfigured_is_honest(tmp_path, monkeypatch):
     monkeypatch.delenv("GEOLITE2_CITY_PATH", raising=False)
     monkeypatch.delenv("GEOLITE2_ACCOUNT_ID", raising=False)
     monkeypatch.delenv("GEOLITE2_LICENSE_KEY", raising=False)
+    # The self-hosted own DB (geo_own_db) must also be absent - it is an
+    # alternative real geolocation source added 2026-12-29.
+    monkeypatch.setenv("GEOLOCATION_OWN_DB_PATH", str(tmp_path / "absent-own.db"))
     geoip._geo_status_cache = None  # reset cache
+    geoip._geo_status_at = 0.0
+    try:
+        from src.scanner import geo_own_db
+        geo_own_db._status_cache = None
+        geo_own_db._status_at = 0.0
+    except ImportError:
+        pass
     status = geoip.geo_status()
     assert status["configured"] is False
     assert status["db_exists"] is False
@@ -375,7 +442,8 @@ def test_geo_status_unconfigured_is_honest(tmp_path, monkeypatch):
 
 def test_geoip_reader_missing_returns_none(tmp_path, monkeypatch):
     monkeypatch.setenv("GEOLITE2_CITY_PATH", str(tmp_path / "nonexistent.mmdb"))
+    monkeypatch.setenv("GEOLOCATION_OWN_DB_PATH", str(tmp_path / "absent-own.db"))
     monkeypatch.delenv("GEOLITE2_ACCOUNT_ID", raising=False)
     monkeypatch.delenv("GEOLITE2_LICENSE_KEY", raising=False)
     assert geoip.get_reader() is None
-    assert geoip.lookup_ip("8.8.8.8") is None
+    assert geoip.lookup_ip("8.8.8.8") is None  # no own DB, no mmdb -> None

@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 _DB_FILENAME = "GeoLite2-City.mmdb"
+_ASN_FILENAME = "GeoLite2-ASN.mmdb"
 
 
 def _data_dir() -> Path:
@@ -37,6 +38,8 @@ _UA = {"User-Agent": "GitShield-threat-map/0.2 (defensive security tool)"}
 _lock = threading.Lock()
 _reader = None
 _reader_sig: Optional[tuple] = None
+_asn_reader = None
+_asn_reader_sig: Optional[tuple] = None
 _geo_status_cache: Optional[Dict[str, Any]] = None
 _geo_status_at: float = 0.0
 
@@ -133,11 +136,8 @@ def get_reader():
             return None
 
 
-def lookup_ip(ip: str) -> Optional[Dict[str, Any]]:
-    """Real GeoLite2 lookup. Returns None when not configured or not found.
-
-    Coordinates come from the database or nowhere - they are never estimated.
-    """
+def _maxmind_lookup(ip: str) -> Optional[Dict[str, Any]]:
+    """Real GeoLite2 lookup via the MaxMind .mmdb reader. Never estimated."""
     import ipaddress
 
     reader = get_reader()
@@ -175,33 +175,137 @@ def lookup_ip(ip: str) -> Optional[Dict[str, Any]]:
     return out
 
 
+def lookup_ip(ip: str) -> Optional[Dict[str, Any]]:
+    """Real IP geolocation lookup.
+
+    Prefers the self-hosted geolocation DB (GeoLite2-City CSVs built into
+    data/geolocation_own.db via scanner.geo_own_db) - no license key and no
+    network required at lookup time. Falls back to the MaxMind .mmdb reader
+    when the own DB has nothing for the address (or isn't built).
+
+    Coordinates always come from a real database or nowhere - never estimated.
+    """
+    if not ip:
+        return None
+    ip = ip.strip()
+
+    # 1) Own self-hosted DB first (offline, no credentials).
+    from . import geo_own_db
+    own = geo_own_db.lookup_ip(ip)
+    if own:
+        return own
+
+    # 2) MaxMind .mmdb fallback (needs GEOLITE2_ACCOUNT_ID/LICENSE_KEY).
+    return _maxmind_lookup(ip)
+
+
+def asn_db_path() -> Path:
+    explicit = os.getenv("GEOLITE2_ASN_PATH", "").strip()
+    if explicit:
+        return Path(explicit)
+    return _data_dir() / _ASN_FILENAME
+
+
+def get_asn_reader():
+    """Lazy GeoLite2-ASN reader (optional database; honest None when absent)."""
+    global _asn_reader, _asn_reader_sig
+    path = asn_db_path()
+    sig = _file_sig(path)
+    if sig is None:
+        return None
+    with _lock:
+        if _asn_reader is not None and _asn_reader_sig == sig:
+            return _asn_reader
+        try:
+            from geoip2.database import Reader
+            _asn_reader = Reader(str(path))
+            _asn_reader_sig = sig
+            return _asn_reader
+        except Exception:
+            _asn_reader = None
+            _asn_reader_sig = None
+            return None
+
+
+def lookup_asn(ip: str) -> Optional[Dict[str, Any]]:
+    """Real GeoLite2-ASN lookup (autonomous system number + organisation).
+
+    Returns None when the ASN database is absent or has no record - the
+    value is never estimated.
+    """
+    import ipaddress
+
+    reader = get_asn_reader()
+    if reader is None or not ip:
+        return None
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+        resp = reader.asn(str(addr))
+    except Exception:
+        return None
+    out: Dict[str, Any] = {"asn": None, "org": None}
+    try:
+        out["asn"] = (int(resp.autonomous_system_number)
+                      if resp.autonomous_system_number else None)
+    except Exception:
+        pass
+    try:
+        out["org"] = str(resp.autonomous_system_organization or "").strip() or None
+    except Exception:
+        pass
+    if out["asn"] is None and not out["org"]:
+        return None
+    out["source"] = "GeoLite2-ASN (MaxMind)"
+    return out
+
+
 def geo_status() -> Dict[str, Any]:
-    """Honest configuration state for the UI (cached 60s)."""
+    """Honest configuration state for the UI (cached 60s).
+
+    Reports the self-hosted geolocation DB (own CSVs -> SQLite) first, then
+    the MaxMind .mmdb fallback. At least one configured means lookups work.
+    """
     global _geo_status_cache, _geo_status_at
     now = time.time()
     if _geo_status_cache and now - _geo_status_at < 60:
         return dict(_geo_status_cache)
-    path = db_path()
+
+    from . import geo_own_db
+
+    own_status = geo_own_db.geo_status()
+    mmdb_path = db_path()
+    mmdb_exists = mmdb_path.exists()
+
     status: Dict[str, Any] = {
-        "configured": False,
+        "configured": bool(own_status.get("configured") or mmdb_exists),
         "source": None,
-        "db_path": str(path),
-        "db_exists": path.exists(),
+        "db_path": str(mmdb_path),
+        "db_exists": mmdb_exists,
+        "asn_db_exists": asn_db_path().exists(),
         "auto_setup_creds": bool(
             os.getenv("GEOLITE2_ACCOUNT_ID", "").strip()
             and os.getenv("GEOLITE2_LICENSE_KEY", "").strip()),
         "error": None,
         "hint": None,
+        "own_db": own_status,
     }
-    if status["db_exists"]:
+
+    if own_status.get("configured"):
+        status["configured"] = True
+        status["source"] = own_status.get("source") or "GitShield own DB (GeoLite2-City local CSV)"
+        status["counts"] = own_status.get("counts")
+        status["built_at"] = own_status.get("built_at")
+    elif mmdb_exists:
         status["configured"] = True
         status["source"] = "GeoLite2-City (MaxMind) local file"
-        status["size_mb"] = round(path.stat().st_size / (1024 * 1024), 1)
+        status["size_mb"] = round(mmdb_path.stat().st_size / (1024 * 1024), 1)
     else:
         status["hint"] = (
-            "Place GeoLite2-City.mmdb in data/ (free MaxMind community account) "
-            "or set GEOLITE2_ACCOUNT_ID + GEOLITE2_LICENSE_KEY to auto-download. "
-            "Until then, indicators show without geolocation - nothing is invented."
+            "Run `python -m scanner.geo_own_db build` to build the self-hosted "
+            "geolocation database from the local GeoLite2-City CSVs in data/ "
+            "(no license key required), OR place GeoLite2-City.mmdb in data/ / "
+            "set GEOLITE2_ACCOUNT_ID + GEOLITE2_LICENSE_KEY for MaxMind. "
+            "Until then, IP lookups return no geolocation - nothing is invented."
         )
     _geo_status_cache = status
     _geo_status_at = now

@@ -31,8 +31,82 @@ from .auth import require_analyst, require_viewer
 
 router = APIRouter(prefix="/api/threat-feed", tags=["threat-intel"])
 
+
+def _geoip():
+    """Lazy import of the geo module.
+
+    Works both when dashboard is imported as src.dashboard (real app) and as a
+    top-level package (tests), since src is on sys.path in both cases.
+    """
+    try:
+        from ..scanner import geoip  # noqa: WPS433
+    except ImportError:  # pragma: no cover - fallback for standalone import
+        from scanner import geoip  # noqa: WPS433
+    return geoip
+
+
+@router.get("/geolocation/status")
+def geolocation_status(current_user: dict = Depends(require_viewer)):
+    """Honest geolocation state: own DB (GeoLite2-City CSVs -> SQLite) first,
+    then MaxMind .mmdb fallback. No license key needed for the own DB."""
+    return _geoip().geo_status()
+
+
+class LookupRequest(BaseModel):
+    ip: str
+
+
+@router.post("/geolocation/lookup")
+def geolocation_lookup(body: LookupRequest,
+                       current_user: dict = Depends(require_viewer)):
+    """Real IP geolocation lookup from the own DB (offline, no credentials),
+    falling back to MaxMind .mmdb. Never estimated."""
+    geoip = _geoip()
+    ip = str(body.ip or "").strip()
+    if not ip:
+        raise HTTPException(status_code=400, detail="ip is required")
+    result = geoip.lookup_ip(ip)
+    if not result:
+        return {"ip": ip, "found": False,
+                "note": "No real geolocation in the configured database(s). "
+                        "Nothing is estimated."}
+    result["found"] = True
+    return result
+
+
+@router.get("/geolocation/lookup")
+def geolocation_lookup_get(ip: str = Query(..., description="IP address to look up"),
+                           current_user: dict = Depends(require_viewer)):
+    """GET variant of geolocation lookup (convenience for the map UI)."""
+    geoip = _geoip()
+    ip = (ip or "").strip()
+    if not ip:
+        raise HTTPException(status_code=400, detail="ip is required")
+    result = geoip.lookup_ip(ip)
+    if not result:
+        return {"ip": ip, "found": False,
+                "note": "No real geolocation in the configured database(s). "
+                        "Nothing is estimated."}
+    result["found"] = True
+    return result
+
+
+@router.post("/geolocation/build")
+def geolocation_build(current_user: dict = Depends(require_analyst)):
+    """Build (or rebuild) the self-hosted geolocation DB from the local
+    GeoLite2-City CSVs in data/. Analyst+. No network or license key needed."""
+    from ..scanner.geo_own_db import build_database
+    try:
+        result = build_database()
+    except Exception as exc:  # honest failure surface
+        raise HTTPException(status_code=500,
+                            detail=f"Geo DB build failed: {type(exc).__name__}: {str(exc)[:200]}")
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result.get("error"))
+    return {"status": "ok", "geo_db": result}
+
 _IND_COLS = ("id, type, value, source, confidence, tags, first_seen, last_seen, "
-             "geo_country, geo_city, geo_lat, geo_lon")
+             "geo_country, geo_city, geo_lat, geo_lon, geo_asn, geo_asn_org, geo_source")
 
 
 def _conn() -> sqlite3.Connection:
@@ -188,6 +262,35 @@ def indicator_detail(indicator_id: int,
             raise HTTPException(status_code=404, detail="Indicator not found")
         item = _indicator_dict(row)
 
+        # Live geo fallback: batch enrichment may not have reached this row
+        # yet (bulk syncs insert 10k+ rows between 6h cycles). This is a
+        # REAL lookup from the configured databases, explicitly labelled as
+        # live - never estimated, never invented.
+        if (not item.get("geo_city") and not item.get("geo_country")
+                and item.get("geo_lat") is None
+                and item.get("type") in ("ipv4", "ipv6", "cidr")):
+            try:
+                import ipaddress
+                from ..scanner import geoip
+                probe = item["value"]
+                if item["type"] == "cidr":
+                    probe = str(ipaddress.ip_network(probe,
+                                                     strict=False).network_address)
+                live = geoip.lookup_ip(probe)
+                asn = geoip.lookup_asn(probe)
+                if live:
+                    item["geo_city"] = live.get("city")
+                    item["geo_country"] = live.get("country")
+                    item["geo_lat"] = live.get("lat")
+                    item["geo_lon"] = live.get("lon")
+                    item["geo_source"] = (f"{live.get('source') or 'GeoLite2'} "
+                                          "(live lookup - not yet stored)")
+                if asn and not item.get("geo_asn"):
+                    item["geo_asn"] = asn.get("asn")
+                    item["geo_asn_org"] = asn.get("org")
+            except Exception:
+                pass  # honest: no live geo available for this value
+
         # Best-effort correlation: does this indicator appear anywhere in the
         # org's own findings (paths, URLs, rule names, redacted evidence)?
         # Exact-substring only, minimum length guard - never fuzzy-guessed.
@@ -245,12 +348,12 @@ def map_nodes(current_user: dict = Depends(require_viewer)):
         nodes: List[Dict[str, Any]] = []
         rows = conn.execute(
             "SELECT id, type, value, source, tags, last_seen, "
-            "geo_country, geo_city, geo_lat, geo_lon FROM iocs "
+            "geo_country, geo_city, geo_lat, geo_lon, geo_source FROM iocs "
             "WHERE geo_lat IS NOT NULL OR geo_country IS NOT NULL "
             "ORDER BY last_seen DESC, id DESC LIMIT 1000").fetchall()
         for r in rows:
             # cols: id(0) type(1) value(2) source(3) tags(4) last_seen(5)
-            #       geo_country(6) geo_city(7) geo_lat(8) geo_lon(9)
+            #       geo_country(6) geo_city(7) geo_lat(8) geo_lon(9) geo_source(10)
             tags = _safe_tags(r[4])
             typ = r[1]
             if typ == "cidr":
@@ -275,6 +378,7 @@ def map_nodes(current_user: dict = Depends(require_viewer)):
                 "last_seen": r[5],
                 "country": r[6], "city": r[7],
                 "lat": r[8], "lon": r[9], "precision": precision,
+                "geo_source": r[10],
             })
         return {"actors": actors, "indicator_nodes": nodes}
     finally:
