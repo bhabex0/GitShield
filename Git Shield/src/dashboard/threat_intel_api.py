@@ -21,6 +21,7 @@ key report "skipped_no_key"; geolocation without a GeoLite2 database reports
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from typing import Any, Dict, List, Optional
 
@@ -162,9 +163,21 @@ def threat_feed_status(current_user: dict = Depends(require_viewer)):
                 "geo_enriched": geo_enriched,
             },
             "geo": geoip.geo_status(),
+            # The UI note renders this so the advertised schedule is always
+            # the REAL one (THREAT_FEED_SYNC_HOURS env, default 6) - never a
+            # stale hardcoded claim.
+            "sync_interval_hours": _threat_sync_interval_hours(),
         }
     finally:
         conn.close()
+
+
+def _threat_sync_interval_hours() -> float:
+    """Same env knob the server daemon uses (app.py), default 6h."""
+    try:
+        return max(0.25, float(os.getenv("THREAT_FEED_SYNC_HOURS", "6")))
+    except ValueError:
+        return 6.0
 
 
 # --------------------------------------------------------------------------

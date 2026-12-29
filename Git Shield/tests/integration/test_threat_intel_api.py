@@ -88,6 +88,8 @@ def test_status_reports_feeds_geo_and_counts_honestly(env):
     assert data["indicators"]["by_type"]["cidr"] == 1
     assert data["geo"]["configured"] is False  # no GeoLite2 -> honest
     assert data["geo"]["hint"]
+    # the UI note renders this - the advertised schedule must be the real one
+    assert data["sync_interval_hours"] == 6.0
 
 
 def test_indicators_list_filter_and_search(env):

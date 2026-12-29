@@ -491,7 +491,7 @@
             <button class="tf-btn" id="btnExportIntel" type="button" title="Export indicators: MISP / STIX 2.1 / CSV / Elastic bulk / JSON">⇩ Export…</button>
             <button class="tf-btn" id="btnSyncFeeds" type="button" title="Sync the real public feeds now">⟳ Sync now</button>
           </div>
-          <div class="tf-note" id="tfNote">Feeds sync every 6h (server-side). ThreatFox/URLhaus need a free abuse.ch key (ABUSE_CH_API_KEY); geolocation needs a free MaxMind GeoLite2-City database. Until configured, those states are reported honestly — never faked.</div>
+          <div class="tf-note" id="tfNote">Checking feed status…</div>
         </section>
       </div>
     </aside>
@@ -1725,8 +1725,38 @@
           geoEl.className = 'tf-state skipped_no_key';
         }
       }
+      /* DYNAMIC status note (2026-12-29 permanent fix): the note used to be
+         a static string claiming the abuse.ch key and GeoLite2 DB were
+         needed - even after both were configured and working. It now
+         renders the LIVE state of every dependency from the status payload,
+         so it can never again misreport what is set up. */
       var note = document.getElementById('tfNote');
-      if (note && geo.hint && !geo.configured) note.textContent = geo.hint;
+      if (note) {
+        var byName = {};
+        feeds.forEach(function (f) { byName[f.feed_name] = f; });
+        var parts = [];
+        var tf = byName.threatfox, uh = byName.urlhaus;
+        var keySet = (tf && tf.key_configured) || (uh && uh.key_configured);
+        if (keySet) {
+          var active = [];
+          if (tf && tf.last_status === 'ok') active.push('ThreatFox ' + timeAgo(tf.last_sync_at));
+          if (uh && uh.last_status === 'ok') active.push('URLhaus ' + timeAgo(uh.last_sync_at));
+          parts.push('ThreatFox/URLhaus: ACTIVE' + (active.length ? ' (synced ' + active.join(', ') + ')' : ' (key configured)'));
+        } else {
+          parts.push('ThreatFox/URLhaus: free abuse.ch key not set — register at auth.abuse.ch, put ABUSE_CH_API_KEY in .env, restart. All other feeds run; nothing is faked meanwhile.');
+        }
+        if (geo.configured) {
+          var geoSrc = geo.own_db && geo.own_db.configured
+            ? 'self-hosted DB (city-level, no key needed)'
+            : (geo.source || 'GeoLite2 (real lookup)');
+          parts.push('Geolocation: READY — ' + geoSrc + ', ' + (ind.geo_enriched || 0).toLocaleString() + ' indicators enriched');
+        } else if (geo.hint) {
+          parts.push('Geolocation: ' + geo.hint);
+        }
+        var intervalH = payload.sync_interval_hours;
+        parts.push('Auto-sync: every ' + (intervalH != null ? intervalH : 6) + 'h (server daemon) + at startup — runs itself, nothing to maintain.');
+        note.textContent = parts.join(' · ');
+      }
     }).catch(function () {
       var list = document.getElementById('tfStatusList');
       if (list) list.innerHTML = '<div class="tm-empty">Feed status unavailable (sign in / server error).</div>';
