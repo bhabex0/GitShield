@@ -91,7 +91,7 @@ TOKEN_KEYS = ("tokens", "total_tokens", "prompt_tokens", "completion_tokens",
               "output_tokens", "usage", "token_count")
 MODEL_KEYS = ("model", "model_name", "model_id", "engine", "deployment")
 TIMESTAMP_KEYS = ("timestamp", "ts", "time", "@timestamp", "event_time", "created_at",
-                 "created", "created_time", "date")
+                  "created", "created_time", "date")
 UA_KEYS = ("user_agent", "useragent", "ua", "client", "agent")
 STATUS_KEYS = ("status", "status_code", "http_status", "response_code")
 IP_KEYS = ("ip", "ip_address", "remote_addr", "client_ip", "source_ip")

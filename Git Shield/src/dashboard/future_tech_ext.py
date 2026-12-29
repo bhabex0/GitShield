@@ -463,7 +463,7 @@ def register_future_tech_ext(app, get_db_connection, data_dir=None) -> None:
             "channel_overrides": body.get("channel_overrides") or {},
             "destination_overrides": body.get("destination_overrides") or {},
             "min_severity_for_action": body.get("min_severity_for_action")
-                                      or ft_dlp.DEFAULT_DLP_POLICY["min_severity_for_action"],
+            or ft_dlp.DEFAULT_DLP_POLICY["min_severity_for_action"],
             "created_at": ft._now(),
             "created_by": _actor(current_user),
         }

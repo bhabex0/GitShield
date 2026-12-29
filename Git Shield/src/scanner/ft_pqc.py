@@ -436,8 +436,8 @@ def assess_quantum_readiness(
             "path": (action.get("affected_files") or ["(multiple)"])[0],
             "severity": action["severity"],
             "impact": f"{action['primitive']} is {action['family']} and quantum-vulnerable"
-                      if action["severity"] == "critical" else
-                      f"{action['primitive']} must be replaced or retired",
+            if action["severity"] == "critical" else
+            f"{action['primitive']} must be replaced or retired",
             "migration": action["action"],
             "pqc_target": action["pqc_target"],
             "priority": action["priority"],

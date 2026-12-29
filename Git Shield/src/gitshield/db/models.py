@@ -35,10 +35,6 @@ class User(Base):
                 timezone.utc))
 
 
-
-
-
-
 class MonitoredUser(Base):
     """Approved company users whose public GitHub accounts are monitored."""
     __tablename__ = "monitored_users"

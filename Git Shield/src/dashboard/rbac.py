@@ -68,6 +68,7 @@ def is_admin_role(role: Any) -> bool:
         role = role.value
     return str(role or "").strip().lower() in ADMIN_ROLES
 
+
 ROLE_DEFINITIONS: list[dict[str, Any]] = [
     {
         "key": "viewer",

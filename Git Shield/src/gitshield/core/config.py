@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional, Callable
 
 try:
     from dotenv import load_dotenv as _load_dotenv
+
     def load_dotenv_fn(env_file: Optional[str] = None) -> bool:
         if env_file is not None:
             return _load_dotenv(Path(env_file))

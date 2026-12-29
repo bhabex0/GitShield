@@ -36,7 +36,7 @@ class DASTFinding:
 
 class ZAPScanner:
     """OWASP ZAP DAST scanner integration."""
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.zap_path = self.config.get('zap_path', 'zap.sh')
@@ -46,10 +46,10 @@ class ZAPScanner:
         self.proxy_port = self.config.get('proxy_port', 8081)
         self.scan_policy = self.config.get('scan_policy', 'Default Policy')
         self.max_duration = self.config.get('max_duration', 3600)  # seconds
-        
+
         self.base_url = f"http://{self.host}:{self.port}"
         self.api_url = f"{self.base_url}/JSON"
-    
+
     def is_available(self) -> bool:
         """Check if ZAP is available."""
         try:
@@ -58,7 +58,7 @@ class ZAPScanner:
             return response.status_code == 200
         except Exception:
             return False
-    
+
     def start_zap(self, headless: bool = True) -> bool:
         """Start ZAP daemon."""
         try:
@@ -67,25 +67,25 @@ class ZAPScanner:
                 cmd.extend(['-daemon', '-host', self.host, '-port', str(self.port)])
             if self.api_key:
                 cmd.extend(['-config', f'api.key={self.api_key}'])
-            
+
             self.process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            
+
             # Wait for ZAP to start
             for _ in range(30):
                 if self.is_available():
                     return True
                 time.sleep(1)
-            
+
             return False
         except Exception as e:
             logger.error(f"Failed to start ZAP: {e}")
             return False
-    
+
     def stop_zap(self):
         """Stop ZAP daemon."""
         if hasattr(self, 'process') and self.process:
             self.process.terminate()
-    
+
     def _api_call(self, endpoint: str, params: Dict = None) -> Dict:
         """Make API call to ZAP."""
         import requests
@@ -94,7 +94,7 @@ class ZAPScanner:
             params = {}
         if self.api_key:
             params['apikey'] = self.api_key
-        
+
         try:
             response = requests.get(url, params=params, timeout=30)
             response.raise_for_status()
@@ -102,7 +102,7 @@ class ZAPScanner:
         except Exception as e:
             logger.error(f"ZAP API call failed: {e}")
             return {}
-    
+
     def spider_scan(self, target_url: str, max_children: int = 10, recurse: bool = True) -> str:
         """Start spider scan and return scan ID."""
         params = {
@@ -112,12 +112,12 @@ class ZAPScanner:
         }
         result = self._api_call('spider/action/scan', params)
         return result.get('scan', '')
-    
+
     def spider_status(self, scan_id: str) -> int:
         """Get spider scan progress (0-100)."""
         result = self._api_call('spider/view/status', {'scanId': scan_id})
         return int(result.get('status', 0))
-    
+
     def active_scan(self, target_url: str, scan_policy: str = None) -> str:
         """Start active scan and return scan ID."""
         params = {'url': target_url}
@@ -125,15 +125,15 @@ class ZAPScanner:
             params['scanPolicyName'] = scan_policy
         elif self.scan_policy:
             params['scanPolicyName'] = self.scan_policy
-        
+
         result = self._api_call('ascan/action/scan', params)
         return result.get('scan', '')
-    
+
     def active_scan_status(self, scan_id: str) -> int:
         """Get active scan progress (0-100)."""
         result = self._api_call('ascan/view/status', {'scanId': scan_id})
         return int(result.get('status', 0))
-    
+
     def get_alerts(self, target_url: str = None) -> List[Dict]:
         """Get scan alerts."""
         params = {}
@@ -141,62 +141,62 @@ class ZAPScanner:
             params['baseurl'] = target_url
         result = self._api_call('core/view/alerts', params)
         return result.get('alerts', [])
-    
+
     def run_full_scan(self, target_url: str, repo: str = "") -> List[DASTFinding]:
         """Run complete DAST scan (spider + active)."""
         findings = []
-        
+
         if not self.is_available():
             logger.warning("ZAP not available, attempting to start...")
             if not self.start_zap():
                 logger.error("Failed to start ZAP")
                 return findings
-        
+
         try:
             # Spider scan
             logger.info(f"Starting spider scan for {target_url}")
             spider_id = self.spider_scan(target_url)
-            
+
             start_time = time.time()
             while time.time() - start_time < self.max_duration:
                 status = self.spider_status(spider_id)
                 if status >= 100:
                     break
                 time.sleep(5)
-            
+
             # Active scan
             logger.info(f"Starting active scan for {target_url}")
             scan_id = self.active_scan(target_url)
-            
+
             start_time = time.time()
             while time.time() - start_time < self.max_duration:
                 status = self.active_scan_status(scan_id)
                 if status >= 100:
                     break
                 time.sleep(10)
-            
+
             # Get alerts
             alerts = self.get_alerts(target_url)
             findings = self._parse_alerts(alerts, repo)
-            
+
         except Exception as e:
             logger.error(f"ZAP scan error: {e}")
         finally:
             self.stop_zap()
-        
+
         return findings
-    
+
     def _parse_alerts(self, alerts: List[Dict], repo: str) -> List[DASTFinding]:
         """Parse ZAP alerts into findings."""
         findings = []
-        
+
         # Risk mapping: 3=High, 2=Medium, 1=Low, 0=Informational
         risk_map = {3: 'high', 2: 'medium', 1: 'low', 0: 'info'}
-        
+
         for alert in alerts:
             risk = int(alert.get('risk', 0))
             severity = risk_map.get(risk, 'info')
-            
+
             finding = DASTFinding(
                 scanner="zap",
                 rule_id=f"zap.{alert.get('pluginId', 'unknown')}",
@@ -221,9 +221,9 @@ class ZAPScanner:
                 }
             )
             findings.append(finding)
-        
+
         return findings
-    
+
     def _map_category(self, alert_name: str) -> str:
         """Map alert name to category."""
         name = alert_name.lower()
@@ -249,7 +249,7 @@ class ZAPScanner:
             return 'clickjacking'
         else:
             return 'other'
-    
+
     def _redact(self, text: str) -> str:
         """Redact sensitive content."""
         import re
@@ -259,37 +259,37 @@ class ZAPScanner:
 
 class CustomDASTScanner:
     """Custom DAST checks for common vulnerabilities without ZAP."""
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.timeout = self.config.get('timeout', 10)
-    
+
     def scan_target(self, target_url: str, repo: str = "") -> List[DASTFinding]:
         """Run custom DAST checks."""
         findings = []
-        
+
         import requests
-        
+
         # Check for security headers
         findings.extend(self._check_security_headers(target_url, repo))
-        
+
         # Check for common vulnerabilities
         findings.extend(self._check_common_vulns(target_url, repo))
-        
+
         # Check SSL/TLS
         findings.extend(self._check_ssl(target_url, repo))
-        
+
         return findings
-    
+
     def _check_security_headers(self, target_url: str, repo: str) -> List[DASTFinding]:
         """Check for missing security headers."""
         findings = []
-        
+
         try:
             import requests
             response = requests.get(target_url, timeout=self.timeout, allow_redirects=True)
             headers = response.headers
-            
+
             security_headers = {
                 'Strict-Transport-Security': ('missing_hsts', 'Missing HSTS Header', 'medium'),
                 'Content-Security-Policy': ('missing_csp', 'Missing CSP Header', 'high'),
@@ -298,7 +298,7 @@ class CustomDASTScanner:
                 'Referrer-Policy': ('missing_referrer_policy', 'Missing Referrer-Policy', 'low'),
                 'Permissions-Policy': ('missing_permissions_policy', 'Missing Permissions-Policy', 'low'),
             }
-            
+
             for header, (rule_id, name, severity) in security_headers.items():
                 if header not in headers:
                     findings.append(DASTFinding(
@@ -313,40 +313,40 @@ class CustomDASTScanner:
                         repo=repo,
                         metadata={'header': header, 'check': 'security_headers'}
                     ))
-                    
+
         except Exception as e:
             logger.warning(f"Security headers check failed: {e}")
-        
+
         return findings
-    
+
     def _check_common_vulns(self, target_url: str, repo: str) -> List[DASTFinding]:
         """Check for common web vulnerabilities."""
         findings = []
-        
+
         # Check for open redirects
         findings.extend(self._check_open_redirect(target_url, repo))
-        
+
         # Check for information disclosure
         findings.extend(self._check_info_disclosure(target_url, repo))
-        
+
         return findings
-    
+
     def _check_open_redirect(self, target_url: str, repo: str) -> List[DASTFinding]:
         """Test for open redirect vulnerabilities."""
         findings = []
         import requests
-        
+
         test_payloads = [
             'https://evil.com',
             '//evil.com',
             '/\\evil.com',
             'javascript:alert(1)',
         ]
-        
+
         try:
             # Find redirect parameters
             redirect_params = ['redirect', 'url', 'next', 'return', 'goto', 'target']
-            
+
             for param in redirect_params:
                 for payload in test_payloads:
                     test_url = f"{target_url}?{param}={payload}"
@@ -372,18 +372,18 @@ class CustomDASTScanner:
                                 break
                     except Exception:
                         pass
-                        
+
         except Exception as e:
             logger.warning(f"Open redirect check failed: {e}")
-        
+
         return findings
-    
+
     def _check_info_disclosure(self, target_url: str, repo: str) -> List[DASTFinding]:
         """Check for information disclosure."""
         findings = []
-        
+
         import requests
-        
+
         sensitive_paths = [
             '/.git/config',
             '/.env',
@@ -405,7 +405,7 @@ class CustomDASTScanner:
             '/phpinfo.php',
             '/info.php',
         ]
-        
+
         try:
             for path in sensitive_paths:
                 test_url = f"{target_url.rstrip('/')}{path}"
@@ -427,16 +427,16 @@ class CustomDASTScanner:
                         ))
                 except Exception:
                     pass
-                    
+
         except Exception as e:
             logger.warning(f"Info disclosure check failed: {e}")
-        
+
         return findings
-    
+
     def _check_ssl(self, target_url: str, repo: str) -> List[DASTFinding]:
         """Check SSL/TLS configuration."""
         findings = []
-        
+
         if not target_url.startswith('https://'):
             findings.append(DASTFinding(
                 scanner="custom_dast",
@@ -450,33 +450,33 @@ class CustomDASTScanner:
                 repo=repo,
                 metadata={'protocol': 'http'}
             ))
-        
+
         return findings
 
 
 class DASTOrchestrator:
     """Orchestrates DAST scanners."""
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.zap = ZAPScanner(self.config.get('zap', {}))
         self.custom = CustomDASTScanner(self.config.get('custom', {}))
-    
+
     def scan_target(self, target_url: str, repo: str = "",
                     use_zap: bool = True, use_custom: bool = True) -> List[DASTFinding]:
         """Run DAST scans against target."""
         all_findings = []
-        
+
         if use_custom and self.config.get('custom', {}).get('enabled', True):
             logger.info(f"Running custom DAST checks for {target_url}")
             findings = self.custom.scan_target(target_url, repo)
             all_findings.extend(findings)
-        
+
         if use_zap and self.config.get('zap', {}).get('enabled', False):
             logger.info(f"Running ZAP DAST scan for {target_url}")
             findings = self.zap.run_full_scan(target_url, repo)
             all_findings.extend(findings)
-        
+
         logger.info(f"DAST scan complete: {len(all_findings)} findings")
         return all_findings
 

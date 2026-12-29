@@ -182,9 +182,6 @@ _ROLE_LEVEL = {Role.VIEWER: 0, Role.API: 0, Role.ANALYST: 1, Role.ADMIN: 2, Role
 TOKEN_EXPIRY_SECONDS = int(os.getenv("TOKEN_EXPIRY_SECONDS", str(30 * 24 * 60 * 60)))
 
 
-
-
-
 def require_role(required: Role):
     def dependency(credentials: HTTPAuthorizationCredentials | None = Depends(security)):
         user = None

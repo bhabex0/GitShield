@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "security-audit-ser
 
 try:
     from security_audit.detection.custom_rules import (
-        CustomRuleEngine, CustomRule, RuleStatus, RuleSeverity, 
+        CustomRuleEngine, CustomRule, RuleStatus, RuleSeverity,
         TriggerType, RuleAction, RULE_TEMPLATES
     )
     from security_audit.detection.patterns import (
@@ -228,7 +228,7 @@ async def list_custom_rules(
         engine = get_custom_rules_engine()
         rule_status = RuleStatus(status) if status else None
         rules = engine.get_all_rules(rule_status)
-        
+
         return {
             "rules": [
                 {
@@ -292,7 +292,7 @@ async def get_custom_rule(
         rule = engine.get_rule(rule_id)
         if not rule:
             raise HTTPException(status_code=404, detail="Rule not found")
-        
+
         return {
             "id": rule.id,
             "name": rule.name,
@@ -329,12 +329,12 @@ async def create_custom_rule(
     """Create a new custom rule."""
     try:
         engine = get_custom_rules_engine()
-        
+
         rule_dict = rule_data.dict()
         rule_dict["created_by"] = current_user.get("id", "unknown")
-        
+
         rule = engine.create_rule(rule_dict)
-        
+
         return {
             "id": rule.id,
             "name": rule.name,
@@ -372,13 +372,13 @@ async def update_custom_rule(
     """Update a custom rule."""
     try:
         engine = get_custom_rules_engine()
-        
+
         update_dict = {k: v for k, v in updates.dict().items() if v is not None}
-        
+
         rule = engine.update_rule(rule_id, update_dict)
         if not rule:
             raise HTTPException(status_code=404, detail="Rule not found")
-        
+
         return {
             "id": rule.id,
             "name": rule.name,
@@ -478,6 +478,7 @@ _REGEX_TEST_TIMEOUT_S = 5.0
 _REGEX_TEST_MAX_CONTENT = 200_000
 _REGEX_TEST_MAX_PATTERN = 2_000
 _REGEX_TEST_MAX_MATCHES = 1_000
+
 
 def _looks_like_redos(pattern: str) -> bool:
     # Practical check: scan for "quantifier inside a quantified group".
@@ -585,7 +586,7 @@ async def test_custom_rule(
         raise HTTPException(
             status_code=408,
             detail=f"Pattern execution exceeded {_REGEX_TEST_TIMEOUT_S:.0f}s and was "
-                   "killed - it likely backtracks catastrophically (ReDoS). Simplify it.")
+            "killed - it likely backtracks catastrophically (ReDoS). Simplify it.")
     if "invalid_pattern" in result:
         return {"matches": [], "match_count": 0, "valid_pattern": False,
                 "error": result["invalid_pattern"]}
@@ -691,24 +692,24 @@ async def list_secret_rules(
     """List all built-in secret detection patterns."""
     try:
         patterns = BUILTIN_PATTERNS
-        
+
         if category:
             try:
                 cat = PatternCategory(category)
                 patterns = [p for p in patterns if p.category == cat]
             except ValueError:
                 pass
-        
+
         if severity:
             try:
                 sev = PatternSeverity(severity)
                 patterns = [p for p in patterns if p.severity == sev]
             except ValueError:
                 pass
-        
+
         if enabled_only:
             patterns = [p for p in patterns if p.is_enabled]
-        
+
         return {
             "rules": [
                 {
@@ -752,10 +753,10 @@ async def scan_secrets(
     try:
         if not DETECTION_AVAILABLE:
             raise HTTPException(status_code=503, detail="Detection engine not available")
-        
+
         findings = []
         patterns = BUILTIN_PATTERNS
-        
+
         # Filter by category if specified
         if request.categories:
             try:
@@ -763,38 +764,38 @@ async def scan_secrets(
                 patterns = [p for p in patterns if p.category in cats]
             except ValueError:
                 pass
-        
+
         # Filter by severity
         severity_order = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
         min_sev_level = severity_order.get(request.min_severity.lower(), 1)
         patterns = [p for p in patterns if severity_order.get(p.severity.value, 1) >= min_sev_level]
-        
+
         content = request.content
         file_ext = request.file_extension
-        
+
         for pattern in patterns:
             if not pattern.is_enabled:
                 continue
-            
+
             # Check file extension filter
             if file_ext and pattern.file_extensions:
                 if file_ext not in pattern.file_extensions:
                     continue
-            
+
             try:
                 compiled = re.compile(pattern.regex, re.IGNORECASE | re.MULTILINE)
                 matches = compiled.finditer(content)
-                
+
                 for match in matches:
                     matched_text = match.group(0)
-                    
+
                     # Calculate entropy if requested
                     entropy = 0.0
                     if request.include_entropy:
                         entropy = calculate_entropy(matched_text)
                         if entropy < pattern.min_entropy or entropy > pattern.max_entropy:
                             continue
-                    
+
                     findings.append({
                         "pattern_id": pattern.id,
                         "pattern_name": pattern.name,
@@ -808,7 +809,7 @@ async def scan_secrets(
                     })
             except re.error:
                 continue
-        
+
         # Run ML detection if requested
         if request.include_ml and DETECTION_AVAILABLE:
             try:
@@ -828,7 +829,7 @@ async def scan_secrets(
                     })
             except Exception as e:
                 logger.warning(f"ML detection failed: {e}")
-        
+
         return {
             "findings": findings,
             "total": len(findings),
@@ -855,9 +856,9 @@ async def scan_file_secrets(
         content = await file.read()
         text_content = content.decode('utf-8', errors='ignore')
         file_ext = Path(file.filename).suffix if file.filename else ""
-        
+
         cat_list = categories.split(",") if categories else None
-        
+
         request = SecretScanRequest(
             content=text_content,
             file_path=file.filename,
@@ -867,7 +868,7 @@ async def scan_file_secrets(
             include_entropy=include_entropy,
             include_ml=include_ml
         )
-        
+
         return await scan_secrets(request, current_user)
     except HTTPException:
         raise
@@ -889,33 +890,33 @@ async def analyze_git_history(
     try:
         if not DETECTION_AVAILABLE:
             raise HTTPException(status_code=503, detail="Detection engine not available")
-        
+
         repo_path = _confined_repo(request.repo_path)  # C4: scan-root confined
-        
+
         # Use GitHistoryAnalyzer
         git_analyzer = get_git_analyzer(str(repo_path))
-        
+
         # Get commit history
         commits = git_analyzer.get_commit_history(
             file_path=None,
             max_commits=request.max_commits
         )
-        
+
         # Analyze for suspicious commits
         suspicious = git_analyzer.detect_suspicious_commits(max_commits=request.max_commits)
-        
+
         # Get contributors
         contributors = git_analyzer.get_contributors()
-        
+
         # Get file history for changed files
         file_changes = {}
         for commit in commits[:50]:  # Limit to first 50
             for file in commit.get("files", []):
                 file_changes[file] = file_changes.get(file, 0) + 1
-        
+
         # Calculate risk score
         risk_score = min(len(suspicious) * 10 + len(commits) * 0.1, 100)
-        
+
         return {
             "repo_path": request.repo_path,
             "commits_analyzed": len(commits),
@@ -943,14 +944,14 @@ async def get_git_contributors(
     try:
         if not DETECTION_AVAILABLE:
             raise HTTPException(status_code=503, detail="Detection engine not available")
-        
+
         repo = _confined_repo(repo_path)  # C4: scan-root confined
-        
+
         # Use GitAnalyzer to get contributors
         git_analyzer = get_git_analyzer(str(repo))
-        
+
         contributors = git_analyzer.get_contributors()
-        
+
         return {"contributors": contributors}
     except HTTPException:
         raise
@@ -972,15 +973,15 @@ async def scan_staged_files(
     try:
         if not DETECTION_AVAILABLE:
             raise HTTPException(status_code=503, detail="Detection engine not available")
-        
+
         repo_path = _confined_repo(request.repo_path)  # C4: scan-root confined
-        
+
         # Use StagedFileAnalyzer
         staged_analyzer = get_staged_analyzer(str(repo_path))
-        
+
         # Scan staged files for secrets
         results = staged_analyzer.scan_staged_for_secrets()
-        
+
         return {
             "repo_path": request.repo_path,
             "files_scanned": len(results.get("staged_files", [])),
@@ -1004,17 +1005,17 @@ async def get_staged_files_status(
     """Get status of staged files."""
     try:
         repo = _confined_repo(repo_path)  # C4: scan-root confined
-        
+
         # Use StagedFileAnalyzer
         staged_analyzer = get_staged_analyzer(str(repo))
-        
+
         # Get staged changes
         staged_changes = staged_analyzer.get_staged_changes()
-        
+
         staged = []
         for file_path, diff in staged_changes.items():
             staged.append({"file": file_path, "diff_lines": len(diff.split('\n'))})
-        
+
         return {
             "repo_path": repo_path,
             "staged": staged,
@@ -1040,7 +1041,7 @@ async def list_compliance_reports(
     try:
         reports_dir = Path("./data/compliance_reports")
         reports_dir.mkdir(parents=True, exist_ok=True)
-        
+
         reports = []
         for f in reports_dir.glob("*.json"):
             try:
@@ -1057,7 +1058,7 @@ async def list_compliance_reports(
                     })
             except Exception:
                 pass
-        
+
         reports.sort(key=lambda x: x.get("generated_at", ""), reverse=True)
         return {"reports": reports, "total": len(reports)}
     except Exception as e:
@@ -1174,7 +1175,7 @@ async def get_compliance_report(
         report_path = Path("./data/compliance_reports") / f"{_safe_id(report_id)}.json"
         if not report_path.exists():
             raise HTTPException(status_code=404, detail="Report not found")
-        
+
         data = json.loads(report_path.read_text())
         return data
     except HTTPException:
@@ -1197,7 +1198,7 @@ async def list_download_tracking(
     try:
         tracking_dir = Path("./data/download_tracking")
         tracking_dir.mkdir(parents=True, exist_ok=True)
-        
+
         configs = []
         for f in tracking_dir.glob("*.json"):
             try:
@@ -1206,7 +1207,7 @@ async def list_download_tracking(
                     configs.append(data)
             except Exception:
                 pass
-        
+
         return {"configs": configs, "total": len(configs)}
     except Exception as e:
         logger.error(f"Failed to list download tracking: {e}")
@@ -1221,9 +1222,9 @@ async def create_download_tracking(
     """Create a download tracking configuration (honeytoken)."""
     try:
         import secrets
-        
+
         honeytoken = request.honeytoken or secrets.token_urlsafe(32)
-        
+
         config = {
             "id": f"dt_{uuid.uuid4().hex[:12]}",
             "repo_url": request.repo_url,
@@ -1234,13 +1235,13 @@ async def create_download_tracking(
             "created_by": current_user.get("id", "unknown"),
             "downloads": [],
         }
-        
+
         tracking_dir = Path("./data/download_tracking")
         tracking_dir.mkdir(parents=True, exist_ok=True)
-        
+
         config_path = tracking_dir / f"{config['id']}.json"
         config_path.write_text(json.dumps(config, indent=2))
-        
+
         return config
     except Exception as e:
         logger.error(f"Failed to create download tracking: {e}")
@@ -1258,7 +1259,7 @@ async def get_download_tracking(
         config_path = Path("./data/download_tracking") / f"{_safe_id(tracking_id)}.json"
         if not config_path.exists():
             raise HTTPException(status_code=404, detail="Tracking config not found")
-        
+
         data = json.loads(config_path.read_text())
         return data
     except HTTPException:
@@ -1282,19 +1283,19 @@ async def record_download(
         config_path = Path("./data/download_tracking") / f"{_safe_id(tracking_id)}.json"
         if not config_path.exists():
             raise HTTPException(status_code=404, detail="Tracking config not found")
-        
+
         data = json.loads(config_path.read_text())
-        
+
         download = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "ip": ip,
             "user_agent": user_agent,
             "referrer": referrer,
         }
-        
+
         data["downloads"].append(download)
         config_path.write_text(json.dumps(data, indent=2))
-        
+
         return {"success": True, "download": download}
     except HTTPException:
         raise
@@ -1316,7 +1317,7 @@ async def investigate_leak(
     try:
         if not DETECTION_AVAILABLE:
             raise HTTPException(status_code=503, detail="Detection engine not available")
-        
+
         results = {
             "file_path": request.file_path,
             "content_hash": request.content_hash,
@@ -1327,7 +1328,7 @@ async def investigate_leak(
             "timeline": [],
             "confidence": 0.0,
         }
-        
+
         if request.repo_url:
             # C4: only LOCAL paths inside the scan root get git analysis.
             # Remote URLs cannot be analyzed here; skip them (old behavior
@@ -1340,7 +1341,7 @@ async def investigate_leak(
             if repo_path is not None:
                 try:
                     git_analyzer = get_git_analyzer(str(repo_path))
-                    
+
                     if request.content_hash:
                         # Find secret history
                         secret_history = git_analyzer.find_secret_history(
@@ -1355,7 +1356,7 @@ async def investigate_leak(
                 except Exception as e:
                     logger.warning(f"Attribution analysis failed: {e}")
                     results["error"] = str(e)
-        
+
         return results
     except HTTPException:
         raise
@@ -1374,7 +1375,7 @@ async def get_leak_history(
     try:
         history_dir = Path("./data/leak_attribution")
         history_dir.mkdir(parents=True, exist_ok=True)
-        
+
         history = []
         for f in history_dir.glob("*.json"):
             try:
@@ -1383,7 +1384,7 @@ async def get_leak_history(
                     history.append(data)
             except Exception:
                 pass
-        
+
         history.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
         return {"history": history, "total": len(history)}
     except Exception as e:
@@ -1404,12 +1405,12 @@ async def scan_enterprise_secrets(
     try:
         if not DETECTION_AVAILABLE:
             raise HTTPException(status_code=503, detail="Detection engine not available")
-        
+
         repo_path = _confined_repo(request.repo_path)  # C4: scan-root confined
-        
+
         # Use EnhancedDetectionEngine with repo path
         engine = get_enhanced_engine(str(repo_path))
-        
+
         # Run detection on repo files
         findings = []
         import os
@@ -1434,11 +1435,11 @@ async def scan_enterprise_secrets(
                             findings.append(d)
                 except Exception:
                     continue
-        
+
         # Filter by confidence
         if request.min_confidence > 0:
             findings = [f for f in findings if f.get("confidence", 1.0) >= request.min_confidence]
-        
+
         # Group by category and severity
         by_category = {}
         by_severity = {}
@@ -1447,7 +1448,7 @@ async def scan_enterprise_secrets(
             sev = f.get("severity", "unknown")
             by_category[cat] = by_category.get(cat, 0) + 1
             by_severity[sev] = by_severity.get(sev, 0) + 1
-        
+
         return {
             "repo_path": request.repo_path,
             "scan_type": request.scan_type,
@@ -1472,7 +1473,7 @@ async def get_enterprise_secrets_status(
     """Get enterprise secrets scan status."""
     try:
         repo = _confined_repo(repo_path)  # C4: scan-root confined
-        
+
         return {
             "repo_path": repo_path,
             "last_scan": None,
@@ -1500,21 +1501,21 @@ async def list_builtin_patterns(
     """List all built-in detection patterns."""
     try:
         patterns = BUILTIN_PATTERNS
-        
+
         if category:
             try:
                 cat = PatternCategory(category)
                 patterns = [p for p in patterns if p.category == cat]
             except ValueError:
                 pass
-        
+
         if severity:
             try:
                 sev = PatternSeverity(severity)
                 patterns = [p for p in patterns if p.severity == sev]
             except ValueError:
                 pass
-        
+
         return {
             "patterns": [
                 {
@@ -1554,14 +1555,14 @@ async def get_builtin_stats(current_user: dict = Depends(require_analyst)):
     """Get statistics about built-in patterns."""
     try:
         patterns = BUILTIN_PATTERNS
-        
+
         by_category = {}
         by_severity = {}
-        
+
         for p in patterns:
             by_category[p.category.value] = by_category.get(p.category.value, 0) + 1
             by_severity[p.severity.value] = by_severity.get(p.severity.value, 0) + 1
-        
+
         return {
             "total": len(patterns),
             "by_category": by_category,
@@ -1581,17 +1582,17 @@ def calculate_entropy(text: str) -> float:
     import math
     if not text:
         return 0.0
-    
+
     freq = {}
     for char in text:
         freq[char] = freq.get(char, 0) + 1
-    
+
     entropy = 0.0
     length = len(text)
     for count in freq.values():
         p = count / length
         entropy -= p * math.log2(p)
-    
+
     return entropy
 
 

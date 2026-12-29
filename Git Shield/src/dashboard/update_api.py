@@ -554,7 +554,7 @@ def apply_update(body: ApplyRequest,
             raise HTTPException(
                 status_code=500,
                 detail=f"database backup FAILED - refusing to apply without "
-                       f"a backup: {exc}")
+                f"a backup: {exc}")
     backup_dir.mkdir(parents=True, exist_ok=True)
     changed = [r for r in diff.get("changed", []) if not _is_protected(r)]
     added = [r for r in diff.get("added", []) if not _is_protected(r)]
@@ -743,7 +743,7 @@ def restart_server(current_user: dict = Depends(require_super_admin)):
     if not Path(python).exists():
         raise HTTPException(status_code=400,
                             detail=f"python executable '{python}' not found - "
-                                   "refusing to restart into a dead state")
+                            "refusing to restart into a dead state")
     cwd = os.getcwd()
     if not Path(cwd).is_dir():
         raise HTTPException(status_code=400,

@@ -49,7 +49,7 @@ class SBOMGenerator:
     Software Bill of Materials (SBOM) generator.
     Creates SPDX and CycloneDX compatible SBOMs.
     """
-    
+
     def __init__(self):
         self.ecosystem_parsers = {
             'python': self._parse_python_deps,
@@ -60,11 +60,11 @@ class SBOMGenerator:
             'rust': self._parse_rust_deps,
             'dotnet': self._parse_dotnet_deps,
         }
-    
+
     def generate_sbom(self, repo_path: Path, repo: str = "", branch: str = "") -> Dict[str, Any]:
         """Generate SBOM for a repository."""
         components = []
-        
+
         # Detect and parse all dependency files
         for ecosystem, parser in self.ecosystem_parsers.items():
             try:
@@ -74,13 +74,13 @@ class SBOMGenerator:
                     components.append(dep)
             except Exception as e:
                 logger.warning(f"Failed to parse {ecosystem} deps: {e}")
-        
+
         # Generate SPDX format
         spdx = self._generate_spdx(components, repo)
-        
+
         # Generate CycloneDX format
         cyclonedx = self._generate_cyclonedx(components, repo)
-        
+
         return {
             'spdx': spdx,
             'cyclonedx': cyclonedx,
@@ -90,11 +90,11 @@ class SBOMGenerator:
             'branch': branch,
             'total_components': len(components)
         }
-    
+
     def _parse_python_deps(self, repo_path: Path) -> List[Dict]:
         """Parse Python dependencies from requirements.txt, pyproject.toml, poetry.lock, Pipfile.lock."""
         deps = []
-        
+
         # requirements.txt
         for req_file in repo_path.rglob('requirements*.txt'):
             try:
@@ -113,14 +113,14 @@ class SBOMGenerator:
                             })
             except Exception:
                 pass
-        
+
         # pyproject.toml
         for pyproject in repo_path.rglob('pyproject.toml'):
             try:
                 import tomli
                 content = pyproject.read_bytes()
                 data = tomli.loads(content.decode('utf-8'))
-                
+
                 # PEP 621 dependencies
                 if 'project' in data and 'dependencies' in data['project']:
                     for dep in data['project']['dependencies']:
@@ -132,7 +132,7 @@ class SBOMGenerator:
                                 'source_file': str(pyproject.relative_to(repo_path)),
                                 'type': 'library'
                             })
-                
+
                 # Poetry dependencies
                 if 'tool' in data and 'poetry' in data['tool']:
                     poetry = data['tool']['poetry']
@@ -146,7 +146,7 @@ class SBOMGenerator:
                             })
             except Exception:
                 pass
-        
+
         # poetry.lock
         for lock_file in repo_path.rglob('poetry.lock'):
             try:
@@ -162,7 +162,7 @@ class SBOMGenerator:
                     })
             except Exception:
                 pass
-        
+
         # Pipfile.lock
         for lock_file in repo_path.rglob('Pipfile.lock'):
             try:
@@ -178,19 +178,19 @@ class SBOMGenerator:
                         })
             except Exception:
                 pass
-        
+
         return deps
-    
+
     def _parse_npm_deps(self, repo_path: Path) -> List[Dict]:
         """Parse npm/yarn/pnpm dependencies."""
         deps = []
-        
+
         # package.json
         for pkg_file in repo_path.rglob('package.json'):
             try:
                 content = pkg_file.read_text()
                 data = json.loads(content)
-                
+
                 for dep_type in ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']:
                     for name, version in data.get(dep_type, {}).items():
                         deps.append({
@@ -202,12 +202,12 @@ class SBOMGenerator:
                         })
             except Exception:
                 pass
-        
+
         # package-lock.json / yarn.lock / pnpm-lock.yaml
         # These are more complex, skip for now
-        
+
         return deps
-    
+
     def _parse_maven_deps(self, repo_path: Path) -> List[Dict]:
         """Parse Maven dependencies from pom.xml."""
         deps = []
@@ -217,13 +217,13 @@ class SBOMGenerator:
                 tree = ET.parse(pom_file)
                 root = tree.getroot()
                 ns = {'mvn': 'http://maven.apache.org/POM/4.0.0'}
-                
+
                 for dep in root.findall('.//mvn:dependency', ns):
                     group_id = dep.find('mvn:groupId', ns)
                     artifact_id = dep.find('mvn:artifactId', ns)
                     version = dep.find('mvn:version', ns)
                     scope = dep.find('mvn:scope', ns)
-                    
+
                     if group_id is not None and artifact_id is not None:
                         deps.append({
                             'name': f"{group_id.text}:{artifact_id.text}",
@@ -235,7 +235,7 @@ class SBOMGenerator:
             except Exception:
                 pass
         return deps
-    
+
     def _parse_gradle_deps(self, repo_path: Path) -> List[Dict]:
         """Parse Gradle dependencies."""
         deps = []
@@ -269,7 +269,7 @@ class SBOMGenerator:
             except Exception:
                 pass
         return deps
-    
+
     def _parse_go_deps(self, repo_path: Path) -> List[Dict]:
         """Parse Go dependencies from go.mod."""
         deps = []
@@ -298,7 +298,7 @@ class SBOMGenerator:
             except Exception:
                 pass
         return deps
-    
+
     def _parse_rust_deps(self, repo_path: Path) -> List[Dict]:
         """Parse Rust dependencies from Cargo.toml."""
         deps = []
@@ -307,7 +307,7 @@ class SBOMGenerator:
                 import tomli
                 content = cargo_file.read_bytes()
                 data = tomli.loads(content.decode('utf-8'))
-                
+
                 for dep_name, dep_spec in data.get('dependencies', {}).items():
                     if isinstance(dep_spec, str):
                         deps.append({
@@ -326,7 +326,7 @@ class SBOMGenerator:
             except Exception:
                 pass
         return deps
-    
+
     def _parse_dotnet_deps(self, repo_path: Path) -> List[Dict]:
         """Parse .NET dependencies from .csproj/.fsproj files."""
         deps = []
@@ -335,7 +335,7 @@ class SBOMGenerator:
                 import xml.etree.ElementTree as ET
                 tree = ET.parse(proj_file)
                 root = tree.getroot()
-                
+
                 for pkg_ref in root.findall('.//PackageReference'):
                     name = pkg_ref.get('Include')
                     version = pkg_ref.get('Version')
@@ -349,7 +349,7 @@ class SBOMGenerator:
             except Exception:
                 pass
         return deps
-    
+
     def _generate_spdx(self, components: List[Dict], repo: str) -> Dict:
         """Generate SPDX format SBOM."""
         return {
@@ -376,7 +376,7 @@ class SBOMGenerator:
                 for i, c in enumerate(components)
             ]
         }
-    
+
     def _generate_cyclonedx(self, components: List[Dict], repo: str) -> Dict:
         """Generate CycloneDX format SBOM."""
         return {
@@ -414,34 +414,34 @@ class LicenseScanner:
     License scanner for open source dependencies.
     Identifies licenses and flags incompatible/commercial licenses.
     """
-    
+
     # License classifications
     PERMISSIVE_LICENSES = {
-        'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC', 
+        'MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC',
         'Unlicense', 'CC0-1.0', 'BSD', 'Apache', 'MIT License'
     }
-    
+
     COPYLEFT_LICENSES = {
         'GPL-2.0', 'GPL-3.0', 'LGPL-2.0', 'LGPL-3.0', 'AGPL-3.0',
         'GPL', 'LGPL', 'AGPL', 'Copyleft'
     }
-    
+
     PROPRIETARY_LICENSES = {
         'Commercial', 'Proprietary', 'All Rights Reserved', 'No License'
     }
-    
+
     def __init__(self):
         self.license_cache = {}
-    
+
     def scan_repo(self, repo_path: Path, repo: str = "") -> List[Sprint3Finding]:
         """Scan repository for license issues."""
         findings = []
-        
+
         # Find license files
         license_files = list(repo_path.rglob('LICENSE*')) + list(repo_path.rglob('COPYING*')) + list(repo_path.rglob('LICENCE*'))
-        
+
         repo_license = self._detect_license(license_files)
-        
+
         if repo_license:
             findings.append(Sprint3Finding(
                 scanner="license",
@@ -455,7 +455,7 @@ class LicenseScanner:
                 repo=repo,
                 metadata={'license': repo_license, 'license_files': [str(f.relative_to(repo_path)) for f in license_files]}
             ))
-            
+
             # Check for problematic licenses
             if any(l in repo_license for l in self.COPYLEFT_LICENSES):
                 findings.append(Sprint3Finding(
@@ -470,7 +470,7 @@ class LicenseScanner:
                     repo=repo,
                     metadata={'license': repo_license, 'type': 'copyleft'}
                 ))
-            
+
             if any(l in repo_license for l in self.PROPRIETARY_LICENSES):
                 findings.append(Sprint3Finding(
                     scanner="license",
@@ -484,18 +484,18 @@ class LicenseScanner:
                     repo=repo,
                     metadata={'license': repo_license, 'type': 'proprietary'}
                 ))
-        
+
         # Scan dependency licenses (would need package manager integration)
         # For now, check for license files in node_modules, vendor, etc.
-        
+
         return findings
-    
+
     def _detect_license(self, license_files: List[Path]) -> Optional[str]:
         """Detect license from license file content."""
         for license_file in license_files:
             try:
                 content = license_file.read_text(encoding='utf-8', errors='ignore').upper()
-                
+
                 # Check for known license patterns
                 if 'MIT LICENSE' in content or 'PERMISSION IS HEREBY GRANTED' in content:
                     return 'MIT'
@@ -531,32 +531,32 @@ class VulnerabilityScanner:
     Vulnerability scanner using OSV (Open Source Vulnerabilities) database.
     Checks dependencies against known CVEs.
     """
-    
+
     OSV_API_URL = "https://api.osv.dev/v1/query"
-    
+
     def __init__(self, cache_ttl: int = 3600):
         self.cache_ttl = cache_ttl
         self.vuln_cache = {}
-    
+
     def scan_dependencies(self, components: List[Dict], repo: str = "") -> List[Sprint3Finding]:
         """Scan dependencies for known vulnerabilities."""
         findings = []
-        
+
         for comp in components:
             ecosystem = comp.get('ecosystem', '').lower()
             name = comp.get('name', '')
             version = comp.get('version', 'unknown')
-            
+
             if not name or version == 'unknown':
                 continue
-            
+
             # Map ecosystem to OSV format
             osv_ecosystem = self._map_ecosystem(ecosystem, name)
             if not osv_ecosystem:
                 continue
-            
+
             vulns = self._query_osv(osv_ecosystem, name, version)
-            
+
             for vuln in vulns:
                 severity = self._get_severity(vuln)
                 findings.append(Sprint3Finding(
@@ -579,9 +579,9 @@ class VulnerabilityScanner:
                         'affected_versions': vuln.get('affected', [])
                     }
                 ))
-        
+
         return findings
-    
+
     def _map_ecosystem(self, ecosystem: str, name: str) -> Optional[str]:
         """Map internal ecosystem to OSV ecosystem."""
         mapping = {
@@ -593,43 +593,43 @@ class VulnerabilityScanner:
             'dotnet': 'NuGet',
         }
         return mapping.get(ecosystem)
-    
+
     def _query_osv(self, ecosystem: str, name: str, version: str) -> List[Dict]:
         """Query OSV database for vulnerabilities."""
         cache_key = f"{ecosystem}:{name}:{version}"
-        
+
         if cache_key in self.vuln_cache:
             cached = self.vuln_cache[cache_key]
             if (datetime.now(timezone.utc) - cached['timestamp']).total_seconds() < self.cache_ttl:
                 return cached['vulns']
-        
+
         try:
             payload = {
                 'package': {'name': name, 'ecosystem': ecosystem},
                 'version': version
             }
-            
+
             data = json.dumps(payload).encode('utf-8')
             req = urllib_request.Request(
                 self.OSV_API_URL,
                 data=data,
                 headers={'Content-Type': 'application/json'}
             )
-            
+
             with urllib_request.urlopen(req, timeout=10) as response:
                 result = json.loads(response.read().decode('utf-8'))
                 vulns = result.get('vulns', [])
-                
+
                 self.vuln_cache[cache_key] = {
                     'vulns': vulns,
                     'timestamp': datetime.now(timezone.utc)
                 }
-                
+
                 return vulns
         except Exception as e:
             logger.warning(f"OSV query failed for {name}@{version}: {e}")
             return []
-    
+
     def _get_severity(self, vuln: Dict) -> str:
         """Extract severity from vulnerability."""
         for severity in vuln.get('severity', []):
@@ -639,7 +639,7 @@ class VulnerabilityScanner:
                     # Parse CVSS vector
                     return self._cvss_to_severity(score)
         return 'medium'
-    
+
     def _get_cvss(self, vuln: Dict) -> Optional[float]:
         """Extract CVSS score from vulnerability."""
         for severity in vuln.get('severity', []):
@@ -652,7 +652,7 @@ class VulnerabilityScanner:
                     # Would need full CVSS calculator, return None for now
                     return None
         return None
-    
+
     def _cvss_to_severity(self, cvss_vector: str) -> str:
         """Convert CVSS vector to severity rating."""
         # Simplified - would need proper CVSS calculator
@@ -670,7 +670,7 @@ class SupplyChainScanner:
     Supply chain security scanner.
     Detects typosquatting, dependency confusion, malicious packages.
     """
-    
+
     # Known typosquatting patterns
     POPULAR_PACKAGES = {
         'python': ['requests', 'numpy', 'pandas', 'django', 'flask', 'boto3', 'sqlalchemy', 'pytest'],
@@ -678,14 +678,14 @@ class SupplyChainScanner:
         'maven': ['spring-boot', 'junit', 'log4j', 'jackson', 'hibernate'],
         'go': ['gin', 'cobra', 'viper', 'gorm', 'testify'],
     }
-    
+
     def __init__(self):
         self.typosquat_cache = {}
-    
+
     def scan_repo(self, repo_path: Path, repo: str = "") -> List[Sprint3Finding]:
         """Scan for supply chain risks."""
         findings = []
-        
+
         # Check for typosquatting in dependencies
         for ecosystem, popular in self.POPULAR_PACKAGES.items():
             deps = self._get_ecosystem_deps(repo_path, ecosystem)
@@ -708,24 +708,24 @@ class SupplyChainScanner:
                             'similar_to': self._find_similar(dep['name'], popular)
                         }
                     ))
-        
+
         # Check for dependency confusion (internal package names in public registries)
         # This would require checking internal package names
-        
+
         # Check for unpinned/floating versions
         findings.extend(self._check_unpinned_versions(repo_path, repo))
-        
+
         # Check for git dependencies without commit hashes
         findings.extend(self._check_git_deps(repo_path, repo))
-        
+
         return findings
-    
+
     def _get_ecosystem_deps(self, repo_path: Path, ecosystem: str) -> List[Dict]:
         """Get dependencies for a specific ecosystem."""
         # This would use the SBOM generator parsers
         # For now, return empty list
         return []
-    
+
     def _is_typosquat(self, dep: Dict, popular: List[str]) -> bool:
         """Check if dependency name is a typosquat of popular package."""
         name = dep['name'].lower()
@@ -733,7 +733,7 @@ class SupplyChainScanner:
             if self._levenshtein(name, pop.lower()) <= 2 and name != pop.lower():
                 return True
         return False
-    
+
     def _find_similar(self, name: str, popular: List[str]) -> str:
         """Find most similar popular package."""
         min_dist = float('inf')
@@ -744,14 +744,14 @@ class SupplyChainScanner:
                 min_dist = dist
                 similar = pop
         return similar
-    
+
     def _levenshtein(self, s1: str, s2: str) -> int:
         """Calculate Levenshtein distance."""
         if len(s1) < len(s2):
             return self._levenshtein(s2, s1)
         if len(s2) == 0:
             return len(s1)
-        
+
         previous_row = list(range(len(s2) + 1))
         for i, c1 in enumerate(s1):
             current_row = [i + 1]
@@ -761,19 +761,19 @@ class SupplyChainScanner:
                 substitutions = previous_row[j] + (c1 != c2)
                 current_row.append(min(insertions, deletions, substitutions))
             previous_row = current_row
-        
+
         return previous_row[-1]
-    
+
     def _check_unpinned_versions(self, repo_path: Path, repo: str) -> List[Sprint3Finding]:
         """Check for unpinned/floating dependency versions."""
         findings = []
-        
+
         # Check package.json for unpinned versions
         for pkg_file in repo_path.rglob('package.json'):
             try:
                 content = pkg_file.read_text()
                 data = json.loads(content)
-                
+
                 for dep_type in ['dependencies', 'devDependencies']:
                     for name, version in data.get(dep_type, {}).items():
                         if version in ['latest', 'next', '*'] or version.startswith(('^', '~', '>')):
@@ -796,7 +796,7 @@ class SupplyChainScanner:
                             ))
             except Exception:
                 pass
-        
+
         # Check requirements.txt for unpinned
         for req_file in repo_path.rglob('requirements*.txt'):
             try:
@@ -824,19 +824,19 @@ class SupplyChainScanner:
                             ))
             except Exception:
                 pass
-        
+
         return findings
-    
+
     def _check_git_deps(self, repo_path: Path, repo: str) -> List[Sprint3Finding]:
         """Check for git dependencies without commit hashes."""
         findings = []
-        
+
         # Check package.json for git dependencies
         for pkg_file in repo_path.rglob('package.json'):
             try:
                 content = pkg_file.read_text()
                 data = json.loads(content)
-                
+
                 for dep_type in ['dependencies', 'devDependencies']:
                     for name, version in data.get(dep_type, {}).items():
                         if version.startswith('git+') and '#' not in version:
@@ -859,7 +859,7 @@ class SupplyChainScanner:
                             ))
             except Exception:
                 pass
-        
+
         return findings
 
 
@@ -868,7 +868,7 @@ class SASTScanner:
     Static Application Security Testing (SAST) scanner.
     Detects code vulnerabilities like SQL injection, XSS, path traversal, etc.
     """
-    
+
     # Language-specific vulnerability patterns
     PATTERNS = {
         'python': [
@@ -906,7 +906,7 @@ class SASTScanner:
             (r'template\.HTML\s*\(', 'xss', 'high', 'Potential XSS via template.HTML'),
         ],
     }
-    
+
     EXTENSION_MAP = {
         '.py': 'python',
         '.js': 'javascript',
@@ -919,45 +919,45 @@ class SASTScanner:
         '.rb': 'ruby',
         '.cs': 'csharp',
     }
-    
+
     def __init__(self):
         self.compiled_patterns = {}
         for lang, patterns in self.PATTERNS.items():
             self.compiled_patterns[lang] = [
                 (re.compile(p, re.IGNORECASE), rid, sev, desc) for p, rid, sev, desc in patterns
             ]
-    
+
     def scan_repo(self, repo_path: Path, repo: str = "") -> List[Sprint3Finding]:
         """Scan repository for code vulnerabilities."""
         findings = []
-        
+
         for file_path in repo_path.rglob('*'):
             if not file_path.is_file():
                 continue
-            
+
             ext = file_path.suffix.lower()
             lang = self.EXTENSION_MAP.get(ext)
             if not lang or lang not in self.compiled_patterns:
                 continue
-            
+
             try:
                 content = file_path.read_text(encoding='utf-8', errors='ignore')
                 if len(content) > 1024 * 1024:  # Skip files > 1MB
                     continue
-                
+
                 file_findings = self._scan_file(content, str(file_path.relative_to(repo_path)), lang, repo)
                 findings.extend(file_findings)
             except Exception as e:
                 logger.warning(f"Failed to scan {file_path}: {e}")
-        
+
         return findings
-    
+
     def _scan_file(self, content: str, file_path: str, lang: str, repo: str) -> List[Sprint3Finding]:
         """Scan a single file for vulnerabilities."""
         findings = []
         lines = content.split('\n')
         patterns = self.compiled_patterns.get(lang, [])
-        
+
         for pattern, rule_id, severity, description in patterns:
             for i, line in enumerate(lines, 1):
                 if pattern.search(line):
@@ -978,9 +978,9 @@ class SASTScanner:
                             'cwe': self._get_cwe(rule_id)
                         }
                     ))
-        
+
         return findings
-    
+
     def _get_cwe(self, rule_id: str) -> str:
         """Map rule ID to CWE."""
         cwe_map = {
@@ -996,7 +996,7 @@ class SASTScanner:
             'regex_dos': 'CWE-1333',
         }
         return cwe_map.get(rule_id, 'CWE-20')
-    
+
     def _redact(self, text: str) -> str:
         """Redact sensitive content."""
         # Redact potential secrets
@@ -1009,7 +1009,7 @@ class ComplianceReporter:
     Advanced compliance reporting.
     Generates reports for GDPR, SOC2, HIPAA, PCI-DSS, etc.
     """
-    
+
     FRAMEWORKS = {
         'gdpr': {
             'name': 'GDPR',
@@ -1101,11 +1101,11 @@ class ComplianceReporter:
             ]
         }
     }
-    
+
     def __init__(self):
         pass
-    
-    def generate_report(self, framework: str, findings: List[Sprint3Finding], 
+
+    def generate_report(self, framework: str, findings: List[Sprint3Finding],
                         repo: str = "",
                         scanner_status: Dict[str, str] | None = None) -> Dict[str, Any]:
         """Generate compliance report for a framework.
@@ -1117,14 +1117,14 @@ class ComplianceReporter:
         """
         if framework not in self.FRAMEWORKS:
             raise ValueError(f"Unknown framework: {framework}")
-        
+
         fw = self.FRAMEWORKS[framework]
-        
+
         # Map findings to requirements
         requirement_status = {}
         for req in fw['requirements']:
             requirement_status[req] = self._assess_requirement(req, findings, scanner_status)
-        
+
         # Calculate overall compliance score over assessed requirements only.
         # Requirements without a mapped automated check are reported as
         # unreviewed instead of being counted as a pass.
@@ -1133,7 +1133,7 @@ class ComplianceReporter:
         not_assessed = sum(1 for s in requirement_status.values() if s['status'] == 'not_assessed')
         total = len(requirement_status)
         score = (passed / assessed * 100) if assessed > 0 else 0
-        
+
         return {
             'framework': fw['name'],
             'repo': repo,
@@ -1152,7 +1152,7 @@ class ComplianceReporter:
             'critical_findings': sum(1 for f in findings if f.severity == 'critical'),
             'high_findings': sum(1 for f in findings if f.severity == 'high')
         }
-    
+
     def _assess_requirement(self, requirement: str, findings: List[Sprint3Finding],
                             scanner_status: Dict[str, str] | None = None) -> Dict:
         """Assess a single compliance requirement."""
@@ -1190,22 +1190,22 @@ class ComplianceReporter:
         for f in findings:
             if self._finding_maps_to_requirement(f, requirement):
                 req_findings.append(f)
-        
+
         critical = sum(1 for f in req_findings if f.severity == 'critical')
         high = sum(1 for f in req_findings if f.severity == 'high')
-        
+
         if critical > 0:
             status = 'fail'
         elif high > 0:
             status = 'partial'
         else:
             status = 'pass'
-        
+
         note = 'Status is derived from mapped automated findings only.'
         if not_ran:
             note += (' Coverage is partial - mapped scanner(s) did not run: '
                      + ', '.join(sorted(not_ran)) + '.')
-        
+
         return {
             'requirement': requirement,
             'status': status,
@@ -1272,14 +1272,14 @@ class ComplianceReporter:
             'vendor_management': ['supply_chain', 'license'],
             'risk_assessment': ['vulnerability', 'supply_chain'],
         }
-        
+
         scanner_categories = mapping.get(requirement, [])
         return finding.scanner in scanner_categories or finding.category in scanner_categories
 
 
 class Sprint3Orchestrator:
     """Orchestrates all Sprint 3 scanners."""
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.sbom = SBOMGenerator()
@@ -1288,7 +1288,7 @@ class Sprint3Orchestrator:
         self.supply_chain = SupplyChainScanner()
         self.sast = SASTScanner()
         self.compliance = ComplianceReporter()
-    
+
     def scan_repo(self, repo_path: str, repo: str = "", branch: str = "",
                   generate_sbom: bool = True, scan_license: bool = True,
                   scan_vulns: bool = True, scan_supply_chain: bool = True,
@@ -1310,10 +1310,10 @@ class Sprint3Orchestrator:
             sbom_result = self.sbom.generate_sbom(repo_path, repo, branch)
             results['sbom'] = sbom_result
             scanner_status['sbom'] = 'ran'
-            
+
             # Use SBOM components for vulnerability scanning
             components = sbom_result.get('components', [])
-        
+
         # License Scanning
         if scan_license and self.config.get('license', {}).get('enabled', True):
             logger.info("Scanning licenses...")
@@ -1321,7 +1321,7 @@ class Sprint3Orchestrator:
             all_findings.extend(findings)
             results['license_findings'] = len(findings)
             scanner_status['license'] = 'ran'
-        
+
         # Vulnerability Scanning
         if scan_vulns and self.config.get('vulnerability', {}).get('enabled', True):
             logger.info("Scanning vulnerabilities...")
@@ -1329,12 +1329,12 @@ class Sprint3Orchestrator:
                 # Generate minimal SBOM for vulnerability scanning
                 sbom_result = self.sbom.generate_sbom(repo_path, repo, branch)
                 components = sbom_result.get('components', [])
-            
+
             findings = self.vuln_scanner.scan_dependencies(components, repo)
             all_findings.extend(findings)
             results['vulnerability_findings'] = len(findings)
             scanner_status['vulnerability'] = 'ran'
-        
+
         # Supply Chain Scanning
         if scan_supply_chain and self.config.get('supply_chain', {}).get('enabled', True):
             logger.info("Scanning supply chain...")
@@ -1342,7 +1342,7 @@ class Sprint3Orchestrator:
             all_findings.extend(findings)
             results['supply_chain_findings'] = len(findings)
             scanner_status['supply_chain'] = 'ran'
-        
+
         # SAST Scanning
         if scan_sast and self.config.get('sast', {}).get('enabled', True):
             logger.info("Running SAST scan...")
@@ -1350,7 +1350,7 @@ class Sprint3Orchestrator:
             all_findings.extend(findings)
             results['sast_findings'] = len(findings)
             scanner_status['sast'] = 'ran'
-        
+
         results['scanner_status'] = scanner_status
 
         # Compliance Reporting
@@ -1360,7 +1360,7 @@ class Sprint3Orchestrator:
             if framework in self.compliance.FRAMEWORKS:
                 compliance_results[framework] = self.compliance.generate_report(
                     framework, all_findings, repo, scanner_status=scanner_status)
-        
+
         results['compliance'] = compliance_results
         results['total_findings'] = len(all_findings)
         results['findings_by_severity'] = {
@@ -1388,7 +1388,7 @@ class Sprint3Orchestrator:
             }
             for f in all_findings
         ]
-        
+
         return results
 
 

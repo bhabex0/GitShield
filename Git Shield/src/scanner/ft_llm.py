@@ -174,7 +174,7 @@ def _call_ollama(provider: Dict[str, Any], prompt: str) -> Tuple[int, str]:
         "options": {"temperature": 0.1, "num_ctx": 4096},
     }
     status, body = _http_json(f"{provider['base_url']}/api/chat", payload=payload,
-                               timeout=provider["timeout"], method="POST")
+                              timeout=provider["timeout"], method="POST")
     if status != 200 or not isinstance(body, dict):
         return status, ""
     message = body.get("message") or {}
@@ -195,7 +195,7 @@ def _call_openai(provider: Dict[str, Any], prompt: str) -> Tuple[int, str]:
         "response_format": {"type": "json_object"},
     }
     status, body = _http_json(f"{provider['base_url']}/v1/chat/completions", payload=payload,
-                               headers=headers, timeout=provider["timeout"], method="POST")
+                              headers=headers, timeout=provider["timeout"], method="POST")
     if status != 200 or not isinstance(body, dict):
         return status, ""
     choices = body.get("choices") or []

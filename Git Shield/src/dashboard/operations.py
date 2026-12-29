@@ -1090,8 +1090,8 @@ def register_operations(app, get_db_connection) -> None:
                     data = resp.json()
                     key = data.get("key")
                     result["ticket_key"] = str(key) if key is not None else ""  # type: ignore[assignment]
-                    result["ticket_url"] = (f"{base}/browse/{key}" 
-                                           if key else None)  # type: ignore[assignment]
+                    result["ticket_url"] = (f"{base}/browse/{key}"
+                                            if key else None)  # type: ignore[assignment]
                 else:
                     result["detail"] = resp.text[:300]
             else:
@@ -1103,7 +1103,7 @@ def register_operations(app, get_db_connection) -> None:
                         "status": "not_configured",
                         "message": "ServiceNow native API not configured (set SERVICENOW_URL, SERVICENOW_USER, SERVICENOW_PASSWORD)"}
                 sn_payload: dict[str, Any] = {"short_description": title[:160], "description": description,
-                           "category": "Security", "subcategory": "Data Exposure"}
+                                              "category": "Security", "subcategory": "Data Exposure"}
                 sn_resp = requests.post(
                     f"{base}/api/now/table/incident",
                     json=sn_payload,  # type: ignore[arg-type]
@@ -1114,7 +1114,7 @@ def register_operations(app, get_db_connection) -> None:
                         "Accept": "application/json"},
                     timeout=10)
                 sn_result: dict[str, Any] = {"status": "created" if sn_resp.ok else "failed",
-                          "http_status": sn_resp.status_code}
+                                             "http_status": sn_resp.status_code}
                 if sn_resp.ok:
                     data = sn_resp.json().get("result", {})
                     sys_id = data.get("sys_id")

@@ -42,6 +42,8 @@ from .auth import require_analyst, require_viewer
 # --------------------------------------------------------------------------
 # brand tokens
 # --------------------------------------------------------------------------
+
+
 def _brand_tokens() -> list[str]:
     raw = os.getenv("BRAND_TOKENS", "")
     tokens = [t.strip() for t in raw.split(",") if t.strip()]

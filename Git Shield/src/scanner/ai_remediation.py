@@ -108,15 +108,15 @@ class CodeChange:
 
 class FixGenerator(ABC):
     """Abstract base for fix generators."""
-    
+
     @abstractmethod
     def can_handle(self, finding: Dict) -> bool:
         pass
-    
+
     @abstractmethod
     def generate_fix(self, finding: Dict, context: Dict) -> RemediationPlan:
         pass
-    
+
     @abstractmethod
     def validate_fix(self, plan: RemediationPlan, repo_path: str) -> Tuple[bool, str]:
         pass
@@ -124,15 +124,15 @@ class FixGenerator(ABC):
 
 class SecretRemediationGenerator(FixGenerator):
     """Generate fixes for exposed secrets."""
-    
+
     def can_handle(self, finding: Dict) -> bool:
         return finding.get('category') in ['secret', 'secrets']
-    
+
     def generate_fix(self, finding: Dict, context: Dict) -> RemediationPlan:
         file_path = finding.get('file_path', '')
         line_number = finding.get('line_number', 0)
         secret_type = finding.get('secret_type', 'unknown')
-        
+
         plan = RemediationPlan(
             plan_id=f"rem_secret_{hashlib.md5(str(finding.get('finding_id', '')).encode()).hexdigest()[:8]}",
             finding_id=str(finding.get('finding_id', '')),
@@ -164,7 +164,7 @@ class SecretRemediationGenerator(FixGenerator):
             prerequisites=["Access to secret manager/vault", "Deploy permissions"]
         )
         return plan
-    
+
     def validate_fix(self, plan: RemediationPlan, repo_path: str) -> Tuple[bool, str]:
         # Check if secret rotation is possible
         return True, "Secret rotation validation passed"
@@ -172,16 +172,16 @@ class SecretRemediationGenerator(FixGenerator):
 
 class DependencyUpdateGenerator(FixGenerator):
     """Generate fixes for vulnerable/unpinned dependencies."""
-    
+
     def can_handle(self, finding: Dict) -> bool:
         return finding.get('category') in ['vulnerability', 'vulnerabilities', 'dependency', 'dependencies', 'sca']
-    
+
     def generate_fix(self, finding: Dict, context: Dict) -> RemediationPlan:
         dep_name = finding.get('dependency_name', '')
         current_version = finding.get('current_version', '')
         fixed_version = finding.get('fixed_version', '')
         ecosystem = finding.get('ecosystem', '')
-        
+
         # Determine lockfile/manifest file
         manifest_files = {
             'pypi': ['requirements.txt', 'pyproject.toml', 'Pipfile', 'poetry.lock'],
@@ -191,11 +191,11 @@ class DependencyUpdateGenerator(FixGenerator):
             'crates': ['Cargo.toml', 'Cargo.lock'],
             'nuget': ['*.csproj', 'packages.config']
         }
-        
+
         manifest = finding.get('manifest_file', '')
         if not manifest:
             manifest = manifest_files.get(ecosystem, [''])[0]
-        
+
         plan = RemediationPlan(
             plan_id=f"rem_dep_{hashlib.md5(f'{dep_name}{current_version}'.encode()).hexdigest()[:8]}",
             finding_id=str(finding.get('finding_id', '')),
@@ -221,22 +221,22 @@ class DependencyUpdateGenerator(FixGenerator):
             prerequisites=[f"{ecosystem} package manager", "Test environment"]
         )
         return plan
-    
+
     def validate_fix(self, plan: RemediationPlan, repo_path: str) -> Tuple[bool, str]:
         return True, "Dependency update validation passed"
 
 
 class IaCFixGenerator(FixGenerator):
     """Generate fixes for IaC misconfigurations."""
-    
+
     def can_handle(self, finding: Dict) -> bool:
         return finding.get('category') in ['misconfiguration', 'iac', 'infrastructure']
-    
+
     def generate_fix(self, finding: Dict, context: Dict) -> RemediationPlan:
         rule_id = finding.get('rule_id', '')
         file_path = finding.get('file_path', '')
         resource_type = finding.get('resource_type', '')
-        
+
         # Common IaC fixes
         fixes = {
             'aws_s3_bucket_public': {
@@ -260,12 +260,12 @@ class IaCFixGenerator(FixGenerator):
                 'code_change': 'runAsNonRoot: true\nrunAsUser: 1000'
             }
         }
-        
+
         fix_info = fixes.get(rule_id, {
             'fix': 'Review and remediate misconfiguration',
             'code_change': 'Manual review required'
         })
-        
+
         plan = RemediationPlan(
             plan_id=f"rem_iac_{hashlib.md5(str(finding.get('finding_id', '')).encode()).hexdigest()[:8]}",
             finding_id=str(finding.get('finding_id', '')),
@@ -290,23 +290,23 @@ class IaCFixGenerator(FixGenerator):
             prerequisites=["Terraform/kubectl access", "Plan review"]
         )
         return plan
-    
+
     def validate_fix(self, plan: RemediationPlan, repo_path: str) -> Tuple[bool, str]:
         return True, "IaC fix validation passed"
 
 
 class CodeFixGenerator(FixGenerator):
     """Generate fixes for code vulnerabilities (SAST findings)."""
-    
+
     def can_handle(self, finding: Dict) -> bool:
         return finding.get('category') in ['sast', 'code'] or finding.get('scanner') in ['semgrep', 'codeql', 'bandit']
-    
+
     def generate_fix(self, finding: Dict, context: Dict) -> RemediationPlan:
         rule_id = finding.get('rule_id', '')
         file_path = finding.get('file_path', '')
         line_number = finding.get('line_number', 0)
         cwe = finding.get('cwe', '')
-        
+
         # Common code fix patterns
         fix_patterns = {
             'sql_injection': {
@@ -335,13 +335,13 @@ class CodeFixGenerator(FixGenerator):
                 'replacement': 'Use json.loads() or yaml.safe_load()'
             }
         }
-        
+
         fix_info = fix_patterns.get(cwe.lower(), fix_patterns.get(rule_id.lower(), {
             'description': 'Review and remediate code vulnerability',
             'pattern': '',
             'replacement': 'Manual review required'
         }))
-        
+
         plan = RemediationPlan(
             plan_id=f"rem_code_{hashlib.md5(str(finding.get('finding_id', '')).encode()).hexdigest()[:8]}",
             finding_id=str(finding.get('finding_id', '')),
@@ -368,7 +368,7 @@ class CodeFixGenerator(FixGenerator):
             prerequisites=["Code review", "Test environment"]
         )
         return plan
-    
+
     def validate_fix(self, plan: RemediationPlan, repo_path: str) -> Tuple[bool, str]:
         # Check if file exists and pattern matches
         for change in plan.proposed_changes:
@@ -380,10 +380,10 @@ class CodeFixGenerator(FixGenerator):
 
 class ConfigFixGenerator(FixGenerator):
     """Generate fixes for configuration issues."""
-    
+
     def can_handle(self, finding: Dict) -> bool:
         return finding.get('category') in ['config', 'configuration']
-    
+
     def generate_fix(self, finding: Dict, context: Dict) -> RemediationPlan:
         return RemediationPlan(
             plan_id=f"rem_config_{hashlib.md5(str(finding.get('finding_id', '')).encode()).hexdigest()[:8]}",
@@ -404,7 +404,7 @@ class ConfigFixGenerator(FixGenerator):
             rollback_plan="Revert config file",
             prerequisites=["Config management access"]
         )
-    
+
     def validate_fix(self, plan: RemediationPlan, repo_path: str) -> Tuple[bool, str]:
         return True, "Config fix validation passed"
 
@@ -413,7 +413,7 @@ class AIRemediationEngine:
     """
     AI-powered remediation engine that generates, tests, and creates PRs for fixes.
     """
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.generators: List[FixGenerator] = [
@@ -423,18 +423,18 @@ class AIRemediationEngine:
             CodeFixGenerator(),
             ConfigFixGenerator()
         ]
-        
+
         self.plans: Dict[str, RemediationPlan] = {}
         self.actions: Dict[str, RemediationAction] = {}
         self.repo_path = self.config.get('repo_path', '.')
         self.github_token = self.config.get('github_token', os.getenv('GITHUB_TOKEN'))
         self.auto_merge = self.config.get('auto_merge', False)
         self.require_approval = self.config.get('require_approval', True)
-        
+
         self._lock = threading.RLock()
         self._worker_thread = None
         self._running = False
-    
+
     def analyze_finding(self, finding: Dict) -> Optional[RemediationPlan]:
         """Analyze finding and generate remediation plan."""
         for generator in self.generators:
@@ -444,41 +444,41 @@ class AIRemediationEngine:
                     self.plans[plan.plan_id] = plan
                 return plan
         return None
-    
+
     def create_remediation_action(self, plan_id: str) -> RemediationAction:
         """Create remediation action from plan."""
         plan = self.plans.get(plan_id)
         if not plan:
             raise ValueError(f"Plan {plan_id} not found")
-        
+
         action = RemediationAction(
             action_id=f"action_{plan_id}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}",
             plan_id=plan_id,
             status=RemediationStatus.PENDING
         )
-        
+
         with self._lock:
             self.actions[action.action_id] = action
-        
+
         return action
-    
+
     def execute_remediation(self, action_id: str) -> RemediationAction:
         """Execute remediation action end-to-end."""
         action = self.actions.get(action_id)
         if not action:
             raise ValueError(f"Action {action_id} not found")
-        
+
         plan = self.plans.get(action.plan_id)
         if not plan:
             raise ValueError(f"Plan {action.plan_id} not found")
-        
+
         try:
             # Step 1: Analyze
             action.status = RemediationStatus.ANALYZING
             action.progress = 10
             action.current_step = "Analyzing finding and repository"
             self._log(action, "Starting remediation analysis")
-            
+
             # Step 2: Generate fix
             action.status = RemediationStatus.GENERATING_FIX
             action.progress = 30
@@ -486,7 +486,7 @@ class AIRemediationEngine:
             self._log(action, "Generating fix")
             changes = self._generate_changes(plan)
             action.changes_made = changes
-            
+
             # Step 3: Automated file application and PR creation are not
             # implemented.  Stop with a truthful failure instead of claiming
             # changes were applied or a pull request was opened.
@@ -501,24 +501,24 @@ class AIRemediationEngine:
             )
             action.completed_at = datetime.now(timezone.utc).isoformat()
             self._log(action, action.error_message)
-            
+
         except Exception as e:
             logger.error(f"Remediation failed: {e}")
             action.status = RemediationStatus.FAILED
             action.error_message = str(e)
             action.completed_at = datetime.now(timezone.utc).isoformat()
             self._log(action, f"Remediation failed: {e}")
-        
+
         return action
-    
+
     def _generate_changes(self, plan: RemediationPlan) -> List[CodeChange]:
         """Generate actual code changes from plan."""
         changes = []
-        
+
         for proposed in plan.proposed_changes:
             file_path = proposed.get('file', '')
             action = proposed.get('action', '')
-            
+
             if action == 'remove_secret':
                 change = self._generate_secret_removal(proposed)
             elif action == 'update_dependency':
@@ -531,16 +531,16 @@ class AIRemediationEngine:
                 change = self._generate_config_fix(proposed)
             else:
                 continue
-            
+
             if change:
                 changes.append(change)
-        
+
         return changes
-    
+
     def _generate_secret_removal(self, proposed: Dict) -> CodeChange:
         file_path = proposed.get('file', '')
         line = proposed.get('line', 0)
-        
+
         return CodeChange(
             file_path=file_path,
             original_content="",  # Would read from file
@@ -550,13 +550,13 @@ class AIRemediationEngine:
             line_end=line + 1,
             description="Remove hardcoded secret"
         )
-    
+
     def _generate_dependency_update(self, proposed: Dict) -> CodeChange:
         file_path = proposed.get('file', '')
         dep = proposed.get('dependency', '')
         current = proposed.get('current_version', '')
         new = proposed.get('new_version', '')
-        
+
         return CodeChange(
             file_path=file_path,
             original_content=f"{dep}=={current}",
@@ -566,7 +566,7 @@ class AIRemediationEngine:
             line_end=0,
             description=f"Update {dep} from {current} to {new}"
         )
-    
+
     def _generate_iac_fix(self, proposed: Dict) -> CodeChange:
         return CodeChange(
             file_path=proposed.get('file', ''),
@@ -577,7 +577,7 @@ class AIRemediationEngine:
             line_end=0,
             description=proposed.get('description', '')
         )
-    
+
     def _generate_code_fix(self, proposed: Dict) -> CodeChange:
         return CodeChange(
             file_path=proposed.get('file', ''),
@@ -588,7 +588,7 @@ class AIRemediationEngine:
             line_end=proposed.get('line_end', 0),
             description=proposed.get('description', '')
         )
-    
+
     def _generate_config_fix(self, proposed: Dict) -> CodeChange:
         return CodeChange(
             file_path=proposed.get('file', ''),
@@ -599,14 +599,14 @@ class AIRemediationEngine:
             line_end=0,
             description=proposed.get('description', '')
         )
-    
+
     def _apply_changes(self, changes: List[CodeChange]):
         """Apply changes to repository (not implemented)."""
         raise NotImplementedError(
             "Automated file modification is not implemented; apply remediation "
             "plans manually after review."
         )
-    
+
     def _run_tests(self, plan: RemediationPlan) -> Dict[str, Any]:
         """Run tests to validate fix (not executed)."""
         return {
@@ -618,34 +618,34 @@ class AIRemediationEngine:
             'output': 'Test execution not performed: no changes were applied',
             'status': 'not_executed',
         }
-    
+
     def _create_pull_request(self, plan: RemediationPlan, changes: List[CodeChange]) -> Dict:
         """Create GitHub pull request (not implemented)."""
         raise NotImplementedError(
             "Automated pull request creation is not implemented."
         )
-    
+
     def _auto_merge_pr(self, action: RemediationAction):
         """Auto-merge PR if criteria met (not implemented)."""
         raise NotImplementedError("Automated PR merging is not implemented.")
-    
+
     def _log(self, action: RemediationAction, message: str):
         timestamp = datetime.now(timezone.utc).isoformat()
         action.logs.append(f"[{timestamp}] {message}")
         logger.info(f"Remediation {action.action_id}: {message}")
-    
+
     def get_action(self, action_id: str) -> Optional[RemediationAction]:
         return self.actions.get(action_id)
-    
+
     def get_plan(self, plan_id: str) -> Optional[RemediationPlan]:
         return self.plans.get(plan_id)
-    
+
     def list_actions(self, status: RemediationStatus = None) -> List[RemediationAction]:
         actions = list(self.actions.values())
         if status:
             actions = [a for a in actions if a.status == status]
         return actions
-    
+
     def rollback(self, action_id: str) -> bool:
         """Rollback a remediation.
 

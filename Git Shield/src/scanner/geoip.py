@@ -32,6 +32,8 @@ _ASN_FILENAME = "GeoLite2-ASN.mmdb"
 def _data_dir() -> Path:
     # Read dynamically so deployments/tests can redirect DATA_DIR at runtime.
     return Path(os.getenv("DATA_DIR", str(Path(__file__).resolve().parents[2] / "data")))
+
+
 _UPDATE_URL = "https://update.maxmind.com/ws/schema.json"
 _UA = {"User-Agent": "GitShield-threat-map/0.2 (defensive security tool)"}
 

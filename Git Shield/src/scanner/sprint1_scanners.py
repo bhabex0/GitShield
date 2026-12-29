@@ -212,27 +212,27 @@ class TerraformScanner:
         (r'resource\s+"aws_s3_bucket".*?acl\s*=\s*["\']public-read["\']', 's3_public_read', 'high', 'S3 bucket with public-read ACL'),
         (r'resource\s+"aws_s3_bucket".*?acl\s*=\s*["\']public-read-write["\']', 's3_public_read_write', 'critical', 'S3 bucket with public-read-write ACL'),
         (r'resource\s+"aws_s3_bucket".*?block_public_acls\s*=\s*false', 's3_block_public_acls_false', 'high', 'S3 bucket allows public ACLs'),
-        
+
         # Security group issues
         (r'resource\s+"aws_security_group".*?cidr_blocks\s*=\s*\[\s*["\']0\.0\.0\.0/0["\']', 'sg_open_to_world', 'high', 'Security group open to world'),
-        
+
         # IAM issues
         (r'resource\s+"aws_iam_policy".*?"Action"\s*:\s*\*', 'iam_wildcard_action', 'high', 'IAM policy with wildcard action'),
         (r'resource\s+"aws_iam_role".*?"Action"\s*:\s*"sts:AssumeRole".*?"Principal"\s*:\s*\*', 'iam_assume_role_any', 'critical', 'IAM role assumable by anyone'),
-        
+
         # Encryption issues
         (r'resource\s+"aws_ebs_volume".*?encrypted\s*=\s*false', 'ebs_unencrypted', 'medium', 'Unencrypted EBS volume'),
         (r'resource\s+"aws_rds_instance".*?storage_encrypted\s*=\s*false', 'rds_unencrypted', 'high', 'Unencrypted RDS instance'),
         (r'resource\s+"aws_s3_bucket_server_side_encryption_configuration".*?rule.*?apply_server_side_encryption_by_default.*?sse_algorithm\s*=\s*["\']AES256["\']', 's3_no_encryption', 'medium', 'S3 bucket without encryption'),
-        
+
         # Public resources
         (r'resource\s+"aws_db_instance".*?publicly_accessible\s*=\s*true', 'rds_public', 'high', 'RDS instance publicly accessible'),
         (r'resource\s+"aws_elasticache_cluster".*?engine\s*=\s*["\']redis["\'].*?auth_token\s*=', 'redis_auth_token', 'high', 'Redis auth token in plain text'),
-        
+
         # GCP issues
         (r'resource\s+"google_storage_bucket".*?uniform_bucket_level_access\s*=\s*false', 'gcs_no_uniform_access', 'medium', 'GCS bucket without uniform bucket-level access'),
         (r'resource\s+"google_compute_firewall".*?source_ranges\s*=\s*\[\s*["\']0\.0\.0\.0/0["\']', 'gcp_firewall_open', 'high', 'GCP firewall rule open to world'),
-        
+
         # Azure issues
         (r'resource\s+"azurerm_storage_account".*?public_network_access_enabled\s*=\s*true', 'azure_storage_public', 'high', 'Azure storage account public access enabled'),
     ]
@@ -402,7 +402,7 @@ class ContainerScanner:
         findings = []
         try:
             content = file_path.read_text(encoding='utf-8')
-            
+
             # Try to parse as YAML
             try:
                 docs = list(yaml.safe_load_all(content))
@@ -456,13 +456,13 @@ class ContainerScanner:
     def scan_repo(self, repo_path: Path, repo: str = "", commit_sha: str = "") -> List[Sprint1Finding]:
         """Scan all container files in a repository."""
         all_findings = []
-        
+
         # Scan Dockerfiles
         for dockerfile in repo_path.rglob("Dockerfile*"):
             all_findings.extend(self.scan_dockerfile(dockerfile, repo, commit_sha))
         for dockerfile in repo_path.rglob("*.dockerfile"):
             all_findings.extend(self.scan_dockerfile(dockerfile, repo, commit_sha))
-        
+
         # Scan Kubernetes manifests
         for k8s_file in repo_path.rglob("*.yaml"):
             if any(keyword in str(k8s_file).lower() for keyword in ['k8s', 'kubernetes', 'manifest', 'deployment', 'service', 'pod', 'configmap', 'secret']):
@@ -470,7 +470,7 @@ class ContainerScanner:
         for k8s_file in repo_path.rglob("*.yml"):
             if any(keyword in str(k8s_file).lower() for keyword in ['k8s', 'kubernetes', 'manifest', 'deployment', 'service', 'pod', 'configmap', 'secret']):
                 all_findings.extend(self.scan_kubernetes_file(k8s_file, repo, commit_sha))
-        
+
         return all_findings
 
     def _redact_secrets(self, text: str) -> str:

@@ -117,13 +117,13 @@ class SupplyChainFinding:
 
 class SLSAVerifier:
     """Verify SLSA provenance and build integrity."""
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.required_level = self.config.get('required_level', SLSALevel.LEVEL_2)
         self.trusted_builders = set(self.config.get('trusted_builders', []))
         self.trusted_keys = set(self.config.get('trusted_keys', []))
-    
+
     def verify_provenance(self, provenance: SLSAProvenance) -> Dict[str, Any]:
         """Verify SLSA provenance."""
         results = {
@@ -132,21 +132,21 @@ class SLSAVerifier:
             'checks': {},
             'issues': []
         }
-        
+
         # Check SLSA level meets minimum
         if provenance.slsa_level.value < self.required_level.value:
             results['valid'] = False
             results['issues'].append(
                 f"SLSA level {provenance.slsa_level.value} below required {self.required_level.value}"
             )
-        
+
         # Check builder is trusted
         if provenance.builder_id not in self.trusted_builders:
             results['checks']['builder_trusted'] = False
             results['issues'].append(f"Builder {provenance.builder_id} not in trusted list")
         else:
             results['checks']['builder_trusted'] = True
-        
+
         # Verify signature
         if provenance.signature and provenance.public_key:
             results['checks']['signature_valid'] = self._verify_signature(
@@ -160,22 +160,22 @@ class SLSAVerifier:
         else:
             results['checks']['signature_valid'] = False
             results['issues'].append("Missing signature or public key")
-        
+
         # Check build config integrity
         if provenance.build_config:
             results['checks']['config_present'] = True
         else:
             results['checks']['config_present'] = False
             results['issues'].append("Missing build configuration")
-        
+
         # Check materials have digests
         for material in provenance.materials:
             if 'digest' not in material:
                 results['valid'] = False
                 results['issues'].append(f"Material {material.get('uri', 'unknown')} missing digest")
-        
+
         return results
-    
+
     def _verify_signature(self, provenance: SLSAProvenance, signature: str, public_key: str) -> bool:
         """Verify the provenance signature over its canonical payload.
 
@@ -216,7 +216,7 @@ class SLSAVerifier:
             return False
         except Exception:
             return False
-    
+
     def generate_provenance(self, build_info: Dict) -> SLSAProvenance:
         """Generate SLSA provenance for a build."""
         materials = []
@@ -228,7 +228,7 @@ class SLSAVerifier:
                     'sha512': mat.get('sha512', '')
                 }
             })
-        
+
         return SLSAProvenance(
             build_type=build_info.get('build_type', 'unknown'),
             builder_id=build_info.get('builder_id', ''),
@@ -246,18 +246,18 @@ class SLSAVerifier:
 
 class VEXManager:
     """Manage VEX (Vulnerability Exploitability eXchange) statements."""
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.statements: Dict[str, VEXStatement] = {}
-    
+
     def create_statement(self, product_id: str, vulnerability_id: str,
                          status: str, justification: str,
                          impact: str = "", remediation: str = "",
                          author: str = "") -> VEXStatement:
         """Create a VEX statement."""
         vex_id = f"vex-{hashlib.md5(f'{product_id}:{vulnerability_id}:{status}'.encode()).hexdigest()[:12]}"
-        
+
         statement = VEXStatement(
             vex_id=vex_id,
             product_id=product_id,
@@ -268,20 +268,20 @@ class VEXManager:
             remediation=remediation,
             author=author
         )
-        
+
         self.statements[vex_id] = statement
         return statement
-    
+
     def get_statement(self, product_id: str, vulnerability_id: str) -> Optional[VEXStatement]:
         """Get VEX statement for product/vulnerability."""
         for stmt in self.statements.values():
             if stmt.product_id == product_id and stmt.vulnerability_id == vulnerability_id:
                 return stmt
         return None
-    
+
     def get_all_for_product(self, product_id: str) -> List[VEXStatement]:
         return [s for s in self.statements.values() if s.product_id == product_id]
-    
+
     def export_openvex(self) -> Dict:
         """Export as OpenVEX format."""
         return {
@@ -303,7 +303,7 @@ class VEXManager:
                 for s in self.statements.values()
             ]
         }
-    
+
     def import_openvex(self, data: Dict) -> int:
         """Import from OpenVEX format."""
         count = 0
@@ -324,7 +324,7 @@ class VEXManager:
 
 class SBOMSigner:
     """Sign and verify SBOMs with Cosign."""
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.cosign_path = self.config.get('cosign_path', 'cosign')
@@ -332,17 +332,17 @@ class SBOMSigner:
         self.password = self.config.get('password', '')
         self.fulcio_url = self.config.get('fulcio_url', 'https://fulcio.sigstore.dev')
         self.rekor_url = self.config.get('rekor_url', 'https://rekor.sigstore.dev')
-    
+
     def sign_sbom(self, sbom: Dict, output_path: str = None) -> SignedSBOM:
         """Sign an SBOM with Cosign."""
         sbom_id = f"sbom-{hashlib.md5(json.dumps(sbom, sort_keys=True).encode()).hexdigest()[:12]}"
-        
+
         # Write SBOM to temp file
         import tempfile
         with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
             json.dump(sbom, f)
             sbom_file = f.name
-        
+
         try:
             # Sign with Cosign
             cmd = [self.cosign_path, 'sign-blob', '--yes']
@@ -356,15 +356,15 @@ class SBOMSigner:
             if self.password:
                 run_env = {**os.environ, 'COSIGN_PASSWORD': self.password}
             cmd.append(sbom_file)
-            
+
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60,
                                     env=run_env)
-            
+
             if result.returncode != 0:
                 raise Exception(f"Cosign sign failed: {result.stderr}")
-            
+
             signature = result.stdout.strip()
-            
+
             signed_sbom = SignedSBOM(
                 sbom_id=sbom_id,
                 format='spdx' if 'spdxVersion' in sbom else 'cyclonedx',
@@ -374,31 +374,31 @@ class SBOMSigner:
                 algorithm='ECDSA-P256',
                 slsa_level=SLSALevel.LEVEL_2
             )
-            
+
             return signed_sbom
-            
+
         finally:
             os.unlink(sbom_file)
-    
+
     def verify_sbom(self, sbom: Dict, signature: str) -> Dict[str, Any]:
         """Verify SBOM signature."""
         import tempfile
         with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
             json.dump(sbom, f)
             sbom_file = f.name
-        
+
         with tempfile.NamedTemporaryFile(mode='w', suffix='.sig', delete=False) as f:
             f.write(signature)
             sig_file = f.name
-        
+
         try:
             cmd = [self.cosign_path, 'verify-blob']
             if self.key_ref:
                 cmd.extend(['--key', self.key_ref])
             cmd.extend(['--signature', sig_file, sbom_file])
-            
+
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-            
+
             return {
                 'valid': result.returncode == 0,
                 'output': result.stdout,
@@ -411,7 +411,7 @@ class SBOMSigner:
 
 class DependencyConfusionDetector:
     """Detect dependency confusion and typosquatting attacks."""
-    
+
     # Popular packages often targeted
     HIGH_VALUE_TARGETS = {
         'pypi': ['requests', 'numpy', 'pandas', 'django', 'flask', 'boto3', 'sqlalchemy', 'pytest'],
@@ -421,16 +421,16 @@ class DependencyConfusionDetector:
         'crates': ['serde', 'tokio', 'reqwest', 'clap', 'anyhow'],
         'nuget': ['newtonsoft.json', 'entityframework', 'aspnetcore', 'xunit']
     }
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.internal_packages = set(self.config.get('internal_packages', []))
         self.internal_registries = set(self.config.get('internal_registries', []))
-    
+
     def check_dependency(self, dep: Dependency) -> List[SupplyChainFinding]:
         """Check a dependency for supply chain risks."""
         findings = []
-        
+
         # Check for typosquatting
         if self._is_typosquat(dep.name, dep.ecosystem):
             findings.append(SupplyChainFinding(
@@ -442,7 +442,7 @@ class DependencyConfusionDetector:
                 evidence=f"Similar to: {self._find_similar(dep.name, dep.ecosystem)}",
                 recommendation="Verify package name and source, use internal registry"
             ))
-        
+
         # Check for dependency confusion (internal package on public registry)
         if dep.name in self.internal_packages:
             if dep.ecosystem not in self.internal_registries:
@@ -455,7 +455,7 @@ class DependencyConfusionDetector:
                     evidence=f"Package {dep.name}@{dep.version} from {dep.ecosystem}",
                     recommendation="Use internal registry, scope packages, or namespace packages"
                 ))
-        
+
         # Check for unpinned versions
         if self._is_unpinned(dep.version):
             findings.append(SupplyChainFinding(
@@ -467,7 +467,7 @@ class DependencyConfusionDetector:
                 evidence=f"Version specifier: {dep.version}",
                 recommendation="Pin to exact version or use lockfiles"
             ))
-        
+
         # Check for missing provenance
         if not dep.provenance:
             findings.append(SupplyChainFinding(
@@ -479,7 +479,7 @@ class DependencyConfusionDetector:
                 evidence="No build provenance available",
                 recommendation="Require SLSA provenance from package publishers"
             ))
-        
+
         # Check for missing VEX
         if dep.vulnerabilities and not dep.vex_statements:
             findings.append(SupplyChainFinding(
@@ -491,7 +491,7 @@ class DependencyConfusionDetector:
                 evidence=f"Vulnerabilities: {', '.join(dep.vulnerabilities)}",
                 recommendation="Request VEX statements from maintainers or generate internally"
             ))
-        
+
         # Check for missing signed SBOM
         if not dep.signed_sbom:
             findings.append(SupplyChainFinding(
@@ -503,7 +503,7 @@ class DependencyConfusionDetector:
                 evidence="No signed SBOM available",
                 recommendation="Request signed SBOM from package maintainers"
             ))
-        
+
         # Check reproducibility
         if not dep.reproducible:
             findings.append(SupplyChainFinding(
@@ -515,9 +515,9 @@ class DependencyConfusionDetector:
                 evidence="No reproducible build attestation",
                 recommendation="Request reproducible builds from maintainers"
             ))
-        
+
         return findings
-    
+
     def _is_typosquat(self, name: str, ecosystem: str) -> bool:
         """Check if package name is a typosquat."""
         targets = self.HIGH_VALUE_TARGETS.get(ecosystem, [])
@@ -525,7 +525,7 @@ class DependencyConfusionDetector:
             if self._levenshtein(name.lower(), target.lower()) <= 2 and name.lower() != target.lower():
                 return True
         return False
-    
+
     def _find_similar(self, name: str, ecosystem: str) -> str:
         targets = self.HIGH_VALUE_TARGETS.get(ecosystem, [])
         min_dist = float('inf')
@@ -536,7 +536,7 @@ class DependencyConfusionDetector:
                 min_dist = dist
                 similar = target
         return similar
-    
+
     def _is_unpinned(self, version: str) -> bool:
         """Check if version is unpinned."""
         unpinned_patterns = ['latest', 'next', '*', '^', '~', '>', '<', '||', 'x', 'X']
@@ -546,13 +546,13 @@ class DependencyConfusionDetector:
         if any(version.startswith(p) for p in ['^', '~', '>', '<', '>=', '<=']):
             return True
         return False
-    
+
     def _levenshtein(self, s1: str, s2: str) -> int:
         if len(s1) < len(s2):
             return self._levenshtein(s2, s1)
         if len(s2) == 0:
             return len(s1)
-        
+
         previous_row = list(range(len(s2) + 1))
         for i, c1 in enumerate(s1):
             current_row = [i + 1]
@@ -567,53 +567,53 @@ class DependencyConfusionDetector:
 
 class SupplyChainScanner:
     """Complete supply chain security scanner."""
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.slsa = SLSAVerifier(config.get('slsa', {}))
         self.vex = VEXManager(config.get('vex', {}))
         self.signer = SBOMSigner(config.get('signer', {}))
         self.confusion = DependencyConfusionDetector(config.get('confusion', {}))
-        
+
         self.dependencies: Dict[str, Dependency] = {}
         self.findings: List[SupplyChainFinding] = []
-    
+
     def add_dependency(self, dep: Dependency):
         """Add dependency to scanner."""
         key = f"{dep.ecosystem}:{dep.name}@{dep.version}"
         self.dependencies[key] = dep
-    
+
     def scan_dependencies(self, dependencies: List[Dependency]) -> List[SupplyChainFinding]:
         """Scan all dependencies for supply chain risks."""
         all_findings = []
-        
+
         for dep in dependencies:
             self.add_dependency(dep)
             findings = self.confusion.check_dependency(dep)
             all_findings.extend(findings)
-        
+
         self.findings = all_findings
         return all_findings
-    
+
     def verify_provenance(self, provenance: SLSAProvenance) -> Dict:
         return self.slsa.verify_provenance(provenance)
-    
+
     def create_vex_statement(self, product_id: str, vulnerability_id: str,
-                            status: str, justification: str,
-                            impact: str = "", remediation: str = "",
-                            author: str = "") -> VEXStatement:
-        return self.vex.create_statement(product_id, vulnerability_id, status, justification, 
-                                       "", author)
-    
+                             status: str, justification: str,
+                             impact: str = "", remediation: str = "",
+                             author: str = "") -> VEXStatement:
+        return self.vex.create_statement(product_id, vulnerability_id, status, justification,
+                                         "", author)
+
     def sign_sbom(self, sbom: Dict) -> SignedSBOM:
         return self.signer.sign_sbom(sbom)
-    
+
     def verify_sbom(self, sbom: Dict, signature: str) -> Dict:
         return self.signer.verify_sbom(sbom, signature)
-    
+
     def generate_provenance(self, build_info: Dict) -> SLSAProvenance:
         return self.slsa.generate_provenance(build_info)
-    
+
     def get_findings(self, severity: str = None, type: str = None) -> List[SupplyChainFinding]:
         findings = self.findings
         if severity:
@@ -621,7 +621,7 @@ class SupplyChainScanner:
         if type:
             findings = [f for f in findings if f.type == type]
         return findings
-    
+
     def generate_report(self) -> Dict:
         """Generate supply chain security report."""
         return {

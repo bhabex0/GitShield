@@ -106,6 +106,7 @@ def geolocation_build(current_user: dict = Depends(require_analyst)):
         raise HTTPException(status_code=400, detail=result.get("error"))
     return {"status": "ok", "geo_db": result}
 
+
 _IND_COLS = ("id, type, value, source, confidence, tags, first_seen, last_seen, "
              "geo_country, geo_city, geo_lat, geo_lon, geo_asn, geo_asn_org, geo_source")
 
@@ -201,7 +202,7 @@ def trigger_sync(body: Optional[SyncRequest] = None,
             raise HTTPException(
                 status_code=400,
                 detail=f"unknown feeds: {', '.join(invalid)}. "
-                       f"Known: {', '.join(FEEDS.keys())}")
+                f"Known: {', '.join(FEEDS.keys())}")
     try:
         result = sync_all(feed_names=names)
     except Exception as exc:

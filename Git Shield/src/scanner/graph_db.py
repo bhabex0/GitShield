@@ -24,7 +24,7 @@ class NodeType(Enum):
     ROLE = "Role"
     GROUP = "Group"
     IDENTITY_PROVIDER = "IdentityProvider"
-    
+
     # Cloud Resources
     AWS_ACCOUNT = "AWSAccount"
     AWS_ROLE = "AWSRole"
@@ -33,17 +33,17 @@ class NodeType(Enum):
     EC2_INSTANCE = "EC2Instance"
     IAM_USER = "IAMUser"
     KMS_KEY = "KMSKey"
-    
+
     GCP_PROJECT = "GCPProject"
     GCP_SERVICE_ACCOUNT = "GCPServiceAccount"
     GCP_BUCKET = "GCPBucket"
     GCP_INSTANCE = "GCPInstance"
-    
+
     AZURE_SUBSCRIPTION = "AzureSubscription"
     AZURE_RESOURCE_GROUP = "AzureResourceGroup"
     AZURE_STORAGE = "AzureStorage"
     AZURE_KEYVAULT = "AzureKeyVault"
-    
+
     # Kubernetes
     K8S_CLUSTER = "K8sCluster"
     K8S_NAMESPACE = "K8sNamespace"
@@ -51,14 +51,14 @@ class NodeType(Enum):
     K8S_SERVICE_ACCOUNT = "K8sServiceAccount"
     K8S_ROLE = "K8sRole"
     K8S_ROLE_BINDING = "K8sRoleBinding"
-    
+
     # Data
     DATABASE = "Database"
     TABLE = "Table"
     COLUMN = "Column"
     DATA_STORE = "DataStore"
     DATA_CLASSIFICATION = "DataClassification"
-    
+
     # Code
     REPOSITORY = "Repository"
     FILE = "File"
@@ -66,19 +66,19 @@ class NodeType(Enum):
     COMMIT = "Commit"
     BRANCH = "Branch"
     PR = "PullRequest"
-    
+
     # Vulnerabilities
     VULNERABILITY = "Vulnerability"
     CVE = "CVE"
     FINDING = "Finding"
-    
+
     # Network
     NETWORK = "Network"
     SUBNET = "Subnet"
     SECURITY_GROUP = "SecurityGroup"
     FIREWALL_RULE = "FirewallRule"
     LOAD_BALANCER = "LoadBalancer"
-    
+
     # Secrets
     SECRET = "Secret"
     API_KEY = "ApiKey"
@@ -91,7 +91,7 @@ class EdgeType(Enum):
     MEMBER_OF = "MEMBER_OF"
     ASSUMES_ROLE = "ASSUMES_ROLE"
     FEDERATED_WITH = "FEDERATED_WITH"
-    
+
     # Permissions
     HAS_PERMISSION = "HAS_PERMISSION"
     GRANTS_ACCESS = "GRANTS_ACCESS"
@@ -99,20 +99,20 @@ class EdgeType(Enum):
     CAN_WRITE = "CAN_WRITE"
     CAN_DELETE = "CAN_DELETE"
     CAN_ADMIN = "CAN_ADMIN"
-    
+
     # Cloud
     CONTAINS = "CONTAINS"
     DEPLOYED_IN = "DEPLOYED_IN"
     MANAGED_BY = "MANAGED_BY"
     ENCRYPTED_WITH = "ENCRYPTED_WITH"
-    
+
     # Data Flow
     FLOWS_TO = "FLOWS_TO"
     TRANSFORMED_BY = "TRANSFORMED_BY"
     DERIVED_FROM = "DERIVED_FROM"
     CONTAINS_DATA = "CONTAINS_DATA"
     CLASSIFIED_AS = "CLASSIFIED_AS"
-    
+
     # Code
     COMMITTED_TO = "COMMITTED_TO"
     MODIFIED_IN = "MODIFIED_IN"
@@ -120,18 +120,18 @@ class EdgeType(Enum):
     DEPENDS_ON = "DEPENDS_ON"
     INTRODUCED_IN = "INTRODUCED_IN"
     FIXED_IN = "FIXED_IN"
-    
+
     # Vulnerabilities
     HAS_VULNERABILITY = "HAS_VULNERABILITY"
     EXPLOITS = "EXPLOITS"
     MITIGATES = "MITIGATES"
-    
+
     # Network
     CONNECTS_TO = "CONNECTS_TO"
     ALLOWS_TRAFFIC = "ALLOWS_TRAFFIC"
     BLOCKS_TRAFFIC = "BLOCKS_TRAFFIC"
     EXPOSES = "EXPOSES"
-    
+
     # Secrets
     USES_SECRET = "USES_SECRET"
     STORES_SECRET = "STORES_SECRET"
@@ -174,14 +174,14 @@ class GraphDatabase:
     Embedded graph database using SQLite with recursive CTEs for traversal.
     Optionally uses Kuzu if available for better performance.
     """
-    
+
     def __init__(self, db_path: str = "./data/graph.db"):
         self.db_path = db_path
         self.use_kuzu = False
         self._kuzu_conn = None
         self._init_db()
         self._try_load_kuzu()
-    
+
     def _try_load_kuzu(self):
         """Try to load Kuzu native module."""
         try:
@@ -195,24 +195,24 @@ class GraphDatabase:
             logger.info("Kuzu not available, using SQLite fallback")
         except Exception as e:
             logger.warning(f"Kuzu initialization failed: {e}")
-    
+
     def _init_kuzu_schema(self):
         """Initialize Kuzu schema."""
         if not self._kuzu_conn:
             return
-        
+
         # Create node tables
         for node_type in NodeType:
             self._kuzu_conn.execute(f"CREATE NODE TABLE IF NOT EXISTS {node_type.value} (id STRING, properties STRING, labels STRING, created_at STRING, updated_at STRING, PRIMARY KEY (id))")
-        
+
         # Create edge tables
         for edge_type in EdgeType:
             self._kuzu_conn.execute(f"CREATE REL TABLE IF NOT EXISTS {edge_type.value} (FROM {edge_type.value.split('_')[0]} TO {edge_type.value.split('_')[-1]}, properties STRING, created_at STRING)")
-    
+
     def _init_db(self):
         """Initialize SQLite schema."""
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        
+
         with sqlite3.connect(self.db_path) as conn:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS nodes (
@@ -257,9 +257,9 @@ class GraphDatabase:
             # Deduplicate legacy rows then enforce one edge per (source,target,type).
             conn.execute("DELETE FROM edges WHERE id NOT IN (SELECT MIN(id) FROM edges GROUP BY source, target, type)")
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_edges_source_target_type ON edges(source, target, type)")
-    
+
     # ==================== Node Operations ====================
-    
+
     def upsert_node(self, node: GraphNode) -> bool:
         """Insert or update a node."""
         try:
@@ -271,7 +271,7 @@ class GraphDatabase:
                     {"id": node.id, "props": props, "labels": labels, "updated": node.updated_at}
                 )
                 return True
-            
+
             with sqlite3.connect(self.db_path) as conn:
                 conn.execute("""
                     INSERT INTO nodes (id, type, properties, labels, created_at, updated_at)
@@ -289,7 +289,7 @@ class GraphDatabase:
         except Exception as e:
             logger.error(f"Failed to upsert node {node.id}: {e}")
             return False
-    
+
     def get_node(self, node_id: str) -> Optional[GraphNode]:
         """Get node by ID."""
         try:
@@ -297,7 +297,7 @@ class GraphDatabase:
                 result = self._kuzu_conn.execute(f"MATCH (n) WHERE n.id = $id RETURN n", {"id": node_id})
                 # Kuzu result parsing would go here
                 pass
-            
+
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
                 row = conn.execute("SELECT * FROM nodes WHERE id = ?", (node_id,)).fetchone()
@@ -314,14 +314,14 @@ class GraphDatabase:
         except Exception as e:
             logger.error(f"Failed to get node {node_id}: {e}")
             return None
-    
+
     def delete_node(self, node_id: str) -> bool:
         """Delete node and its edges."""
         try:
             if self.use_kuzu and self._kuzu_conn:
                 self._kuzu_conn.execute(f"MATCH (n) WHERE n.id = $id DETACH DELETE n", {"id": node_id})
                 return True
-            
+
             with sqlite3.connect(self.db_path) as conn:
                 conn.execute("DELETE FROM edges WHERE source = ? OR target = ?", (node_id, node_id))
                 conn.execute("DELETE FROM nodes WHERE id = ?", (node_id,))
@@ -329,9 +329,9 @@ class GraphDatabase:
         except Exception as e:
             logger.error(f"Failed to delete node {node_id}: {e}")
             return False
-    
+
     # ==================== Edge Operations ====================
-    
+
     def upsert_edge(self, edge: GraphEdge) -> bool:
         """Insert or update an edge."""
         try:
@@ -342,7 +342,7 @@ class GraphDatabase:
                     {"src": edge.source, "tgt": edge.target, "props": props, "updated": edge.created_at}
                 )
                 return True
-            
+
             with sqlite3.connect(self.db_path) as conn:
                 conn.execute("""
                     INSERT INTO edges (source, target, type, properties, created_at)
@@ -358,7 +358,7 @@ class GraphDatabase:
         except Exception as e:
             logger.error(f"Failed to upsert edge {edge.source}->{edge.target}: {e}")
             return False
-    
+
     def get_edges(self, source: str = None, target: str = None, edge_type: EdgeType = None) -> List[GraphEdge]:
         """Query edges with filters."""
         edges = []
@@ -367,7 +367,7 @@ class GraphDatabase:
                 conn.row_factory = sqlite3.Row
                 query = "SELECT * FROM edges WHERE 1=1"
                 params = []
-                
+
                 if source:
                     query += " AND source = ?"
                     params.append(source)
@@ -377,7 +377,7 @@ class GraphDatabase:
                 if edge_type:
                     query += " AND type = ?"
                     params.append(edge_type.value)
-                
+
                 for row in conn.execute(query, params).fetchall():
                     edges.append(GraphEdge(
                         source=row['source'],
@@ -389,22 +389,22 @@ class GraphDatabase:
         except Exception as e:
             logger.error(f"Failed to get edges: {e}")
         return edges
-    
+
     # ==================== Graph Traversal ====================
-    
-    def find_paths(self, start: str, end: str, max_depth: int = 6, 
+
+    def find_paths(self, start: str, end: str, max_depth: int = 6,
                    edge_types: List[EdgeType] = None) -> List[List[str]]:
         """Find all paths between two nodes using recursive CTE."""
         paths = []
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
-                
+
                 edge_filter = ""
                 if edge_types:
                     placeholders = ",".join(["?" for _ in edge_types])
                     edge_filter = f"AND type IN ({placeholders})"
-                
+
                 query = f"""
                     WITH RECURSIVE path_finder(path, current, depth, visited) AS (
                         SELECT 
@@ -427,24 +427,24 @@ class GraphDatabase:
                     )
                     SELECT path FROM path_finder WHERE current = ?
                 """
-                
+
                 params = [start, start, start, max_depth, end]
                 if edge_types:
                     params.extend([et.value for et in edge_types])
                 params.append(end)
-                
+
                 for row in conn.execute(query, params).fetchall():
                     paths.append(row['path'].split('->'))
-                    
+
         except Exception as e:
             logger.error(f"Path finding failed: {e}")
         return paths
-    
+
     def find_attack_paths(self, entry_points: List[str], crown_jewels: List[str],
                           max_depth: int = 6) -> List[AttackPath]:
         """Find attack paths from entry points to crown jewels."""
         attack_paths = []
-        
+
         for entry in entry_points:
             for jewel in crown_jewels:
                 paths = self.find_paths(entry, jewel, max_depth)
@@ -452,16 +452,16 @@ class GraphDatabase:
                     # Build edges for this path
                     edges = []
                     for i in range(len(path_nodes) - 1):
-                        path_edges = self.get_edges(source=path_nodes[i], target=path_nodes[i+1])
+                        path_edges = self.get_edges(source=path_nodes[i], target=path_nodes[i +1])
                         edges.extend(path_edges)
-                    
+
                     # Get node objects
                     nodes = [self.get_node(nid) for nid in path_nodes]
                     nodes = [n for n in nodes if n]
-                    
+
                     # Calculate risk score based on path
                     risk_score = self._calculate_path_risk(nodes, edges)
-                    
+
                     attack_paths.append(AttackPath(
                         path_id=f"attack_{entry}_{jewel}_{len(attack_paths)}",
                         nodes=nodes,
@@ -472,15 +472,15 @@ class GraphDatabase:
                         techniques=self._extract_techniques(edges),
                         mitre_techniques=self._extract_mitre_techniques(edges)
                     ))
-        
+
         # Sort by risk score descending
         attack_paths.sort(key=lambda p: p.risk_score, reverse=True)
         return attack_paths
-    
+
     def _calculate_path_risk(self, nodes: List[GraphNode], edges: List[GraphEdge]) -> float:
         """Calculate risk score for attack path."""
         score = 0.0
-        
+
         # Base score from edge types
         edge_weights = {
             EdgeType.ASSUMES_ROLE: 0.9,
@@ -494,23 +494,23 @@ class GraphDatabase:
             EdgeType.USES_SECRET: 0.7,
             EdgeType.FLOWS_TO: 0.5,
         }
-        
+
         for edge in edges:
             score += edge_weights.get(edge.type, 0.3)
-        
+
         # Boost for sensitive nodes
         for node in nodes:
-            if node.type in [NodeType.DATABASE, NodeType.SECRET, NodeType.API_KEY, 
-                           NodeType.CERTIFICATE, NodeType.KMS_KEY, NodeType.AZURE_KEYVAULT]:
+            if node.type in [NodeType.DATABASE, NodeType.SECRET, NodeType.API_KEY,
+                             NodeType.CERTIFICATE, NodeType.KMS_KEY, NodeType.AZURE_KEYVAULT]:
                 score += 0.5
             if node.properties.get('publicly_accessible'):
                 score += 0.4
             if node.properties.get('contains_pii') or node.properties.get('contains_secrets'):
                 score += 0.6
-        
+
         # Normalize to 0-100
         return min(score * 10, 100)
-    
+
     def _extract_techniques(self, edges: List[GraphEdge]) -> List[str]:
         """Extract attack techniques from edges."""
         techniques = set()
@@ -529,7 +529,7 @@ class GraphDatabase:
             if edge.type in edge_to_technique:
                 techniques.add(edge_to_technique[edge.type])
         return list(techniques)
-    
+
     def _extract_mitre_techniques(self, edges: List[GraphEdge]) -> List[str]:
         """Extract MITRE ATT&CK technique IDs."""
         mitre = set()
@@ -546,9 +546,9 @@ class GraphDatabase:
             if edge.type in edge_to_mitre:
                 mitre.add(edge_to_mitre[edge.type])
         return list(mitre)
-    
+
     # ==================== Data Lineage ====================
-    
+
     def add_data_lineage(self, source: str, target: str, transformation: str = "",
                          metadata: Dict = None) -> bool:
         """Add data flow edge for lineage tracking."""
@@ -562,8 +562,8 @@ class GraphDatabase:
             }
         )
         return self.upsert_edge(edge)
-    
-    def get_data_lineage(self, node_id: str, direction: str = "both", 
+
+    def get_data_lineage(self, node_id: str, direction: str = "both",
                          max_depth: int = 10) -> Dict:
         """Get upstream and/or downstream data lineage.
 
@@ -633,11 +633,11 @@ class GraphDatabase:
         except Exception as e:
             logger.error(f"Graph summary failed: {e}")
             return {'nodes': 0, 'edges': 0, 'node_types': {}, 'edge_types': {}, 'backend': 'sqlite', 'error': str(e)}
-    
+
     def get_impact_radius(self, node_id: str, max_depth: int = 5) -> List[str]:
         """Get all nodes impacted by a change to this node (downstream)."""
         impacted = set()
-        
+
         def traverse(current: str, depth: int):
             if depth > max_depth:
                 return
@@ -646,16 +646,16 @@ class GraphDatabase:
                 if edge.target not in impacted:
                     impacted.add(edge.target)
                     traverse(edge.target, depth + 1)
-        
+
         traverse(node_id, 0)
         return list(impacted)
-    
+
     # ==================== Identity Graph ====================
-    
+
     def build_identity_graph(self, identity_data: Dict) -> int:
         """Build identity graph from cloud provider data."""
         count = 0
-        
+
         # Add users
         for user in identity_data.get('users', []):
             node = GraphNode(
@@ -672,7 +672,7 @@ class GraphDatabase:
             )
             self.upsert_node(node)
             count += 1
-            
+
             # Add group memberships
             for group in user.get('groups', []):
                 group_node = GraphNode(
@@ -687,7 +687,7 @@ class GraphDatabase:
                     type=EdgeType.MEMBER_OF
                 ))
                 count += 1
-        
+
         # Add roles
         for role in identity_data.get('roles', []):
             node = GraphNode(
@@ -701,7 +701,7 @@ class GraphDatabase:
             )
             self.upsert_node(node)
             count += 1
-            
+
             # Role assignments
             for assignment in role.get('assignments', []):
                 self.upsert_edge(GraphEdge(
@@ -710,28 +710,28 @@ class GraphDatabase:
                     type=EdgeType.HAS_ROLE,
                     properties={'assigned_at': assignment.get('assigned_at')}
                 ))
-        
+
         return count
-    
+
     # ==================== Persistence ====================
-    
+
     def export_graph(self, format: str = "json") -> str:
         """Export entire graph."""
         if format == "json":
             nodes = []
             edges = []
-            
+
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
                 for row in conn.execute("SELECT * FROM nodes").fetchall():
                     nodes.append(dict(row))
                 for row in conn.execute("SELECT * FROM edges").fetchall():
                     edges.append(dict(row))
-            
+
             return json.dumps({'nodes': nodes, 'edges': edges}, indent=2)
-        
+
         return ""
-    
+
     def import_graph(self, data: str, format: str = "json") -> bool:
         """Import graph from an export or a simple JSON payload.
 
@@ -813,7 +813,7 @@ class GraphDatabase:
             return True
         except (KeyError, TypeError, ValueError):
             return False
-    
+
     def close(self):
         """Close connections."""
         if self._kuzu_conn:

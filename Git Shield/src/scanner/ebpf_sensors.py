@@ -42,7 +42,7 @@ class SyscallEventType(Enum):
     RMDIR = "rmdir"
     CHMOD = "chmod"
     CHOWN = "chown"
-    
+
     # Process
     EXECVE = "execve"
     FORK = "fork"
@@ -50,7 +50,7 @@ class SyscallEventType(Enum):
     EXIT = "exit"
     KILL = "kill"
     PTRACE = "ptrace"
-    
+
     # Network
     SOCKET = "socket"
     CONNECT = "connect"
@@ -61,13 +61,13 @@ class SyscallEventType(Enum):
     RECV = "recv"
     SENDTO = "sendto"
     RECVFROM = "recvfrom"
-    
+
     # Memory
     MMAP = "mmap"
     MUNMAP = "munmap"
     MPROTECT = "mprotect"
     MBRANCH = "mbranch"
-    
+
     # Capabilities
     CAPSET = "capset"
     CAPGET = "capget"
@@ -125,7 +125,7 @@ class NetworkEvent:
 
 class BPFProgram:
     """eBPF program wrapper."""
-    
+
     def __init__(self, name: str, source: str, attach_type: str = "kprobe"):
         self.name = name
         self.source = source
@@ -133,7 +133,7 @@ class BPFProgram:
         self.loaded = False
         self.fd = -1
         self.link_fd = -1
-    
+
     def load(self) -> bool:
         """Load BPF program into kernel.
 
@@ -147,17 +147,17 @@ class BPFProgram:
         )
         self.loaded = False
         return False
-    
+
     def attach(self, target: str = "") -> bool:
         """Attach BPF program to hook point."""
         logger.info(f"Attaching BPF program {self.name} to {target or self.attach_type}")
         return True
-    
+
     def detach(self) -> bool:
         """Detach BPF program."""
         logger.info(f"Detaching BPF program: {self.name}")
         return True
-    
+
     def unload(self) -> bool:
         """Unload BPF program."""
         logger.info(f"Unloading BPF program: {self.name}")
@@ -167,8 +167,8 @@ class BPFProgram:
 
 class BPFMap:
     """eBPF map wrapper for data exchange."""
-    
-    def __init__(self, name: str, map_type: str = "hash", 
+
+    def __init__(self, name: str, map_type: str = "hash",
                  key_size: int = 8, value_size: int = 64, max_entries: int = 10240):
         self.name = name
         self.map_type = map_type
@@ -177,23 +177,23 @@ class BPFMap:
         self.max_entries = max_entries
         self.fd = -1
         self.data: Dict = {}  # Simulated data
-    
+
     def update(self, key: bytes, value: bytes) -> bool:
         """Update map entry."""
         self.data[key] = value
         return True
-    
+
     def lookup(self, key: bytes) -> Optional[bytes]:
         """Lookup map entry."""
         return self.data.get(key)
-    
+
     def delete(self, key: bytes) -> bool:
         """Delete map entry."""
         if key in self.data:
             del self.data[key]
             return True
         return False
-    
+
     def get_all(self) -> Dict[bytes, bytes]:
         """Get all entries."""
         return dict(self.data)
@@ -204,20 +204,20 @@ class EBPFSensorManager:
     Manages eBPF sensors for runtime monitoring.
     Supports both real eBPF (when available) and simulated fallback.
     """
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.programs: Dict[str, BPFProgram] = {}
         self.maps: Dict[str, BPFMap] = {}
         self.event_queue: queue.Queue = queue.Queue(maxsize=50000)
         self.callbacks: List[Callable[[Any], None]] = []
-        
+
         self._running = False
         self._worker_thread = None
         self._poll_thread = None
         self.mode = "stopped"  # "real", "simulation", "unavailable", "stopped"
         self.recent_events: List[Any] = []
-        
+
         # Event counters
         self.stats = {
             'syscalls': 0,
@@ -225,16 +225,16 @@ class EBPFSensorManager:
             'network': 0,
             'errors': 0
         }
-        
+
         # Filtering
         self.filter_pids: Set[int] = set()
         self.filter_uids: Set[int] = set()
         self.filter_comms: Set[str] = set()
         self.filter_paths: Set[str] = set()
-        
+
         # Initialize built-in programs
         self._init_programs()
-    
+
     def _init_programs(self):
         """Initialize standard eBPF programs."""
         # Syscall trace program
@@ -249,7 +249,7 @@ class EBPFSensorManager:
             ''',
             attach_type='tracepoint'
         )
-        
+
         # File access monitoring
         self.programs['file_monitor'] = BPFProgram(
             name='file_monitor',
@@ -262,7 +262,7 @@ class EBPFSensorManager:
             ''',
             attach_type='kprobe'
         )
-        
+
         # Network monitoring
         self.programs['net_monitor'] = BPFProgram(
             name='net_monitor',
@@ -275,7 +275,7 @@ class EBPFSensorManager:
             ''',
             attach_type='kprobe'
         )
-        
+
         # Process execution
         self.programs['exec_monitor'] = BPFProgram(
             name='exec_monitor',
@@ -288,26 +288,26 @@ class EBPFSensorManager:
             ''',
             attach_type='tracepoint'
         )
-        
+
         # Initialize maps
         self.maps['syscall_events'] = BPFMap('syscall_events', 'ringbuf', 0, 256, 65536)
         self.maps['file_events'] = BPFMap('file_events', 'ringbuf', 0, 256, 65536)
         self.maps['net_events'] = BPFMap('net_events', 'ringbuf', 0, 256, 65536)
         self.maps['process_events'] = BPFMap('process_events', 'ringbuf', 0, 256, 65536)
-        
+
         # Config maps
         self.maps['filter_pids'] = BPFMap('filter_pids', 'hash', 4, 4, 1024)
         self.maps['filter_uids'] = BPFMap('filter_uids', 'hash', 4, 4, 1024)
         self.maps['filter_comms'] = BPFMap('filter_comms', 'hash', 16, 1, 1024)
-    
+
     def stop(self):
         """Stop eBPF sensors."""
         self._running = False
-        
+
         for prog in self.programs.values():
             prog.detach()
             prog.unload()
-        
+
         for thread in (self._worker_thread, self._poll_thread):
             if thread and thread.is_alive():
                 thread.join(timeout=5)
@@ -315,9 +315,9 @@ class EBPFSensorManager:
         self._poll_thread = None
         if self.mode in ("real", "simulation"):
             self.mode = "stopped"
-        
+
         logger.info("eBPF sensors stopped")
-    
+
     def _apply_filters(self):
         """Apply filtering rules to BPF maps."""
         try:
@@ -335,8 +335,8 @@ class EBPFSensorManager:
                 )
         except Exception as e:
             logger.error(f"Failed to apply filters: {e}")
-    
-    def add_filter(self, pids: List[int] = None, uids: List[int] = None, 
+
+    def add_filter(self, pids: List[int] = None, uids: List[int] = None,
                    comms: List[str] = None, paths: List[str] = None):
         """Add filtering rules."""
         if pids:
@@ -347,14 +347,14 @@ class EBPFSensorManager:
             self.filter_comms.update(comms)
         if paths:
             self.filter_paths.update(paths)
-        
+
         if self._running:
             self._apply_filters()
-    
+
     def register_callback(self, callback: Callable[[Any], None]):
         """Register event callback."""
         self.callbacks.append(callback)
-    
+
     def is_available(self) -> bool:
         """Whether real kernel eBPF instrumentation is available."""
         return False
@@ -398,7 +398,7 @@ class EBPFSensorManager:
                 self._generate_simulated_events()
         logger.info("eBPF sensor manager started in %s mode", self.mode)
         return True
-    
+
     def _try_load_real_bpf(self):
         """Try to load real eBPF programs using bcc or libbpf."""
         try:
@@ -406,18 +406,18 @@ class EBPFSensorManager:
             logger.warning("BCC Python bindings present but kernel program loader is not implemented")
         except ImportError:
             pass
-        
+
         try:
             import libbpf  # noqa: F401
             logger.warning("libbpf present but kernel program loader is not implemented")
         except ImportError:
             pass
-    
+
     def _start_simulation(self):
         """Start simulation mode for testing."""
         self.config['simulate_events'] = True
         logger.info("Starting eBPF simulation mode (synthetic events)")
-    
+
     def _poll_maps(self):
         """Poll BPF maps for events."""
         while self._running:
@@ -426,16 +426,16 @@ class EBPFSensorManager:
                 # Synthetic events are only generated in explicit simulation mode
                 if self.mode == "simulation" and self.config.get('simulate_events', True):
                     self._generate_simulated_events()
-                
+
                 time.sleep(1)
             except Exception as e:
                 logger.error(f"Map polling error: {e}")
                 time.sleep(5)
-    
+
     def _generate_simulated_events(self):
         """Generate simulated events for testing."""
         import random
-        
+
         # Simulate file access
         if random.random() < 0.1:
             event = FileAccessEvent(
@@ -455,14 +455,14 @@ class EBPFSensorManager:
             )
             self._queue_event(event)
             self.stats['file_access'] += 1
-        
+
         # Simulate network
         if random.random() < 0.05:
             event = NetworkEvent(
                 timestamp=datetime.now(timezone.utc).isoformat(),
                 pid=random.randint(1000, 50000),
                 uid=random.randint(1000, 2000),
-                src_ip=f"10.0.{random.randint(0,255)}.{random.randint(1,254)}",
+                src_ip=f"10.0.{random.randint(0, 255)}.{random.randint(1, 254)}",
                 src_port=random.randint(1024, 65535),
                 dst_ip=f"{random.choice(['8.8.8.8', '1.1.1.1', '192.168.1.1', '10.0.0.1'])}",
                 dst_port=random.choice([80, 443, 22, 3306, 5432, 6379, 27017]),
@@ -474,7 +474,7 @@ class EBPFSensorManager:
             )
             self._queue_event(event)
             self.stats['network'] += 1
-    
+
     def _process_loop(self):
         """Process events from queue."""
         while self._running:
@@ -485,7 +485,7 @@ class EBPFSensorManager:
             except Exception as e:
                 logger.error(f"Event processing error: {e}")
                 time.sleep(1)
-    
+
     def _drain_queue(self):
         """Process events from queue."""
         processed = 0
@@ -500,7 +500,7 @@ class EBPFSensorManager:
                 processed += 1
             except queue.Empty:
                 break
-    
+
     def _queue_event(self, event: Any):
         """Queue event for processing."""
         self.recent_events.append(event)
@@ -510,7 +510,7 @@ class EBPFSensorManager:
             self.event_queue.put_nowait(event)
         except queue.Full:
             self.stats['errors'] += 1
-    
+
     def get_stats(self) -> Dict:
         """Get sensor statistics."""
         stats = dict(self.stats)
@@ -522,7 +522,7 @@ class EBPFSensorManager:
             'recent_event_count': len(self.recent_events),
         })
         return stats
-    
+
     def get_recent_events(self, event_type: str = None, limit: int = 100) -> List[Any]:
         """Return recent captured/simulated events as serializable dicts."""
         events = self.recent_events
@@ -546,26 +546,26 @@ class SystemCallMonitor:
     """
     High-level system call monitoring using auditd or eBPF.
     """
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.sensor = EBPFSensorManager(config)
         self.rules: List['SyscallRule'] = []
         self.alerts: List[Dict] = []
-    
+
     def add_rule(self, rule: 'SyscallRule'):
         """Add syscall monitoring rule."""
         self.rules.append(rule)
-    
+
     def start(self, simulate: Optional[bool] = None):
         """Start monitoring."""
         self.sensor.register_callback(self._handle_event)
         return self.sensor.start(simulate=simulate)
-    
+
     def stop(self):
         """Stop monitoring."""
         self.sensor.stop()
-    
+
     def _handle_event(self, event: Any):
         """Handle event from sensor."""
         for rule in self.rules:
@@ -578,14 +578,14 @@ class SystemCallMonitor:
                     'timestamp': datetime.now(timezone.utc).isoformat()
                 }
                 self.alerts.append(alert)
-                
+
                 if rule.callback:
                     rule.callback(alert)
 
 
 class SyscallRule:
     """Rule for syscall monitoring."""
-    
+
     def __init__(self, rule_id: str, name: str, severity: str = 'medium'):
         self.rule_id = rule_id
         self.name = name
@@ -597,49 +597,49 @@ class SyscallRule:
         self.comms: Set[str] = set()
         self.conditions: List[Callable[[Any], bool]] = []
         self.callback: Optional[Callable[[Dict], None]] = None
-    
+
     def add_syscall(self, syscall: SyscallEventType):
         self.syscalls.add(syscall)
-    
+
     def add_path_pattern(self, pattern: str):
         self.paths.add(pattern)
-    
+
     def add_condition(self, condition: Callable[[Any], bool]):
         self.conditions.append(condition)
-    
+
     def matches(self, event: Any) -> bool:
         """Check if event matches rule."""
         # Check syscall type
         if self.syscalls and hasattr(event, 'syscall'):
             if event.syscall not in self.syscalls:
                 return False
-        
+
         # Check PID
         if self.pids and hasattr(event, 'pid'):
             if event.pid not in self.pids:
                 return False
-        
+
         # Check UID
         if self.uids and hasattr(event, 'uid'):
             if event.uid not in self.uids:
                 return False
-        
+
         # Check process name
         if self.comms and hasattr(event, 'comm'):
             if event.comm not in self.comms:
                 return False
-        
+
         # Check path patterns
         if self.paths and hasattr(event, 'path'):
             import fnmatch
             if not any(fnmatch.fnmatch(event.path, p) for p in self.paths):
                 return False
-        
+
         # Check custom conditions
         for condition in self.conditions:
             if not condition(event):
                 return False
-        
+
         return True
 
 

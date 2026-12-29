@@ -97,7 +97,7 @@ class NaturalLanguagePolicy:
 
 class OPAClient:
     """OPA (Open Policy Agent) client for policy evaluation."""
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.server_url = self.config.get('server_url', 'http://localhost:8181')
@@ -109,29 +109,29 @@ class OPAClient:
         self.opa_path = self.config.get('opa_path', 'opa')
         self._server_process = None
         self._cli_available = False
-        
+
         self.policies_path.mkdir(parents=True, exist_ok=True)
         self.data_path.mkdir(parents=True, exist_ok=True)
         self.bundle_path.mkdir(parents=True, exist_ok=True)
-        
+
         self._check_opa()
-    
+
     def _check_opa(self):
         """Check if OPA CLI is available."""
         try:
-            result = subprocess.run([self.opa_path, 'version'], 
-                                  capture_output=True, timeout=5)
+            result = subprocess.run([self.opa_path, 'version'],
+                                    capture_output=True, timeout=5)
             self._cli_available = result.returncode == 0
             if self._cli_available:
                 logger.info(f"OPA CLI available: {result.stdout.decode().strip()}")
         except Exception:
             logger.warning("OPA CLI not available, using evaluation API only")
-    
+
     def start_server(self) -> bool:
         """Start OPA server."""
         if self._server_process:
             return True
-        
+
         try:
             self._server_process = subprocess.Popen([
                 self.opa_path, 'run',
@@ -140,40 +140,40 @@ class OPAClient:
                 '--log-level', 'info',
                 str(self.policies_path)
             ], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            
+
             # Wait for server to start
             time.sleep(2)
-            
+
             # Test connection
             import requests
             response = requests.get(f'{self.server_url}/health', timeout=5)
             self.use_server = response.status_code == 200
-            
+
             if self.use_server:
                 logger.info("OPA server started successfully")
             else:
                 logger.warning("OPA server started but health check failed")
-            
+
             return self.use_server
         except Exception as e:
             logger.error(f"Failed to start OPA server: {e}")
             return False
-    
+
     def stop_server(self):
         """Stop OPA server."""
         if self._server_process:
             self._server_process.terminate()
             self._server_process = None
             self.use_server = False
-    
-    def evaluate(self, policy_path: str, input_data: Dict[str, Any], 
+
+    def evaluate(self, policy_path: str, input_data: Dict[str, Any],
                  entrypoint: str = "data.authz.allow") -> PolicyEvaluationResult:
         """Evaluate policy against input data."""
         if self.use_server:
             return self._evaluate_server(policy_path, input_data, entrypoint)
         else:
             return self._evaluate_cli(policy_path, input_data, entrypoint)
-    
+
     def _evaluate_server(self, policy_path: str, input_data: Dict, entrypoint: str) -> PolicyEvaluationResult:
         """Evaluate using OPA REST API."""
         import requests
@@ -183,11 +183,11 @@ class OPAClient:
                 json={'input': input_data},
                 timeout=10
             )
-            
+
             if response.status_code == 200:
                 result = response.json()
                 decision = result.get('result', False)
-                
+
                 return PolicyEvaluationResult(
                     rule_id=policy_path,
                     rule_name=policy_path,
@@ -214,7 +214,7 @@ class OPAClient:
                 message=f'OPA evaluation failed: {e}',
                 details={'error': str(e)}
             )
-    
+
     def _evaluate_cli(self, policy_path: str, input_data: Dict, entrypoint: str) -> PolicyEvaluationResult:
         """Evaluate using OPA CLI."""
         try:
@@ -223,7 +223,7 @@ class OPAClient:
             with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as f:
                 json.dump(input_data, f)
                 input_file = f.name
-            
+
             cmd = [
                 self.opa_path, 'eval',
                 '--input', input_file,
@@ -231,16 +231,16 @@ class OPAClient:
                 entrypoint,
                 '--format', 'json'
             ]
-            
+
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-            
+
             # Cleanup
             os.unlink(input_file)
-            
+
             if result.returncode == 0 and result.stdout.strip():
                 eval_result = json.loads(result.stdout)
                 decision = eval_result.get('result', [{}])[0].get('expressions', [{}])[0].get('value', False)
-                
+
                 return PolicyEvaluationResult(
                     rule_id=policy_path,
                     rule_name=policy_path,
@@ -267,7 +267,7 @@ class OPAClient:
                 message=f'OPA CLI evaluation failed: {e}',
                 details={'error': str(e)}
             )
-    
+
     def test_policy(self, policy_name: str, test_cases: List[Dict]) -> Dict:
         """Run OPA policy tests."""
         try:
@@ -277,11 +277,11 @@ class OPAClient:
             for i, tc in enumerate(test_cases):
                 test_content += f"test_{i} = {json.dumps(tc)}\n"
             test_file.write_text(test_content)
-            
+
             # Run tests
             cmd = [self.opa_path, 'test', str(self.policies_path), '-v']
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-            
+
             return {
                 'passed': result.returncode == 0,
                 'output': result.stdout,
@@ -289,7 +289,7 @@ class OPAClient:
             }
         except Exception as e:
             return {'passed': False, 'error': str(e)}
-    
+
     def build_bundle(self, output_path: str = None) -> bool:
         """Build OPA bundle."""
         try:
@@ -304,12 +304,12 @@ class OPAClient:
 
 class NaturalLanguageParser:
     """Parse natural language into policy intents."""
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.intent_patterns = self._load_intent_patterns()
         self.entity_patterns = self._load_entity_patterns()
-    
+
     def _load_intent_patterns(self) -> Dict[str, List[str]]:
         """Load intent recognition patterns."""
         return {
@@ -351,7 +351,7 @@ class NaturalLanguageParser:
                 r'alert\s+on\s+(\w+)',
             ],
         }
-    
+
     def _load_entity_patterns(self) -> Dict[str, List[str]]:
         """Load entity extraction patterns."""
         return {
@@ -394,11 +394,11 @@ class NaturalLanguageParser:
                 r'within\s+(\w+)',
             ],
         }
-    
+
     def parse(self, text: str) -> NaturalLanguagePolicy:
         """Parse natural language into policy structure."""
         text_lower = text.lower()
-        
+
         # Detect intent
         intent = 'allow'
         max_confidence = 0
@@ -410,7 +410,7 @@ class NaturalLanguageParser:
                     if confidence > max_confidence:
                         max_confidence = confidence
                         intent = intent_type
-        
+
         # Extract entities
         entities = []
         for entity_type, patterns in self.entity_patterns.items():
@@ -429,7 +429,7 @@ class NaturalLanguageParser:
                             'value': match,
                             'original': match
                         })
-        
+
         # Extract conditions
         conditions = []
         for entity_type, patterns in self.entity_patterns.items():
@@ -442,7 +442,7 @@ class NaturalLanguageParser:
                         matches if isinstance(matches[0], str)
                         else [' '.join(m) if isinstance(m, tuple) else str(m) for m in matches]
                     )
-        
+
         return NaturalLanguagePolicy(
             text=text,
             intent=intent,
@@ -450,27 +450,27 @@ class NaturalLanguageParser:
             conditions=conditions,
             confidence=max_confidence
         )
-    
-    def generate_rego(self, policy: NaturalLanguagePolicy, 
+
+    def generate_rego(self, policy: NaturalLanguagePolicy,
                       context: Dict = None) -> str:
         """Generate Rego policy from natural language."""
         context = context or {}
-        
+
         # Build rule based on intent
         rule_name = context.get('rule_name', 'generated_rule')
         package = context.get('package', 'authz')
-        
+
         rego = f"package {package}\n\n"
-        
+
         # Default deny
         rego += f"default allow = false\n\n"
-        
+
         # Extract key entities
         users = [e['value'] for e in policy.entities if e['type'] == 'user']
         roles = [e['value'] for e in policy.entities if e['type'] == 'role']
         resources = [e['value'] for e in policy.entities if e['type'] == 'resource']
         actions = [e['value'] for e in policy.entities if e['type'] == 'action']
-        
+
         if policy.intent == 'allow':
             # Allow rule
             conditions = []
@@ -482,7 +482,7 @@ class NaturalLanguageParser:
                 conditions.append(f"input.resource in {json.dumps(resources)}")
             if actions:
                 conditions.append(f"input.action in {json.dumps(actions)}")
-            
+
             if not conditions:
                 rego += (
                     "warn[msg] {\n"
@@ -493,7 +493,7 @@ class NaturalLanguageParser:
             else:
                 condition_str = "\n    ".join(conditions)
                 rego += f"allow {{\n    {condition_str}\n}}\n"
-            
+
         elif policy.intent == 'deny':
             # Deny rule (explicit deny)
             conditions = []
@@ -505,7 +505,7 @@ class NaturalLanguageParser:
                 conditions.append(f"input.resource in {json.dumps(resources)}")
             if actions:
                 conditions.append(f"input.action in {json.dumps(actions)}")
-            
+
             if not conditions:
                 rego += (
                     "warn[msg] {\n"
@@ -517,7 +517,7 @@ class NaturalLanguageParser:
                 condition_str = "\n    ".join(conditions)
                 rego += f"deny {{\n    {condition_str}\n}}\n\n"
                 rego += "allow = not deny\n"
-            
+
         elif policy.intent == 'require':
             # Fail CLOSED (review item C9): a "require X" policy whose condition
             # cannot be compiled to concrete Rego used to compile to
@@ -538,12 +538,12 @@ class NaturalLanguageParser:
             )
             rego += "}\n"
             rego += "allow = not deny\n"
-            
+
         elif policy.intent == 'monitor':
             rego += f"# Monitor rule: {policy.text}\n"
             rego += f"monitor {{\n    true\n}}\n\n"
             rego += f"allow = true\n"
-        
+
         return rego
 
 
@@ -552,7 +552,7 @@ class PolicyEngine:
     Complete policy engine with OPA integration, natural language parsing,
     version control, and multi-tenant support.
     """
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.opa = OPAClient(self.config.get('opa', {}))
@@ -562,10 +562,10 @@ class PolicyEngine:
         self.evaluation_cache: Dict[str, PolicyEvaluationResult] = {}
         self.cache_ttl = self.config.get('cache_ttl', 300)  # 5 minutes
         self._cache_timestamps: Dict[str, datetime] = {}
-        
+
         # Multi-tenant policy isolation
         self.tenant_policies: Dict[str, Set[str]] = defaultdict(set)
-        
+
         # Load built-in policies then persisted user policies
         self._load_builtin_policies()
         self._load_saved_policies()
@@ -606,7 +606,7 @@ class PolicyEngine:
                     logger.warning(f"Failed to load saved policy {meta_file.name}: {exc}")
         except Exception as exc:
             logger.warning(f"Failed to load saved policies: {exc}")
-    
+
     def _load_builtin_policies(self):
         """Load built-in security policies."""
         builtin = {
@@ -731,19 +731,19 @@ allow = not deny
                 natural_language="Block typosquatting packages, unpinned dependencies in production, and git dependencies without commit hashes"
             ),
         }
-        
+
         for rule in builtin.values():
             self.policies[rule.rule_id] = rule
             self.policy_versions[rule.rule_id].append(rule)
-    
+
     def create_policy_from_text(self, text: str, context: Dict = None) -> PolicyRule:
         """Create policy from natural language."""
         context = context or {}
         nl_policy = self.nlp.parse(text)
         rego = self.nlp.generate_rego(nl_policy, context)
-        
+
         rule_id = context.get('rule_id', f"nl_{hashlib.md5(text.encode()).hexdigest()[:8]}")
-        
+
         rule = PolicyRule(
             rule_id=rule_id,
             name=context.get('name', 'Natural Language Policy'),
@@ -762,9 +762,9 @@ allow = not deny
                 'confidence': nl_policy.confidence
             }
         )
-        
+
         return rule
-    
+
     def add_policy(self, rule: PolicyRule, tenant_id: str = None) -> bool:
         """Add or update policy."""
         try:
@@ -778,30 +778,30 @@ allow = not deny
                 self.policy_versions[rule.rule_id].append(rule)
             rule.version = len(self.policy_versions[rule.rule_id])
             rule.updated_at = datetime.now(timezone.utc).isoformat()
-            
+
             # Save to disk
             self._save_policy(rule)
-            
+
             # Index for tenant
             if tenant_id:
                 self.tenant_policies[tenant_id].add(rule.rule_id)
-            
+
             # Invalidate cache
             self.evaluation_cache.pop(rule.rule_id, None)
             self._cache_timestamps.pop(rule.rule_id, None)
-            
+
             return True
         except Exception as e:
             logger.error(f"Failed to add policy: {e}")
             return False
-    
+
     def _save_policy(self, rule: PolicyRule):
         """Save policy to disk."""
         # Defensive re-validation at the sink (add_policy validates too) - C10
         safe_id = _safe_rule_id(rule.rule_id)
         policy_file = self.opa.policies_path / f"{safe_id}.rego"
         policy_file.write_text(rule.rego)
-        
+
         # Save metadata
         meta_file = self.opa.policies_path / f"{safe_id}.meta.json"
         meta_file.write_text(json.dumps({
@@ -819,36 +819,36 @@ allow = not deny
             'enabled': rule.enabled,
             'version': rule.version
         }, indent=2))
-    
+
     def get_policy(self, rule_id: str) -> Optional[PolicyRule]:
         """Get policy by ID."""
         return self.policies.get(rule_id)
-    
+
     def list_policies(self, tenant_id: str = None, scope: PolicyScope = None) -> List[PolicyRule]:
         """List policies with filters."""
         policies = list(self.policies.values())
-        
+
         if tenant_id:
             policy_ids = self.tenant_policies.get(tenant_id, set())
             policies = [p for p in policies if p.rule_id in policy_ids]
-        
+
         if scope:
             policies = [p for p in policies if p.scope == scope]
-        
+
         return policies
-    
-    def evaluate(self, rule_id: str, input_data: Dict[str, Any], 
+
+    def evaluate(self, rule_id: str, input_data: Dict[str, Any],
                  use_cache: bool = True) -> PolicyEvaluationResult:
         """Evaluate single policy."""
         # Check cache
         cache_key = f"{rule_id}:{hashlib.md5(json.dumps(input_data, sort_keys=True).encode()).hexdigest()}"
-        
+
         if use_cache and cache_key in self.evaluation_cache:
             cached = self.evaluation_cache[cache_key]
             timestamp = self._cache_timestamps.get(cache_key)
             if timestamp and (datetime.now(timezone.utc) - timestamp).total_seconds() < self.cache_ttl:
                 return cached
-        
+
         rule = self.policies.get(rule_id)
         if not rule or not rule.enabled:
             # Fail CLOSED (review item C9): an unknown or disabled rule_id must
@@ -861,7 +861,7 @@ allow = not deny
                 severity='high',
                 message='Policy not found or disabled - denying by default (fail-closed)'
             )
-        
+
         # Evaluate using OPA when available; otherwise evaluate the Rego
         # subset locally and report the engine used.
         opa_ready = bool(self.opa.use_server or getattr(self.opa, "_cli_available", False))
@@ -891,34 +891,34 @@ allow = not deny
             result.details.setdefault("opa_available", True)
         result.rule_name = rule.name
         result.severity = rule.severity
-        
+
         # Cache result
         self.evaluation_cache[cache_key] = result
         self._cache_timestamps[cache_key] = datetime.now(timezone.utc)
-        
+
         return result
-    
-    def evaluate_all(self, input_data: Dict[str, Any], 
+
+    def evaluate_all(self, input_data: Dict[str, Any],
                      tenant_id: str = None,
                      scope: PolicyScope = None) -> List[PolicyEvaluationResult]:
         """Evaluate all applicable policies."""
         results = []
-        
+
         policies = self.list_policies(tenant_id, scope)
         for rule in policies:
             if rule.enabled:
                 result = self.evaluate(rule.rule_id, input_data)
                 results.append(result)
-        
+
         return results
-    
+
     def get_decision(self, input_data: Dict[str, Any],
                      tenant_id: str = None) -> PolicyDecision:
         """Get final decision (deny overrides warn overrides allow)."""
         results = self.evaluate_all(input_data, tenant_id)
-        
+
         decisions = [r.decision for r in results]
-        
+
         if PolicyDecision.DENY in decisions:
             return PolicyDecision.DENY
         elif PolicyDecision.REVIEW in decisions:
@@ -927,17 +927,17 @@ allow = not deny
             return PolicyDecision.WARN
         else:
             return PolicyDecision.ALLOW
-    
+
     def explain_decision(self, input_data: Dict[str, Any],
                          tenant_id: str = None) -> Dict[str, Any]:
         """Explain policy decision with details."""
         results = self.evaluate_all(input_data, tenant_id)
-        
+
         deny_rules = [r for r in results if r.decision == PolicyDecision.DENY]
         warn_rules = [r for r in results if r.decision == PolicyDecision.WARN]
         review_rules = [r for r in results if r.decision == PolicyDecision.REVIEW]
         allow_rules = [r for r in results if r.decision == PolicyDecision.ALLOW]
-        
+
         return {
             'final_decision': self.get_decision(input_data, tenant_id).value,
             'deny_count': len(deny_rules),
@@ -958,21 +958,21 @@ allow = not deny
             ],
             'evaluated_at': datetime.now(timezone.utc).isoformat()
         }
-    
+
     def test_policy(self, rule_id: str, test_cases: List[Dict]) -> Dict:
         """Test policy with test cases."""
         rule = self.policies.get(rule_id)
         if not rule:
             return {'passed': False, 'error': 'Policy not found'}
-        
+
         return self.opa.test_policy(rule_id, test_cases)
-    
+
     def export_policy(self, rule_id: str) -> str:
         """Export policy as JSON."""
         rule = self.policies.get(rule_id)
         if not rule:
             return ""
-        
+
         return json.dumps({
             'rule_id': rule.rule_id,
             'name': rule.name,
@@ -989,7 +989,7 @@ allow = not deny
             'enabled': rule.enabled,
             'version': rule.version
         }, indent=2)
-    
+
     def import_policy(self, json_str: str) -> bool:
         """Import policy from JSON."""
         try:

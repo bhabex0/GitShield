@@ -196,7 +196,7 @@ def classify_content(content: str, *, detect_entropy: bool = True) -> Dict[str, 
     categories = sorted({f["category"] for f in findings})
     severities = [f["severity"] for f in findings]
     score = min(100, sum({"critical": 35, "high": 25, "medium": 12, "low": 5}.get(s, 5)
-                          for s in severities))
+                         for s in severities))
     highest = "none"
     if severities:
         order = ["none", "low", "medium", "high", "critical"]
