@@ -300,6 +300,86 @@
     .badge.live::before { animation: none; }
     .feed-item { animation: none; }
   }
+
+  /* ---- Threat-feed sync + indicator browser + detail modal (2026-12-29) ----
+     Real synced feeds (Spamhaus DROP / blocklist.de / Feodo C2 / ThreatFox /
+     URLhaus). Honest states only: feeds without a key say so; geo without a
+     GeoLite2 database says so. Nothing here can display invented data. */
+  .tf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    padding: 4px 0; border-bottom: 1px dashed rgba(148,163,184,0.12); font-size: 11px; }
+  .tf-row:last-child { border-bottom: none; }
+  .tf-name { color: var(--text); font-weight: 600; }
+  .tf-state { font-family: ui-monospace, Consolas, monospace; font-size: 10px; white-space: nowrap; }
+  .tf-state.ok { color: #4ade80; }
+  .tf-state.error { color: #f87171; }
+  .tf-state.skipped_no_key, .tf-state.never_synced { color: #eab308; }
+  .tf-meta { color: var(--text-dim); font-size: 10px; }
+  .tf-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+  .tf-btn { background: rgba(34,211,238,0.08); border: 1px solid var(--accent-line, rgba(34,211,238,0.35));
+    color: var(--accent); border-radius: 8px; padding: 5px 10px; font-size: 11px; cursor: pointer;
+    font-family: inherit; }
+  .tf-btn:hover { background: rgba(34,211,238,0.16); }
+  .tf-btn[disabled] { opacity: 0.5; cursor: default; }
+  .tf-note { color: var(--text-dim); font-size: 10px; margin-top: 7px; line-height: 1.45; }
+
+  .map-btn { position: absolute; bottom: 13px; left: 50%; transform: translateX(-50%); z-index: 22;
+    background: rgba(8,14,26,0.82); border: 1px solid var(--border-light); color: var(--text);
+    border-radius: 999px; padding: 6px 14px; font-size: 11.5px; cursor: pointer; font-family: inherit;
+    backdrop-filter: blur(6px); display: none; align-items: center; gap: 7px; }
+  .map-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .map-btn .cnt { font-family: ui-monospace, Consolas, monospace; color: var(--accent); font-weight: 700; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(2,6,16,0.74); z-index: 200;
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+    backdrop-filter: blur(3px); }
+  .modal-backdrop[hidden] { display: none; }
+  .modal { width: min(760px, 96vw); max-height: 86vh; overflow: auto;
+    background: linear-gradient(160deg, rgba(13,20,36,0.98), rgba(8,13,25,0.98));
+    border: 1px solid var(--border-light); border-radius: 14px; padding: 18px 20px;
+    box-shadow: 0 18px 70px rgba(0,0,0,0.6); }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    margin-bottom: 12px; }
+  .modal-head h3 { margin: 0; font-size: 15px; color: var(--text); }
+  .modal-head .sub { color: var(--text-dim); font-size: 11px; margin-top: 2px; }
+  .modal-close { background: none; border: 1px solid var(--border-light); color: var(--text-dim);
+    border-radius: 8px; width: 30px; height: 30px; cursor: pointer; font-size: 14px; line-height: 1; }
+  .modal-close:hover { color: var(--text); border-color: var(--accent); }
+  .kv-grid { display: grid; grid-template-columns: 138px 1fr; gap: 6px 12px; font-size: 12px; }
+  .kv-grid .k { color: var(--text-dim); }
+  .kv-grid .v { color: var(--text); word-break: break-all; }
+  .kv-grid .v.mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; }
+  .tag-chip { display: inline-block; background: rgba(34,211,238,0.09); border: 1px solid rgba(34,211,238,0.25);
+    color: #9be8f7; border-radius: 6px; padding: 1px 7px; font-size: 10px; margin: 1px 3px 1px 0;
+    font-family: ui-monospace, Consolas, monospace; }
+  .kind-pill { display: inline-block; border-radius: 6px; padding: 1px 8px; font-size: 10px;
+    font-family: ui-monospace, Consolas, monospace; border: 1px solid; }
+  .kind-c2_server { color: #fda4af; border-color: rgba(248,113,113,0.5); background: rgba(248,113,113,0.08); }
+  .kind-malicious_ip { color: #fcd34d; border-color: rgba(234,179,8,0.5); background: rgba(234,179,8,0.08); }
+  .kind-malicious_netblock { color: #93c5fd; border-color: rgba(96,165,250,0.5); background: rgba(96,165,250,0.08); }
+  .kind-malicious_domain { color: #9be8f7; border-color: rgba(34,211,238,0.5); background: rgba(34,211,238,0.08); }
+  .kind-actor { color: #fdba74; border-color: rgba(251,146,60,0.5); background: rgba(251,146,60,0.08); }
+  .ioc-search { width: 100%; box-sizing: border-box; background: rgba(8,13,25,0.9);
+    border: 1px solid var(--border-light); color: var(--text); border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; font-family: inherit; margin-bottom: 10px; }
+  .ioc-search:focus { outline: none; border-color: var(--accent); }
+  .ioc-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .ioc-table th { text-align: left; color: var(--text-dim); font-weight: 600; padding: 5px 7px;
+    border-bottom: 1px solid var(--border-light); position: sticky; top: 0;
+    background: rgba(10,16,30,0.98); }
+  .ioc-table td { padding: 5px 7px; border-bottom: 1px dashed rgba(148,163,184,0.1);
+    color: var(--text); vertical-align: top; }
+  .ioc-table tr.row-click { cursor: pointer; }
+  .ioc-table tr.row-click:hover td { background: rgba(34,211,238,0.055); }
+  .ioc-table .dim { color: var(--text-dim); }
+  .modal-empty { color: var(--text-dim); font-size: 12px; padding: 18px 6px; text-align: center; line-height: 1.6; }
+  .dim { color: var(--text-dim); }
+  .corr-item { border: 1px dashed rgba(148,163,184,0.2); border-radius: 8px; padding: 7px 9px;
+    margin-top: 6px; font-size: 11px; }
+  @media (max-width: 640px) {
+    .kv-grid { grid-template-columns: 1fr; gap: 2px 0; }
+    .kv-grid .k { margin-top: 6px; }
+    .map-btn { bottom: 8px; padding: 5px 10px; font-size: 10.5px; }
+  }
 </style>
 <link rel="stylesheet" href="/static/fonts.css?v=20261228">
 </head>
@@ -372,6 +452,17 @@
           <h3>Live C2 blocklist <small>· Feodo online</small></h3>
           <div id="c2List" class="c2-list"><div class="tm-empty">Waiting for the abuse.ch Feodo feed…</div></div>
         </section>
+
+        <section class="tm-card">
+          <h3>Threat feeds <small>· real sync · <span id="tfTotal">…</span> indicators</small></h3>
+          <div id="tfStatusList"><div class="tm-empty">Loading feed status…</div></div>
+          <div class="tf-row" style="margin-top:6px"><span class="tf-name">Geolocation</span><span class="tf-state" id="tfGeo">…</span></div>
+          <div class="tf-actions">
+            <button class="tf-btn" id="btnBrowseIocs" type="button">⛨ Browse indicators</button>
+            <button class="tf-btn" id="btnSyncFeeds" type="button" title="Sync the real public feeds now">⟳ Sync now</button>
+          </div>
+          <div class="tf-note" id="tfNote">Feeds sync every 6h (server-side). ThreatFox/URLhaus need a free abuse.ch key (ABUSE_CH_API_KEY); geolocation needs a free MaxMind GeoLite2-City database. Until configured, those states are reported honestly — never faked.</div>
+        </section>
       </div>
     </aside>
 
@@ -383,17 +474,25 @@
       <div class="map-tip" id="mapTip" hidden></div>
       <button class="drawer-chip left" id="chipTelemetry" type="button" aria-label="Open telemetry panel">◧ Telemetry</button>
       <button class="drawer-chip right" id="chipFeed" type="button" aria-label="Open live feed panel">Feed ◨</button>
+      <button class="map-btn" id="btnIndicatorBrowser" type="button" aria-label="Open indicator browser">
+        ⛨ Indicator browser <span class="cnt" id="iocBrowserCount">0</span>
+      </button>
       <div class="map-legend" aria-hidden="true">
         <span class="lg"><i class="diamond" style="background:var(--red)"></i> actor origin: critical</span>
         <span class="lg"><i class="diamond" style="background:var(--orange)"></i> actor origin: high</span>
         <span class="lg"><i class="diamond" style="background:var(--accent)"></i> actor origin: other</span>
-        <span class="lg" style="color:var(--text-dim)">hover a node for real actor detail</span>
+        <span class="lg"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f87171"></i> C2 server</span>
+        <span class="lg"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#eab308"></i> malicious IP</span>
+        <span class="lg"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:transparent;border:1.5px solid #60a5fa"></i> malicious netblock</span>
+        <span class="lg" style="color:var(--text-dim)">hover for detail · click for full record</span>
       </div>
       <div class="real-note">
         <b>No simulated data — ever.</b> Telemetry, map and feed plot real GitShield
-        data (findings, scans, actors, incidents) plus live public feeds
-        (<b>CISA KEV</b> + <b>abuse.ch Feodo C2</b>). Unavailable sources are
-        reported honestly, never faked.
+        data (findings, scans, actors, incidents), synced public threat feeds
+        (<b>Spamhaus DROP</b>, <b>blocklist.de</b>, <b>abuse.ch Feodo C2</b>,
+        <b>CISA KEV</b>) and, when configured, <b>ThreatFox/URLhaus</b> +
+        <b>MaxMind GeoLite2</b> geolocation. Unconfigured/unavailable sources
+        are reported honestly, never faked.
       </div>
     </div>
 
@@ -408,6 +507,21 @@
       </div>
     </aside>
   </main>
+
+  <!-- Detail/browser modal (real records only - indicator detail, actor
+       dossier, indicator browser). Content is filled by live API data. -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal" id="modalBox">
+      <div class="modal-head">
+        <div>
+          <h3 id="modalTitle">Detail</h3>
+          <div class="sub" id="modalSub"></div>
+        </div>
+        <button class="modal-close" id="modalClose" type="button" aria-label="Close dialog">✕</button>
+      </div>
+      <div id="modalBody"><div class="modal-empty">Loading…</div></div>
+    </div>
+  </div>
 
   <div class="stats-strip">
     <span class="stat"><b id="stFindings">-</b><small>findings</small></span>
@@ -892,6 +1006,10 @@
       if (el && totals && totals.total_events != null) el.textContent = totals.total_events;
       else if (el) el.textContent = '0';
     }).catch(function () {});
+
+    // REAL synced threat-feed indicators + honest feed status (2026-12-29)
+    loadMapNodes();
+    loadFeedStatus();
   }
 
   // REAL incident campaigns (GitShield internal)
@@ -984,10 +1102,13 @@
     var ov = document.getElementById('mapOverlay');
     var txt = document.getElementById('mapOverlayText');
     if (!ov || !txt) return;
-    if (actorNodes.length === 0) {
-      txt.innerHTML = actorCount > 0
+    if (actorNodes.length === 0 && indicatorNodes.length === 0) {
+      var iocPart = iocTotal > 0
+        ? '<b>' + iocTotal.toLocaleString() + ' real indicators synced</b> — map pins need the free MaxMind GeoLite2-City database (data/GeoLite2-City.mmdb); use <b>⛨ Indicator browser</b> meanwhile.<br>'
+        : '';
+      txt.innerHTML = iocPart + (actorCount > 0
         ? '<b>' + actorCount + ' tracked actor' + (actorCount === 1 ? '' : 's') + '</b> but none have a mappable origin country yet.<br>Add <code>origin</code> (e.g. "Russia", "North Korea") to actors, or import MISP/STIX/CSV intelligence.'
-        : 'No threat-actor intelligence imported yet.<br><b>Import MISP / STIX / CSV intel</b> (Dark Web module, or <code>--import-misp</code> / <code>--import-custom-ti</code> CLI) to populate the map. Nothing is simulated here — ever.';
+        : 'No threat-actor intelligence imported yet.<br><b>Import MISP / STIX / CSV intel</b> (Dark Web module, or <code>--import-misp</code> / <code>--import-custom-ti</code> CLI) to populate the map. Nothing is simulated here — ever.');
       ov.hidden = false;
     } else {
       ov.hidden = true;
@@ -1031,41 +1152,97 @@
       ctx.fillText(n.sub, n.x, n.y + 20);
     });
 
+    // REAL synced indicator nodes (2026-12-29): small circles; online C2
+    // servers pulse. Positions are real GeoLite2 coordinates only - nodes
+    // without real lat/lon are never plotted (they stay in the browser).
+    indicatorNodes.forEach(function (n, idx) {
+      var isC2 = n.kind === 'c2_server';
+      var pulse = (isC2 && !reduceMotion) ? (Math.sin(now / 500 + idx) + 1) / 2 : 0;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 3.1 + pulse * 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = n.color;
+      if (isC2) { ctx.shadowColor = n.color; ctx.shadowBlur = 6 + pulse * 8; }
+      ctx.globalAlpha = 0.92;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      if (isC2) {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, 7 + pulse * 5, 0, Math.PI * 2);
+        ctx.strokeStyle = n.color;
+        ctx.globalAlpha = Math.max(0, 0.3 - pulse * 0.15);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    });
+
     requestAnimationFrame(draw);
   }
 
-  /* ------------------------------------------------ map hover tooltip (REAL actor detail) */
+  /* ------------------------------------------------ map hover tooltip + click-through
+     (REAL actor dossiers + REAL synced indicators - never simulated) */
   var mapTip = document.getElementById('mapTip');
   var mapArea = document.querySelector('.map-area');
+
+  // Shared hit-test: actor diamonds (18px reach) + indicator circles (9px).
+  function hitTest(mx, my) {
+    var bestActor = null, bestAD = 18;
+    actorNodes.forEach(function (n) {
+      var d = Math.sqrt((n.x - mx) * (n.x - mx) + (n.y - my) * (n.y - my));
+      if (d < bestAD) { bestAD = d; bestActor = n; }
+    });
+    var bestIoc = null, bestID = 9;
+    indicatorNodes.forEach(function (n) {
+      var d = Math.sqrt((n.x - mx) * (n.x - mx) + (n.y - my) * (n.y - my));
+      if (d < bestID) { bestID = d; bestIoc = n; }
+    });
+    if (bestIoc && (!bestActor || bestID <= bestAD)) return { kind: 'ioc', node: bestIoc };
+    if (bestActor) return { kind: 'actor', node: bestActor };
+    return null;
+  }
+
+  function actorTipHtml(node) {
+    var a = node.detail || {};
+    var clean = function (v) { return String(v == null ? '' : v).replace(/^\[|\]$/g, '').replace(/"/g, ''); };
+    var ttp = clean(a.ttp_tags);
+    return '<b>' + esc(a.name || node.label) + '</b>' +
+      (a.origin ? '<div class="tip-row"><span class="tip-k">Origin</span>' + esc(a.origin) + '</div>' : '') +
+      (a.confidence ? '<div class="tip-row"><span class="tip-k">Confidence</span>' + esc(a.confidence) + '</div>' : '') +
+      (a.motivation ? '<div class="tip-row"><span class="tip-k">Motivation</span>' + esc(a.motivation) + '</div>' : '') +
+      (ttp ? '<div class="tip-row"><span class="tip-k">TTPs</span>' + esc(ttp.slice(0, 60)) + '</div>' : '') +
+      (a.infrastructure ? '<div class="tip-row"><span class="tip-k">Infra</span>' + esc(clean(a.infrastructure).slice(0, 44)) + '</div>' : '') +
+      (a.victimology ? '<div class="tip-row"><span class="tip-k">Targets</span>' + esc(clean(a.victimology).slice(0, 44)) + '</div>' : '') +
+      (a.last_seen ? '<div class="tip-row"><span class="tip-k">Last seen</span>' + esc(String(a.last_seen).slice(0, 10)) + '</div>' : '') +
+      '<div class="tip-row" style="color:var(--text-dim);margin-top:5px">Imported intelligence — click for full dossier</div>';
+  }
+
+  function iocTipHtml(node) {
+    var d = node.detail || {};
+    var loc = [d.city, d.country].filter(Boolean).join(', ');
+    return '<b>' + esc(d.value || '?') + '</b>' +
+      '<div class="tip-row"><span class="tip-k">Kind</span>' +
+      esc(String(d.kind || '').replace(/_/g, ' ')) + (d.online ? ' · <b>ONLINE</b>' : '') + '</div>' +
+      (d.malware ? '<div class="tip-row"><span class="tip-k">Malware</span>' + esc(d.malware) + ' family</div>' : '') +
+      (loc ? '<div class="tip-row"><span class="tip-k">Location</span>' + esc(loc) + ' · GeoLite2</div>' : '') +
+      '<div class="tip-row"><span class="tip-k">Source</span>' + esc(d.source || '—') + '</div>' +
+      (d.last_seen ? '<div class="tip-row"><span class="tip-k">Last seen</span>' + esc(String(d.last_seen).slice(0, 16)) + '</div>' : '') +
+      '<div class="tip-row" style="color:var(--text-dim);margin-top:5px">Real synced indicator — click for full record</div>';
+  }
+
   if (canvas && mapTip && mapArea) {
     canvas.addEventListener('mousemove', function (ev) {
       var rect = canvas.getBoundingClientRect();
       var mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
-      var hit = null, best = 18;
-      actorNodes.forEach(function (n) {
-        var d = Math.sqrt((n.x - mx) * (n.x - mx) + (n.y - my) * (n.y - my));
-        if (d < best) { best = d; hit = n; }
-      });
+      var hit = hitTest(mx, my);
       if (!hit) { mapTip.hidden = true; canvas.style.cursor = ''; return; }
       canvas.style.cursor = 'pointer';
-      var a = hit.detail || {};
-      var clean = function (v) { return String(v == null ? '' : v).replace(/^\[|\]$/g, '').replace(/"/g, ''); };
-      var ttp = clean(a.ttp_tags);
-      mapTip.innerHTML =
-        '<b>' + esc(a.name || hit.label) + '</b>' +
-        (a.origin ? '<div class="tip-row"><span class="tip-k">Origin</span>' + esc(a.origin) + '</div>' : '') +
-        (a.confidence ? '<div class="tip-row"><span class="tip-k">Confidence</span>' + esc(a.confidence) + '</div>' : '') +
-        (a.motivation ? '<div class="tip-row"><span class="tip-k">Motivation</span>' + esc(a.motivation) + '</div>' : '') +
-        (ttp ? '<div class="tip-row"><span class="tip-k">TTPs</span>' + esc(ttp.slice(0, 60)) + '</div>' : '') +
-        (a.infrastructure ? '<div class="tip-row"><span class="tip-k">Infra</span>' + esc(clean(a.infrastructure).slice(0, 44)) + '</div>' : '') +
-        (a.victimology ? '<div class="tip-row"><span class="tip-k">Targets</span>' + esc(clean(a.victimology).slice(0, 44)) + '</div>' : '') +
-        (a.last_seen ? '<div class="tip-row"><span class="tip-k">Last seen</span>' + esc(String(a.last_seen).slice(0, 10)) + '</div>' : '') +
-        '<div class="tip-row" style="color:var(--text-dim);margin-top:5px">Imported intelligence — real record, not simulated</div>';
+      mapTip.innerHTML = hit.kind === 'ioc' ? iocTipHtml(hit.node) : actorTipHtml(hit.node);
       mapTip.hidden = false;
       var areaW = mapArea.clientWidth, areaH = mapArea.clientHeight;
-      var tx = hit.x + 16, ty = hit.y - 12;
+      var tx = hit.node.x + 16, ty = hit.node.y - 12;
       var tw = mapTip.offsetWidth, th = mapTip.offsetHeight;
-      if (tx + tw > areaW - 8) tx = hit.x - tw - 16;
+      if (tx + tw > areaW - 8) tx = hit.node.x - tw - 16;
       if (ty + th > areaH - 8) ty = areaH - th - 8;
       if (tx < 8) tx = 8;
       if (ty < 8) ty = 8;
@@ -1075,6 +1252,20 @@
     canvas.addEventListener('mouseleave', function () {
       mapTip.hidden = true;
       canvas.style.cursor = '';
+    });
+    // click-through: indicator -> full real record; actor -> full dossier
+    canvas.addEventListener('click', function (ev) {
+      var rect = canvas.getBoundingClientRect();
+      var hit = hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
+      if (hit && hit.kind === 'ioc' && hit.node.detail && hit.node.detail.indicator_id != null) {
+        openIndicatorDetail(hit.node.detail.indicator_id);
+        return;
+      }
+      if (hit && hit.kind === 'actor' && hit.node.detail && hit.node.detail.id != null) {
+        openActorDetail(hit.node.detail.id);
+        return;
+      }
+      if (isSmall()) closeDrawers();
     });
   }
 
@@ -1126,11 +1317,11 @@
   if (feedBtn) feedBtn.addEventListener('click', toggleFeed);
   if (chipT) chipT.addEventListener('click', toggleTelemetry);
   if (chipF) chipF.addEventListener('click', toggleFeed);
-  // Escape or a map click dismisses open drawers (small screens)
+  // Escape dismisses open drawers (small screens). Map-click drawer closing
+  // now lives in the unified canvas click handler (click-through details).
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && isSmall()) closeDrawers();
+    if (e.key === 'Escape' && isSmall() && !(modalBackdrop && !modalBackdrop.hidden)) closeDrawers();
   });
-  if (canvas) canvas.addEventListener('click', function () { if (isSmall()) closeDrawers(); });
 
   // crossing the breakpoint resets to sensible defaults
   function onBreakpoint() {
@@ -1148,6 +1339,342 @@
   }
   if (mqSmall.addEventListener) mqSmall.addEventListener('change', onBreakpoint);
   else if (mqSmall.addListener) mqSmall.addListener(onBreakpoint);
+
+  /* ======================================================================
+     Threat-feed sync + indicator browser + click-through details
+     (2026-12-29). REAL synced feeds only, served by /api/threat-feed/*.
+     Every value shown came from a real public feed and carries its source;
+     feeds without a configured key and geolocation without a GeoLite2
+     database are reported honestly - never faked, never estimated.
+     ====================================================================== */
+  var indicatorNodes = [];   // geo-located IOC map nodes (real lat/lon only)
+  var iocTotal = 0;
+  var iocBrowserOffset = 0;
+  var iocSearchTerm = '';
+
+  function apiPostJson(path, body) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      return r.json();
+    });
+  }
+
+  /* ---- modal plumbing ---- */
+  var modalBackdrop = document.getElementById('modalBackdrop');
+  var modalTitle = document.getElementById('modalTitle');
+  var modalSub = document.getElementById('modalSub');
+  var modalBody = document.getElementById('modalBody');
+  var modalCloseBtn = document.getElementById('modalClose');
+
+  function openModal(title, sub, html) {
+    if (!modalBackdrop) return;
+    modalTitle.textContent = title;
+    modalSub.textContent = sub || '';
+    modalBody.innerHTML = html;
+    modalBackdrop.hidden = false;
+  }
+  function closeModal() {
+    if (modalBackdrop) modalBackdrop.hidden = true;
+  }
+  if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeModal);
+  if (modalBackdrop) modalBackdrop.addEventListener('click', function (e) {
+    if (e.target === modalBackdrop) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && modalBackdrop && !modalBackdrop.hidden) { e.stopPropagation(); closeModal(); }
+  });
+
+  function tagChips(tags) {
+    return (tags || []).map(function (t) { return '<span class="tag-chip">' + esc(t) + '</span>'; }).join('');
+  }
+  function malwareOf(tags) {
+    var m = (tags || []).filter(function (t) { return String(t).indexOf('malware:') === 0; })[0];
+    return m ? String(m).slice(8) : null;
+  }
+  function kindPill(kind) {
+    var labels = {
+      c2_server: 'C2 SERVER', malicious_ip: 'MALICIOUS IP',
+      malicious_netblock: 'MALICIOUS NETBLOCK', malicious_domain: 'MALICIOUS DOMAIN',
+      actor: 'THREAT ACTOR'
+    };
+    return '<span class="kind-pill kind-' + esc(kind) + '">' + esc(labels[kind] || kind) + '</span>';
+  }
+  function timeAgo(iso) {
+    if (!iso) return '—';
+    var t = Date.parse(String(iso).replace(' ', 'T'));
+    if (isNaN(t)) return String(iso).slice(0, 16);
+    var s = Math.round((Date.now() - t) / 1000);
+    if (s < 0) s = 0;
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.floor(s / 60) + 'm ago';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+    return Math.floor(s / 86400) + 'd ago';
+  }
+
+  /* ---- map layer: geo-located indicators (real coordinates only) ---- */
+  function loadMapNodes() {
+    apiGet('/api/threat-feed/map-nodes').then(function (payload) {
+      indicatorNodes = [];
+      var nodes = (payload && payload.indicator_nodes) || [];
+      nodes.forEach(function (n) {
+        if (n.lat == null || n.lon == null) return; // country-only: not plottable,
+        var p = project(n.lon, n.lat);               // still in the browser
+        indicatorNodes.push({
+          x: p.x, y: p.y, kind: n.kind, detail: n,
+          color: n.kind === 'c2_server' ? '#f87171'
+               : n.kind === 'malicious_ip' ? '#eab308'
+               : n.kind === 'malicious_domain' ? '#22d3ee' : '#60a5fa'
+        });
+      });
+      updateOverlay();
+    }).catch(function () { /* endpoint down: map keeps actor layer only */ });
+  }
+
+  /* ---- feed status card ---- */
+  function loadFeedStatus() {
+    apiGet('/api/threat-feed/status').then(function (payload) {
+      var feeds = (payload && payload.feeds) || [];
+      var ind = (payload && payload.indicators) || {};
+      var geo = (payload && payload.geo) || {};
+      iocTotal = ind.total || 0;
+      var totalEl = document.getElementById('tfTotal');
+      if (totalEl) totalEl.textContent = iocTotal.toLocaleString();
+      var cntEl = document.getElementById('iocBrowserCount');
+      if (cntEl) cntEl.textContent = iocTotal.toLocaleString();
+      var btn = document.getElementById('btnIndicatorBrowser');
+      if (btn) btn.style.display = iocTotal > 0 ? 'flex' : 'none';
+
+      var list = document.getElementById('tfStatusList');
+      if (list) {
+        if (!feeds.length) {
+          list.innerHTML = '<div class="tm-empty">No feeds registered.</div>';
+        } else {
+          list.innerHTML = feeds.map(function (f) {
+            var state = String(f.last_status || 'never_synced');
+            var stateLabel = { ok: 'OK', error: 'ERROR', skipped_no_key: 'NO KEY', never_synced: 'NOT SYNCED' }[state] || state;
+            var meta = state === 'ok'
+              ? (f.items_seen || 0) + ' seen · ' + timeAgo(f.last_sync_at)
+              : state === 'skipped_no_key' ? 'free abuse.ch key needed'
+              : state === 'error' ? esc(String(f.error || 'error').slice(0, 60))
+              : 'waiting for first sync';
+            return '<div class="tf-row"><span class="tf-name">' + esc(f.label || f.feed_name) + '</span>' +
+              '<span class="tf-state ' + esc(state) + '">' + esc(stateLabel) + '</span>' +
+              '<span class="tf-meta">' + meta + '</span></div>';
+          }).join('');
+        }
+      }
+      var geoEl = document.getElementById('tfGeo');
+      if (geoEl) {
+        if (geo.configured) {
+          geoEl.textContent = 'READY · ' + (ind.geo_enriched || 0) + ' enriched';
+          geoEl.className = 'tf-state ok';
+        } else {
+          geoEl.textContent = 'NOT CONFIGURED';
+          geoEl.className = 'tf-state skipped_no_key';
+        }
+      }
+      var note = document.getElementById('tfNote');
+      if (note && geo.hint && !geo.configured) note.textContent = geo.hint;
+    }).catch(function () {
+      var list = document.getElementById('tfStatusList');
+      if (list) list.innerHTML = '<div class="tm-empty">Feed status unavailable (sign in / server error).</div>';
+    });
+  }
+
+  /* ---- manual sync (analyst+; honest role handling) ---- */
+  function syncNow() {
+    var btn = document.getElementById('btnSyncFeeds');
+    var note = document.getElementById('tfNote');
+    if (btn) { btn.disabled = true; btn.textContent = '⟳ Syncing…'; }
+    apiPostJson('/api/threat-feed/sync', {}).then(function (result) {
+      var t = (result && result.totals) || {};
+      if (note) {
+        note.textContent = 'Sync done: ' + (t.feeds_ok || 0) + ' feeds OK · ' + (t.new || 0) +
+          ' new indicators · ' + (t.updated || 0) + ' refreshed · ' + (t.feeds_skipped || 0) +
+          ' skipped (no key) · ' + (t.feeds_error || 0) + ' errors. Real feed data only.';
+      }
+      loadFeedStatus();
+      loadMapNodes();
+    }).catch(function (err) {
+      if (note) {
+        note.textContent = err && err.status === 403
+          ? 'Sync requires the analyst role or above (viewer accounts are read-only). Nothing was faked.'
+          : 'Sync failed: ' + esc(String((err && err.message) || err)) + ' — reported honestly, will retry on schedule.';
+      }
+    }).finally(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '⟳ Sync now'; }
+    });
+  }
+
+  /* ---- indicator detail (click-through: the full real record) ---- */
+  function openIndicatorDetail(id) {
+    openModal('Indicator detail', 'loading real record…', '<div class="modal-empty">Loading…</div>');
+    apiGet('/api/threat-feed/indicators/' + encodeURIComponent(id)).then(function (d) {
+      var tags = d.tags || [];
+      var malware = malwareOf(tags);
+      var kind = d.type === 'cidr' ? 'malicious_netblock'
+        : tags.indexOf('c2') >= 0 ? 'c2_server'
+        : (d.type === 'ipv4' || d.type === 'ipv6') ? 'malicious_ip'
+        : d.type === 'domain' ? 'malicious_domain' : d.type;
+      var geoHtml;
+      if (d.geo_city || d.geo_country || d.geo_lat != null) {
+        geoHtml = '<div class="k">Location</div><div class="v">' +
+          esc([d.geo_city, d.geo_country].filter(Boolean).join(', ') || '—') +
+          (d.geo_lat != null ? ' · ' + Number(d.geo_lat).toFixed(3) + ', ' + Number(d.geo_lon).toFixed(3) : '') +
+          '</div><div class="k">Geo source</div><div class="v">MaxMind GeoLite2-City (real lookup)' +
+          (d.type === 'cidr' ? ' · coordinates are the block base address (approximate by nature)' : '') + '</div>';
+      } else {
+        geoHtml = '<div class="k">Location</div><div class="v dim">—</div>' +
+          '<div class="k">Geo source</div><div class="v dim">Geolocation not configured. Add a free MaxMind ' +
+          'GeoLite2-City database (data/GeoLite2-City.mmdb) to light up real coordinates. Nothing is estimated.</div>';
+      }
+      var corr = d.findings_correlations || [];
+      var corrHtml = corr.length
+        ? corr.map(function (c) {
+            return '<div class="corr-item"><b>' + esc(c.severity || '?') + '</b> · ' +
+              esc(c.rule_name || c.file_path || 'finding #' + c.id) +
+              (c.repo_full_name ? ' · ' + esc(c.repo_full_name) : '') +
+              (c.file_url ? ' · <a href="' + esc(c.file_url) + '" target="_blank" rel="noopener noreferrer">source</a>' : '') +
+              '</div>';
+          }).join('')
+        : '<div class="modal-empty" style="padding:8px">No match against your own findings (best-effort substring match on paths/URLs/rules/redacted evidence).</div>';
+      openModal(
+        (malware ? malware + ' · ' : '') + String(d.value),
+        kindPill(kind) + ' · source: ' + esc(d.source || 'unknown'),
+        '<div class="kv-grid">' +
+          '<div class="k">Value</div><div class="v mono">' + esc(d.value) + '</div>' +
+          '<div class="k">Type</div><div class="v">' + esc(d.type) + '</div>' +
+          '<div class="k">Source feed</div><div class="v">' + esc(d.source || '—') + '</div>' +
+          '<div class="k">Confidence</div><div class="v">' + esc(d.confidence || 'not published by feed') + '</div>' +
+          (malware ? '<div class="k">Malware family</div><div class="v">' + esc(malware) + '</div>' : '') +
+          '<div class="k">First seen</div><div class="v">' + esc(d.first_seen || '—') + '</div>' +
+          '<div class="k">Last seen</div><div class="v">' + esc(d.last_seen || '—') + ' (' + timeAgo(d.last_seen) + ')</div>' +
+          geoHtml +
+          '<div class="k">Tags</div><div class="v">' + (tags.length ? tagChips(tags) : '—') + '</div>' +
+        '</div>' +
+        '<h4 style="margin:14px 0 4px;font-size:12px;color:var(--text)">Correlation with your findings</h4>' +
+        '<div class="tf-note" style="margin:0 0 4px">' + esc(d.correlation_note || '') + '</div>' + corrHtml +
+        '<div class="tf-note" style="margin-top:12px">Real indicator from <b>' + esc(d.source || 'a public feed') +
+        '</b> — plotted/served as-is. GitShield never enriches with invented attributes.</div>'
+      );
+    }).catch(function (err) {
+      openModal('Indicator detail', 'error', '<div class="modal-empty">' +
+        (err && err.status === 404 ? 'Indicator not found (it may have been replaced by a newer sync).'
+                                   : 'Could not load: ' + esc(String((err && err.message) || err))) + '</div>');
+    });
+  }
+
+  /* ---- actor dossier (click-through for actor nodes) ---- */
+  function openActorDetail(actorId) {
+    openModal('Threat actor dossier', 'loading…', '<div class="modal-empty">Loading…</div>');
+    apiGet('/api/dark-web/actors/' + encodeURIComponent(actorId)).then(function (a) {
+      var iocs = a.linked_iocs || [];
+      var campaigns = a.campaigns || [];
+      var iocHtml = iocs.length
+        ? '<table class="ioc-table"><thead><tr><th>type</th><th>value</th><th>source</th></tr></thead><tbody>' +
+          iocs.slice(0, 25).map(function (i) {
+            return '<tr class="row-click" data-ioc="' + esc(i.id) + '"><td>' + esc(i.type || '?') +
+              '</td><td class="mono">' + esc(String(i.value || '').slice(0, 52)) + '</td><td class="dim">' +
+              esc(i.source || '—') + '</td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<div class="modal-empty" style="padding:8px">No IOCs linked to this actor yet.</div>';
+      openModal(
+        String(a.name || 'Unknown actor'),
+        'origin: ' + esc(a.origin || 'unknown') + ' · confidence: ' + esc(a.confidence || '—'),
+        '<div class="kv-grid">' +
+          (a.motivation ? '<div class="k">Motivation</div><div class="v">' + esc(a.motivation) + '</div>' : '') +
+          (a.aliases && a.aliases.length ? '<div class="k">Aliases</div><div class="v">' + esc(a.aliases.join(', ')) + '</div>' : '') +
+          (a.ttp_tags && a.ttp_tags.length ? '<div class="k">TTPs</div><div class="v">' + tagChips(a.ttp_tags) + '</div>' : '') +
+          (a.victimology && a.victimology.length ? '<div class="k">Targets</div><div class="v">' + esc(a.victimology.join(', ')) + '</div>' : '') +
+          (a.first_seen ? '<div class="k">First seen</div><div class="v">' + esc(a.first_seen) + '</div>' : '') +
+          (a.last_seen ? '<div class="k">Last seen</div><div class="v">' + esc(a.last_seen) + '</div>' : '') +
+          '<div class="k">Linked IOCs</div><div class="v">' + iocs.length + '</div>' +
+        '</div>' +
+        '<h4 style="margin:14px 0 4px;font-size:12px;color:var(--text)">Linked indicators (' + iocs.length + ')</h4>' + iocHtml +
+        (campaigns.length ? '<h4 style="margin:14px 0 4px;font-size:12px;color:var(--text)">Campaigns</h4>' +
+          campaigns.slice(0, 10).map(function (c) {
+            return '<div class="corr-item"><b>' + esc(c.name || 'campaign') + '</b> · ' + esc(c.status || '') + '</div>';
+          }).join('') : '') +
+        '<div class="tf-note" style="margin-top:12px">Attribution is country-level from public reporting/imported intel — ' +
+        'not a real-time location. Indicators come from real imports/syncs only.</div>'
+      );
+      modalBody.querySelectorAll('tr[data-ioc]').forEach(function (tr) {
+        tr.addEventListener('click', function () { openIndicatorDetail(tr.getAttribute('data-ioc')); });
+      });
+    }).catch(function (err) {
+      openModal('Threat actor dossier', 'error', '<div class="modal-empty">Could not load: ' +
+        esc(String((err && err.message) || err)) + '</div>');
+    });
+  }
+
+  /* ---- indicator browser (searchable real records) ---- */
+  function openBrowser(reset) {
+    if (reset !== false) { iocBrowserOffset = 0; iocSearchTerm = ''; }
+    openModal('Indicator browser', 'real synced threat indicators — click any row for the full record',
+      '<div class="modal-empty">Loading…</div>');
+    loadBrowserRows(true);
+  }
+  function loadBrowserRows(reset) {
+    if (reset) { iocBrowserOffset = 0; }
+    var q = '/api/threat-feed/indicators?limit=100&offset=' + iocBrowserOffset +
+      (iocSearchTerm ? '&search=' + encodeURIComponent(iocSearchTerm) : '');
+    apiGet(q).then(function (payload) {
+      var items = payload.items || [];
+      var total = payload.total || 0;
+      var head = '<input class="ioc-search" id="iocSearchInput" type="search" placeholder="Search value / tag… (real indicators only)" value="' + esc(iocSearchTerm) + '">' +
+        (total === 0
+          ? '<div class="modal-empty">' + (iocSearchTerm
+              ? 'No indicators match this search. Try another term.'
+              : 'No indicators synced yet. Use “⟳ Sync now” (analyst+) or wait for the 6h schedule — real feeds only, nothing is simulated.') + '</div>'
+          : '<table class="ioc-table"><thead><tr><th>value</th><th>type</th><th>source</th><th>malware / tags</th><th>last seen</th></tr></thead><tbody>' +
+            items.map(function (d) {
+              var tags = d.tags || [];
+              var mw = malwareOf(tags);
+              var extra = tags.filter(function (t) { return String(t).indexOf('malware:') !== 0; }).slice(0, 3).join(', ');
+              return '<tr class="row-click" data-ioc="' + esc(d.id) + '"><td class="mono">' + esc(String(d.value).slice(0, 44)) + '</td>' +
+                '<td>' + esc(d.type) + '</td><td class="dim">' + esc(String(d.source || '').slice(0, 26)) + '</td>' +
+                '<td class="dim">' + esc(mw || extra || '—') + '</td><td class="dim">' + timeAgo(d.last_seen) + '</td></tr>';
+            }).join('') + '</tbody></table>' +
+            '<div class="tf-note">' + (iocBrowserOffset + items.length) + ' / ' + total.toLocaleString() + ' indicators shown' +
+            (iocBrowserOffset + items.length < total
+              ? ' · <a href="#" id="iocMore" style="color:var(--accent)">load more…</a>' : '') + '</div>');
+      modalBody.innerHTML = head;
+      var searchInput = document.getElementById('iocSearchInput');
+      if (searchInput) {
+        var deb = null;
+        searchInput.addEventListener('input', function () {
+          clearTimeout(deb);
+          deb = setTimeout(function () { iocSearchTerm = searchInput.value.trim(); loadBrowserRows(true); }, 350);
+        });
+        searchInput.focus();
+      }
+      var more = document.getElementById('iocMore');
+      if (more) more.addEventListener('click', function (e) {
+        e.preventDefault();
+        iocBrowserOffset += 100;
+        loadBrowserRows(false);
+      });
+      modalBody.querySelectorAll('tr[data-ioc]').forEach(function (tr) {
+        tr.addEventListener('click', function () { openIndicatorDetail(tr.getAttribute('data-ioc')); });
+      });
+    }).catch(function (err) {
+      modalBody.innerHTML = '<div class="modal-empty">Could not load indicators: ' +
+        esc(String((err && err.message) || err)) + '</div>';
+    });
+  }
+
+  /* ---- wire buttons ---- */
+  var btnBrowse = document.getElementById('btnBrowseIocs');
+  var btnMapBrowser = document.getElementById('btnIndicatorBrowser');
+  var btnSync = document.getElementById('btnSyncFeeds');
+  if (btnBrowse) btnBrowse.addEventListener('click', function () { openBrowser(true); });
+  if (btnMapBrowser) btnMapBrowser.addEventListener('click', function () { openBrowser(true); });
+  if (btnSync) btnSync.addEventListener('click', syncNow);
 
   /* ------------------------------------------------ timers */
   var sessionStart = Date.now();

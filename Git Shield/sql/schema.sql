@@ -62,7 +62,10 @@ CREATE TABLE IF NOT EXISTS scans (
     total_repos INTEGER DEFAULT 0,
     total_files INTEGER DEFAULT 0,
     total_findings INTEGER DEFAULT 0,
-    error TEXT
+    error TEXT,
+    -- Liveness anchor (2026-12-29): the dashboard duplicate-scan guard uses
+    -- this to detect a dead worker and close the phantom row immediately.
+    worker_pid INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS file_snapshots (
@@ -226,7 +229,33 @@ CREATE TABLE IF NOT EXISTS iocs (
     tags TEXT,
     first_seen TEXT,
     last_seen TEXT,
+    ioc_value_hash TEXT,
+    -- Real MaxMind GeoLite2 enrichment (2026-12-29): NULL when geolocation
+    -- is not configured - coordinates are NEVER estimated or invented.
+    geo_country TEXT,
+    geo_city TEXT,
+    geo_lat REAL,
+    geo_lon REAL,
     UNIQUE(type, value)
+);
+
+-- Threat-feed sync registry (2026-12-29): honest per-feed status for the
+-- Global Threat Map (ok / error / skipped_no_key / never_synced). The sync
+-- engine also self-heals this table at runtime (ensure_intel_schema).
+CREATE TABLE IF NOT EXISTS threat_feed_syncs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_name TEXT NOT NULL UNIQUE,
+    label TEXT,
+    url TEXT,
+    auth_env TEXT,
+    last_sync_at TEXT,
+    last_status TEXT,
+    items_seen INTEGER DEFAULT 0,
+    items_new INTEGER DEFAULT 0,
+    items_updated INTEGER DEFAULT 0,
+    error TEXT,
+    total_syncs INTEGER DEFAULT 0,
+    last_duration_ms INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS campaigns (

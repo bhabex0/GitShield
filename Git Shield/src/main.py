@@ -550,7 +550,7 @@ def run_scan(config_path: str) -> int:
         logger.warning("Closed %d stale 'running' scan(s) before starting", closed_stale)
 
     scan_uuid = str(uuid.uuid4())
-    scan_id = create_scan(conn, scan_uuid)
+    scan_id = create_scan(conn, scan_uuid, worker_pid=os.getpid())
     log_event(conn, actor="system", event_type="scan_started", entity_type="scan",
               entity_id=scan_uuid, scan_id=scan_id, details={"config_path": config_path})
     ledger.append_event(
@@ -1567,7 +1567,7 @@ def run_demo(config_path: str) -> int:
     conn = db_connect_from_env()
     init_db(conn, schema_path())
     scan_uuid = str(uuid.uuid4())
-    scan_id = create_scan(conn, scan_uuid)
+    scan_id = create_scan(conn, scan_uuid, worker_pid=os.getpid())
     log_event(conn, actor="system", event_type="demo_scan_started", entity_type="scan",
               entity_id=scan_uuid, scan_id=scan_id, details={"mode": "demo"})
 

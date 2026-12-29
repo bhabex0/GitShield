@@ -60,6 +60,15 @@ def init_db(conn: sqlite3.Connection, schema_path: str | Path) -> None:
         # idx_threat_intel_feeds_value_hash referenced the missing column.
         ("threat_intel_feeds", "indicator_value_hash",
          "ALTER TABLE threat_intel_feeds ADD COLUMN indicator_value_hash TEXT"),
+        # 2026-12-29: real MaxMind GeoLite2 enrichment columns on iocs
+        # (threat-feed sync). NULL = geolocation not configured - never
+        # estimated. The sync engine also self-heals these (ensure_intel_schema).
+        ("iocs", "geo_country", "ALTER TABLE iocs ADD COLUMN geo_country TEXT"),
+        ("iocs", "geo_city", "ALTER TABLE iocs ADD COLUMN geo_city TEXT"),
+        ("iocs", "geo_lat", "ALTER TABLE iocs ADD COLUMN geo_lat REAL"),
+        ("iocs", "geo_lon", "ALTER TABLE iocs ADD COLUMN geo_lon REAL"),
+        # 2026-12-29: scan worker liveness anchor (duplicate-scan guard).
+        ("scans", "worker_pid", "ALTER TABLE scans ADD COLUMN worker_pid INTEGER"),
     )
 
     def _migrate() -> None:
@@ -263,11 +272,21 @@ def upsert_repo(conn: sqlite3.Connection, monitored_user_id: int, repo: dict[str
     return int(row["id"])
 
 
-def create_scan(conn: sqlite3.Connection, scan_uuid: str) -> int:
+def create_scan(conn: sqlite3.Connection, scan_uuid: str,
+                worker_pid: int | None = None) -> int:
     conn.execute(
         "INSERT INTO scans (scan_uuid, started_at, status) VALUES (?, ?, 'running')",
         (scan_uuid, utc_now()),
     )
+    if worker_pid:
+        try:
+            # Liveness anchor: the dashboard duplicate-scan guard can detect
+            # a dead worker and close the phantom row immediately instead of
+            # waiting out SCAN_STALE_HOURS (2026-12-29 audit lesson).
+            conn.execute("UPDATE scans SET worker_pid=? WHERE scan_uuid=?",
+                         (int(worker_pid), scan_uuid))
+        except sqlite3.OperationalError:
+            pass  # legacy DB without the column yet - age-based fallback applies
     conn.commit()
     row = conn.execute("SELECT id FROM scans WHERE scan_uuid=?", (scan_uuid,)).fetchone()
     return int(row["id"])

@@ -2642,6 +2642,35 @@ def import_dark_web_indicators(body: dict, current_user: dict = Depends(require_
     except json.JSONDecodeError:
         raise HTTPException(status_code=400, detail="STIX content must be valid JSON")
 
+    # Mirror into the main iocs store (2026-12-29, user-intel option 3): the
+    # dark-web monitor DB and the map/browser store are separate; mirroring
+    # makes user-imported intel visible beside the synced real feeds.
+    # Best-effort: a mirror failure never fails the (already done) monitor
+    # import - the error is reported honestly in the response.
+    mirrored = {"new": 0, "updated": 0}
+    mirror_error = None
+    try:
+        from ..scanner.threat_feed_sync import (ensure_intel_schema,
+                                                indicators_from_csv_text,
+                                                indicators_from_misp,
+                                                indicators_from_stix,
+                                                upsert_indicators)
+        if source_type == "misp":
+            mirror_inds = indicators_from_misp(payload)
+        elif source_type == "csv":
+            mirror_inds = indicators_from_csv_text(text)
+        else:
+            mirror_inds = indicators_from_stix(json.loads(text))
+        mconn = get_db_connection()
+        try:
+            ensure_intel_schema(mconn)
+            mirrored = upsert_indicators(mconn, mirror_inds)
+        finally:
+            mconn.close()
+    except Exception as exc:
+        mirror_error = f"{type(exc).__name__}: {str(exc)[:160]}"
+        logging.getLogger(__name__).warning("iocs mirror failed: %s", mirror_error)
+
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -2654,7 +2683,8 @@ def import_dark_web_indicators(body: dict, current_user: dict = Depends(require_
         write_audit(conn, current_user.get("id", "system"), "dark_web_indicators_imported",
                      "threat_intel", source_type,
                      {"source_type": source_type, "imported": imported,
-                      "matched_findings": len(matched_findings)})
+                      "matched_findings": len(matched_findings),
+                      "mirrored_to_iocs": mirrored})
     finally:
         conn.close()
 
@@ -2662,7 +2692,9 @@ def import_dark_web_indicators(body: dict, current_user: dict = Depends(require_
         "status": "ok",
         "source_type": source_type,
         "imported": imported,
-        "matched_findings": len(matched_findings)}
+        "matched_findings": len(matched_findings),
+        "mirrored_to_iocs": mirrored,
+        "mirror_error": mirror_error}
 
 
 # =============================================================================
@@ -6830,6 +6862,39 @@ _schedule_thread = threading.Thread(
 _schedule_thread.start()
 
 
+def _pid_alive(pid: int) -> bool:
+    """Best-effort worker liveness probe (no psutil dependency).
+
+    Windows: OpenProcess + GetExitCodeProcess (259 = STILL_ACTIVE).
+    POSIX:   os.kill(pid, 0) - signal 0 only probes existence, never kills.
+    Conservative on unexpected errors: assumes ALIVE (a false 'dead' would
+    let two workers run; a false 'alive' only delays by SCAN_STALE_HOURS).
+    """
+    if not pid or pid <= 0:
+        return False
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(0x1000, False, int(pid))
+            if not handle:
+                return False
+            try:
+                code = wintypes.DWORD()
+                if kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                    return code.value == 259  # STILL_ACTIVE
+                return True
+            finally:
+                kernel32.CloseHandle(handle)
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+    except Exception:
+        return True
+
+
 @app.post("/api/scan/trigger")
 async def trigger_scan(current_user: dict = Depends(require_analyst)):
     """Start a real GitShield scan in a background process.
@@ -6842,33 +6907,56 @@ async def trigger_scan(current_user: dict = Depends(require_analyst)):
 
     2026-12-29: duplicate-scan guard - concurrent workers double-consume
     the GitHub API rate limit and fight over SQLite writes (repeated button
-    clicks were observed stacking workers). Refuse while a FRESH scan runs;
-    a stale one (older than SCAN_STALE_HOURS) is left for the worker's own
-    startup cleanup to close.
+    clicks were observed stacking workers). Refuse while a scan runs, BUT
+    verify the worker is actually alive first: a crashed/killed worker's
+    phantom 'running' row is closed immediately (honest error) instead of
+    locking the user out for SCAN_STALE_HOURS. Age-based stale handling is
+    the fallback for legacy rows without a recorded worker pid.
     """
     stale_hours = float(os.getenv("SCAN_STALE_HOURS", "12"))
     conn = get_db_connection()
     try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(scans)").fetchall()}
+        pid_sel = ", worker_pid" if "worker_pid" in cols else ""
         running = conn.execute(
-            "SELECT started_at FROM scans WHERE status='running' "
+            f"SELECT started_at{pid_sel} FROM scans WHERE status='running' "
             "ORDER BY id DESC LIMIT 1").fetchone()
+        worker_pid = running[1] if (running and pid_sel) else None
     finally:
         conn.close()
     if running:
         started_raw = str(running[0] or "").strip()
-        try:
-            started = datetime.fromisoformat(started_raw.replace("Z", "+00:00"))
-            if started.tzinfo is None:
-                started = started.replace(tzinfo=timezone.utc)
-            age_hours = (datetime.now(timezone.utc) - started).total_seconds() / 3600
-        except ValueError:
-            age_hours = 0.0  # unparseable -> treat as fresh (conservative)
-        if age_hours < stale_hours:
-            raise HTTPException(
-                status_code=409,
-                detail=(f"A scan is already running (started {started_raw}, "
-                        f"~{age_hours:.1f}h ago). Wait for it to finish."),
-            )
+        if worker_pid and not _pid_alive(int(worker_pid)):
+            # Phantom scan: the worker process is gone (crash/kill). Close
+            # the row honestly and let this trigger start a fresh scan.
+            conn = get_db_connection()
+            try:
+                conn.execute(
+                    "UPDATE scans SET status='failed', error=? "
+                    "WHERE status='running' AND worker_pid=?",
+                    ("interrupted: worker process no longer running "
+                     "(detected by duplicate-scan guard)", int(worker_pid)))
+                conn.commit()
+            finally:
+                conn.close()
+            logging.getLogger(__name__).warning(
+                "Closed phantom running scan (dead worker pid %s)", worker_pid)
+        else:
+            try:
+                started = datetime.fromisoformat(started_raw.replace("Z", "+00:00"))
+                if started.tzinfo is None:
+                    started = started.replace(tzinfo=timezone.utc)
+                age_hours = (datetime.now(timezone.utc) - started).total_seconds() / 3600
+            except ValueError:
+                age_hours = 0.0  # unparseable -> treat as fresh (conservative)
+            if age_hours < stale_hours:
+                hint = ("Wait for it to finish." if worker_pid else
+                        f"(legacy row without worker pid - auto-clears after {stale_hours:g}h)")
+                raise HTTPException(
+                    status_code=409,
+                    detail=(f"A scan is already running (started {started_raw}, "
+                            f"~{age_hours:.1f}h ago). {hint}"),
+                )
     try:
         config_path = BASE_DIR / "src" / "config.yaml"
         if not config_path.exists():
@@ -7276,3 +7364,44 @@ _register_ip_routes(app, get_db_connection)
 from .response_extras import register_response_extras as _register_response_extras  # noqa: E402
 
 _register_response_extras(app, get_db_connection)
+
+# ============================================================================
+# Threat Intel Feeds (2026-12-29): real-feed sync + indicator API powering
+# the Global Threat Map (monitor.localhost). REAL DATA ONLY - feeds without
+# a configured abuse.ch key report skipped_no_key; geolocation without a
+# GeoLite2-City database reports not-configured. Nothing is ever simulated.
+# Engine: src/scanner/threat_feed_sync.py, API: .threat_intel_api.
+# ============================================================================
+from .threat_intel_api import router as threat_intel_router  # noqa: E402
+
+app.include_router(threat_intel_router)
+
+_THREAT_SYNC_INTERVAL_HOURS = float(os.getenv("THREAT_FEED_SYNC_HOURS", "6"))
+
+
+def _threat_feed_sync_loop() -> None:
+    """Periodic REAL threat-feed sync (daemon thread; never blocks startup)."""
+    _log = logging.getLogger(__name__)
+    time.sleep(20)  # let the server finish booting and serve first requests
+    while True:
+        try:
+            from ..scanner.threat_feed_sync import sync_all
+            result = sync_all()
+            totals = result.get("totals", {})
+            _log.info(
+                "threat feed sync done: ok=%s error=%s skipped=%s new=%s updated=%s",
+                totals.get("feeds_ok"), totals.get("feeds_error"),
+                totals.get("feeds_skipped"), totals.get("new"), totals.get("updated"))
+        except Exception as exc:
+            _log.warning("threat feed sync failed: %s: %s", type(exc).__name__, exc)
+        time.sleep(_THREAT_SYNC_INTERVAL_HOURS * 3600)
+
+
+@app.on_event("startup")
+async def _start_threat_feed_sync() -> None:
+    # In-process TestClients without a context manager never fire startup
+    # events; the env guards are belt-and-braces for pytest/CI runs.
+    if os.getenv("PYTEST_CURRENT_TEST") or os.getenv("THREAT_FEED_SYNC_DISABLED") == "1":
+        return
+    threading.Thread(target=_threat_feed_sync_loop, name="threat-feed-sync",
+                     daemon=True).start()
