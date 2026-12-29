@@ -92,6 +92,39 @@ Copy-Item "data\backups\gitshield_pre_upgrade_<stamp>.db" "data\gitshield.db"
 Because migrations are additive-only (§4), old code generally still reads
 a DB migrated by new code — but the backup is the guaranteed undo.
 
+## 3b. Self-update from a repo zip (in-app, Super Admin)
+
+For machines without git access (or when you prefer the zip flow),
+**Super Admin → Settings → Updates**:
+
+1. **Upload** a GitHub repo zip (Code → Download ZIP). The engine stages it
+   safely — zip-slip/path-escape members rejected, symlinks skipped, size
+   and file-count caps, non-GitShield zips refused (marker check).
+2. **File-by-file diff preview**: CHANGED / ADDED / UNCHANGED /
+   DELETED-upstream / PROTECTED-skipped counts + file lists.
+   - `requirements.txt` changes are flagged (install is a separate step).
+   - Line-ending-aware: a CRLF Windows checkout vs an LF zip is NOT an update.
+3. **Apply** (requires typing the confirm word): automatic backups first —
+   database (sqlite backup API) + every file that will be overwritten —
+   then changed+added files are written. **Upstream deletions are reported
+   but NEVER applied.** Protected paths (`.env*`, `src/config.yaml`,
+   `data/**`, `git-shield/**`, `AGENTS.md`) are never touched.
+4. **Install dependencies** — separate explicit button (pip installs execute
+   code; never bundled into apply).
+5. **Restart server** — best-effort detached restart (validated paths; the
+   server refuses to restart into a dead state; `GITSHIELD_UPDATE_RESTART_DISABLED=1`
+   turns the button off entirely).
+6. **Rollback** — restores overwritten files from the backup and removes
+   files the update added. The running database is never overwritten in
+   place (additive migrations are backward compatible; DB backups are kept
+   in `data/backups/` for a stopped-server restore).
+
+Every action is RBAC-gated (Super Admin) and audited
+(`system_update_uploaded / _applied / _rolled_back / _deps / _restart`).
+APIs: `GET /api/system/update/status`, `POST /upload`, `/apply`,
+`/install-deps`, `/rollback`, `/restart`. Tests:
+`tests/integration/test_update_api.py` (round-trip on a throwaway tree).
+
 ## 4. Why nothing breaks: the compatibility guarantees
 
 Every guarantee below is enforced by code + tests, not policy:

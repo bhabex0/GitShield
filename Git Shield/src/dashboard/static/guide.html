@@ -402,6 +402,7 @@
       <li><a href="#darkweb-features">Dark Web Intelligence</a></li>
       <li><a href="#threat-map">Global Threat Map</a></li>
       <li><a href="#gsai">gsAI Assistant</a></li>
+      <li><a href="#deployment-safety">Deployment &amp; Update Safety</a></li>
       <li><a href="#api-reference">API Reference</a></li>
     </ul>
   </nav>
@@ -882,6 +883,49 @@
         <li>Platform answers come from a curated, version-controlled file — never invented on the fly</li>
         <li>Live answers come from your database via the same permissions as your role (a Viewer sees only Viewer data)</li>
         <li>gsAI informs and points you to the right workflow — it never silently executes actions (no unattended ticket creation, credential rotation, or report generation)</li>
+      </ul>
+    </section>
+
+    <section id="deployment-safety" class="guide-section">
+      <h2>Deployment &amp; Update Safety</h2>
+      <p><strong>The one principle:</strong> code travels through git; your state stays on this machine.
+      Upgrades only ever change code — never your data, secrets or configuration.</p>
+
+      <h3>What lives where</h3>
+      <table>
+        <thead><tr><th>What</th><th>Where</th><th>Travels via</th></tr></thead>
+        <tbody>
+          <tr><td>Code (modules, UI, scanner)</td><td>git repo</td><td>clone / pull / zip update</td></tr>
+          <tr><td>Secrets (<code>.env</code>)</td><td>machine-local, gitignored BY DESIGN</td><td>manual secure copy only</td></tr>
+          <tr><td>Instance config (<code>src/config.yaml</code>)</td><td>machine-local, gitignored (real identities)</td><td>manual secure copy only</td></tr>
+          <tr><td>All state (findings, indicators, scans, users)</td><td><code>data/gitshield.db</code></td><td>copy of <code>data/</code></td></tr>
+          <tr><td>Geo assets, backups, runtime settings</td><td><code>data/</code></td><td>comes with <code>data/</code></td></tr>
+        </tbody>
+      </table>
+
+      <h3>Self-update from a repo zip (Super Admin)</h3>
+      <p><strong>Super Admin → Settings → Updates tab:</strong> upload a GitHub repo zip
+      (Code → Download ZIP). The platform stages it safely (zip-slip, symlinks, size caps),
+      shows a <strong>file-by-file diff</strong> — changed / new / unchanged / deleted-upstream /
+      protected-skipped — then applies it only after you confirm. Automatic backups are taken
+      first (database + every overwritten file); <strong>Rollback</strong> restores the previous
+      code state; dependency installs are a separate explicit step; a restart button completes
+      the loop. Full runbook: <code>docs/11-deployment-and-upgrades.md</code>.</p>
+
+      <h3>The four never rules</h3>
+      <ul>
+        <li><strong>Never commit <code>.env</code> / <code>src/config.yaml</code></strong> — secrets and real identities (gitignored; verified absent from full git history).</li>
+        <li><strong>Never delete <code>data/</code></strong> — the only copy of findings, indicators, users and the audit trail.</li>
+        <li><strong>Never run old code on a migrated DB without the backup</strong> — rollback = previous code + restore backup.</li>
+        <li><strong>Never hand-edit the DB while the server runs</strong> — use <code>scripts/repair_db_schema.py</code> (backs up first).</li>
+      </ul>
+
+      <h3>Why upgrades don't break things</h3>
+      <ul>
+        <li><strong>Additive-only schema migrations</strong> — every change is <code>ADD COLUMN</code> / <code>CREATE TABLE IF NOT EXISTS</code>; never a DROP, never a changed column. Old rows are untouched.</li>
+        <li><strong>Protected paths in updates</strong> — <code>.env*</code>, <code>src/config.yaml</code>, <code>data/**</code>, <code>git-shield/**</code> are never overwritten or deleted by an update; upstream deletions are <em>reported, never applied</em>.</li>
+        <li><strong>Line-ending-aware diffs</strong> — a Windows CRLF checkout vs an LF zip is not an "update".</li>
+        <li><strong>Verify any machine</strong> — <code>scripts/deploy_check.py</code> reports READY / READY-with-degradations / NOT-READY (code, deps, secrets presence, config, DB integrity + drift, geo assets, live health).</li>
       </ul>
     </section>
 

@@ -528,6 +528,7 @@
         <div class="tabs" id="settingsTabs">
           <button class="tab active" data-settings-tab="platform">Platform</button>
           <button class="tab" data-settings-tab="integrations">Integrations</button>
+          <button class="tab" data-settings-tab="updates">Updates</button>
         </div>
         <div id="settingsPlatformTab">
           <div class="cards" id="settingsCards">
@@ -549,6 +550,44 @@
             <div class="cards" id="integrationsCards">
               <div class="empty">Loading integrations…</div>
             </div>
+          </div>
+        </div>
+        <div id="settingsUpdatesTab" hidden>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>System Update — zip upload</h3>
+              <span class="muted">Super Admin only · upload a GitHub repo zip · preview the file-by-file diff · apply with automatic backups · rollback anytime</span>
+              <div class="row-actions">
+                <button class="btn small" id="updateRefreshBtn" type="button">
+                  <svg class="icon" width="13" height="13"><use href="#i-refresh-cw"/></svg>
+                  Refresh
+                </button>
+              </div>
+            </div>
+            <div id="updateStatusBlock" class="meta"><div class="empty">Loading update status…</div></div>
+            <div class="form-grid" style="margin-top:12px">
+              <label>Repository zip (GitHub → Code → Download ZIP)
+                <input type="file" id="updateZipInput" accept=".zip,application/zip">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="btn primary tiny" id="updateUploadBtn" type="button">Upload &amp; preview diff</button>
+              <button class="btn tiny" id="updateApplyBtn" type="button" disabled>Apply update</button>
+              <button class="btn tiny" id="updateDepsBtn" type="button" hidden>Install dependencies</button>
+              <button class="btn tiny" id="updateRollbackBtn" type="button">Rollback last</button>
+              <button class="btn tiny" id="updateRestartBtn" type="button">Restart server</button>
+            </div>
+            <div id="updateDiffBlock"></div>
+            <div id="updateMsgBlock"></div>
+            <p class="muted" style="margin-top:10px">
+              <strong>Your own state is always protected</strong> — <code>.env</code>,
+              <code>src/config.yaml</code>, <code>data/**</code> and the nested
+              <code>git-shield/</code> tree are never overwritten or deleted.
+              Upstream deletions are <em>reported, never applied</em>. The database is
+              backed up before every apply; rollback restores overwritten files and
+              removes files the update added. Dependency installs are a separate,
+              explicit step.
+            </p>
           </div>
         </div>
       </section>

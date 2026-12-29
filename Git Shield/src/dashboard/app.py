@@ -7868,6 +7868,12 @@ from .intel_exports import router as intel_exports_router  # noqa: E402
 
 app.include_router(intel_exports_router)
 
+# Zip-upload self-update (2026-12-30): super-admin-only staged update with
+# file-by-file diff, protected-path guarantees, automatic backups, rollback.
+from .update_api import router as update_router  # noqa: E402
+
+app.include_router(update_router)
+
 _THREAT_SYNC_INTERVAL_HOURS = float(os.getenv("THREAT_FEED_SYNC_HOURS", "6"))
 
 

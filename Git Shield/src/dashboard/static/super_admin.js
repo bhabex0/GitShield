@@ -1801,7 +1801,203 @@
     });
     if (el('settingsPlatformTab')) el('settingsPlatformTab').hidden = tab !== 'platform';
     if (el('settingsIntegrationsTab')) el('settingsIntegrationsTab').hidden = tab !== 'integrations';
+    if (el('settingsUpdatesTab')) el('settingsUpdatesTab').hidden = tab !== 'updates';
     if (tab === 'integrations') loadIntegrations();
+    if (tab === 'updates') loadUpdateStatus();
+  }
+
+  /* ----------------------------------------------------------- updates
+     Zip-upload self-update (super admin only). Staged diff -> apply with
+     automatic backups -> rollback. Protected paths (.env, config.yaml,
+     data/) are never touched; deletions are report-only. */
+  var updateStaging = null;
+  var updateLastDiff = null;
+
+  function updateMsg(text, isError) {
+    var box = el('updateMsgBlock');
+    if (box) {
+      box.innerHTML = text
+        ? '<div class="empty" style="color:' + (isError ? '#f87171' : 'inherit') + '">' + escapeHtml(text) + '</div>'
+        : '';
+    }
+  }
+
+  function loadUpdateStatus() {
+    return api('/api/system/update/status')
+      .then(function (s) {
+        var block = el('updateStatusBlock');
+        if (!block) return;
+        var last = s.last_update;
+        var html =
+          '<span>running code: <b>' + escapeHtml(s.commit || 'unknown') + '</b>' +
+          (s.branch ? ' (' + escapeHtml(s.branch) + ')' : '') +
+          (s.dirty_files >= 0 ? ' · ' + s.dirty_files + ' local change(s)' : '') + '</span>' +
+          '<span>last update: ' + (last ? escapeHtml(String(last.applied_at || '?')) +
+            ' · ' + escapeHtml(String(last.applied_files != null ? last.applied_files : '?')) + ' file(s)' : 'none yet') + '</span>' +
+          '<span>rollback points: ' + ((s.code_backups || []).length) + '</span>' +
+          '<span>db backups kept: ' + ((s.db_backups || []).length) + '</span>' +
+          (s.restart_disabled ? '<span style="color:#eab308">restart disabled on this deployment</span>' : '');
+        block.innerHTML = html;
+        var applyBtn = el('updateApplyBtn');
+        if (applyBtn) applyBtn.disabled = !updateStaging;
+        var depsBtn = el('updateDepsBtn');
+        if (depsBtn) depsBtn.hidden = !(updateLastDiff && updateLastDiff.requirements_changed);
+      })
+      .catch(function (err) {
+        var block = el('updateStatusBlock');
+        if (block) block.innerHTML = '<div class="empty">Update status unavailable (' + escapeHtml(err.message) + ') — Super Admin role required.</div>';
+      });
+  }
+
+  function renderUpdateDiff(diff) {
+    var box = el('updateDiffBlock');
+    if (!box) return;
+    var c = diff.counts || {};
+    function list(files, cap) {
+      var shown = (files || []).slice(0, cap || 60);
+      if (!shown.length) return '<span class="muted">none</span>';
+      var more = (files || []).length > shown.length
+        ? '<div class="muted">…and ' + ((files || []).length - shown.length) + ' more</div>' : '';
+      return shown.map(function (f) { return '<code>' + escapeHtml(f) + '</code>'; }).join('<br>') + more;
+    }
+    box.innerHTML =
+      '<div class="meta" style="margin-top:12px">' +
+        '<span><b style="color:#eab308">' + (c.changed || 0) + '</b> changed</span>' +
+        '<span><b style="color:#4ade80">' + (c.added || 0) + '</b> new</span>' +
+        '<span><b>' + (c.unchanged || 0) + '</b> unchanged</span>' +
+        '<span><b style="color:#f87171">' + (c.deleted_reported || 0) + '</b> deleted upstream (REPORT-ONLY, never removed)</span>' +
+        '<span><b style="color:#22d3ee">' + (c.skipped_protected || 0) + '</b> protected &amp; skipped</span>' +
+        (c.skipped_unsafe ? '<span style="color:#f87171">' + c.skipped_unsafe + ' unsafe/rejected</span>' : '') +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;max-height:280px;overflow:auto">' +
+        '<div><h4 style="font-size:12px">Changed files</h4>' + list(diff.changed) + '</div>' +
+        '<div><h4 style="font-size:12px">New files</h4>' + list(diff.added) + '</div>' +
+        '<div><h4 style="font-size:12px">Deleted upstream (kept on disk)</h4>' + list(diff.deleted_reported) + '</div>' +
+        '<div><h4 style="font-size:12px">Protected / skipped</h4>' + list(diff.skipped_protected_list, 20) + '</div>' +
+      '</div>' +
+      (diff.requirements_changed
+        ? '<div class="empty" style="color:#eab308;margin-top:8px">requirements.txt CHANGED — after applying, run "Install dependencies" as a separate explicit step.</div>'
+        : '') +
+      '<div class="tf-note" style="margin-top:6px">' + escapeHtml((diff.policy || {}).deleted_files || '') + '</div>';
+    var applyBtn = el('updateApplyBtn');
+    if (applyBtn) applyBtn.disabled = !((c.changed || 0) + (c.added || 0) > 0);
+  }
+
+  function uploadUpdate() {
+    var input = el('updateZipInput');
+    var btn = el('updateUploadBtn');
+    if (!input || !input.files || !input.files.length) {
+      updateMsg('Choose the repo zip first (GitHub → Code → Download ZIP).', true);
+      return;
+    }
+    var form = new FormData();
+    form.append('file', input.files[0]);
+    if (btn) { btn.disabled = true; btn.textContent = 'Uploading & diffing…'; }
+    updateMsg('Uploading and building the file-by-file diff…');
+    fetch('/api/system/update/upload', { method: 'POST', body: form })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (p) {
+          if (!r.ok) {
+            var err = new Error(p.detail || ('HTTP ' + r.status));
+            err.status = r.status;
+            throw err;
+          }
+          return p;
+        });
+      })
+      .then(function (diff) {
+        updateStaging = diff.staging_id;
+        updateLastDiff = diff;
+        renderUpdateDiff(diff);
+        updateMsg('Diff ready: ' + diff.counts.changed + ' changed, ' + diff.counts.added +
+          ' new, ' + diff.counts.deleted_reported + ' deleted upstream (report-only). ' +
+          'Review, then press "Apply update" (backups are automatic).');
+        loadUpdateStatus();
+      })
+      .catch(function (err) {
+        updateStaging = null;
+        updateLastDiff = null;
+        updateMsg('Upload failed: ' + err.message, true);
+      })
+      .finally(function () {
+        if (btn) { btn.disabled = false; btn.textContent = 'Upload & preview diff'; }
+      });
+  }
+
+  function applyUpdate() {
+    if (!updateStaging) { updateMsg('Upload and preview a zip first.', true); return; }
+    var ok = window.confirm('Apply this update?\n\n' + updateLastDiff.counts.changed +
+      ' changed + ' + updateLastDiff.counts.added + ' new files will be written.\n' +
+      'Automatic backups (database + every overwritten file) are taken first.\n' +
+      'Nothing is deleted. A restart is required afterwards.');
+    if (!ok) return;
+    updateMsg('Applying…');
+    api('/api/system/update/apply', {
+      method: 'POST',
+      body: { staging_id: updateStaging, confirm: 'APPLY' }
+    }).then(function (res) {
+      updateMsg('Applied ' + res.applied_files + ' file(s). Backup: ' +
+        (res.backup_dir || '?') + (res.db_backup ? ' + db backup ' + res.db_backup : '') +
+        '. RESTART REQUIRED to run the new code.' +
+        (res.deps_install_required ? ' requirements.txt changed — press "Install dependencies".' : '') +
+        (res.errors && res.errors.length ? ' Errors: ' + res.errors.join('; ') : ''));
+      updateStaging = null;
+      updateLastDiff = null;
+      el('updateDiffBlock') && (el('updateDiffBlock').innerHTML = '');
+      loadUpdateStatus();
+    }).catch(function (err) {
+      updateMsg('Apply failed: ' + err.message, true);
+    });
+  }
+
+  function installDeps() {
+    updateMsg('Installing dependencies (pip)… this can take a minute.');
+    api('/api/system/update/install-deps', { method: 'POST', body: {} })
+      .then(function (res) {
+        updateMsg('pip ' + (res.status === 'ok' ? 'succeeded' : 'FAILED (code ' +
+          res.returncode + ')') + (res.output_tail ? ' — tail: ' + res.output_tail.slice(-600) : ''),
+          res.status !== 'ok');
+      })
+      .catch(function (err) { updateMsg('Install failed: ' + err.message, true); });
+  }
+
+  function rollbackUpdate() {
+    var ok = window.confirm('Roll back the last code update?\n\n' +
+      'Overwritten files are restored from the backup; files the update ADDED are removed. ' +
+      'Your database is never touched. A restart is required afterwards.');
+    if (!ok) return;
+    api('/api/system/update/rollback', { method: 'POST', body: {} })
+      .then(function (res) {
+        updateMsg('Rolled back: ' + res.restored_files + ' file(s) restored, ' +
+          res.removed_added_files.length + ' added file(s) removed. ' +
+          'Database untouched. RESTART REQUIRED.');
+        loadUpdateStatus();
+      })
+      .catch(function (err) { updateMsg('Rollback failed: ' + err.message, true); });
+  }
+
+  function restartServer() {
+    var ok = window.confirm('Restart the server now?\n\n' +
+      'The process restarts in ~3 seconds (new code takes effect). ' +
+      'Reload this page once it answers again.');
+    if (!ok) return;
+    api('/api/system/update/restart', { method: 'POST', body: {} })
+      .then(function (res) {
+        updateMsg((res.note || 'Restarting…') + ' The page will stop answering briefly.');
+        var attempts = 0;
+        var poll = setInterval(function () {
+          attempts += 1;
+          fetch('/api/health').then(function (r) {
+            if (r.ok) {
+              clearInterval(poll);
+              updateMsg('Server is back up. Reloading…');
+              setTimeout(function () { window.location.reload(); }, 800);
+            }
+          }).catch(function () { /* still down */ });
+          if (attempts > 30) { clearInterval(poll); updateMsg('Server did not answer within 60s — check the machine / start it manually.', true); }
+        }, 2000);
+      })
+      .catch(function (err) { updateMsg('Restart failed: ' + err.message, true); });
   }
 
   function switchFeatureTab(tab) {
@@ -1998,6 +2194,19 @@
     if (ig) ig.onclick = loadIntegrations;
     var cc = el('refreshCrosscheckBtn');
     if (cc) cc.onclick = loadCrosscheck;
+    // Updates tab (zip-upload self-update, super admin only)
+    var ur = el('updateRefreshBtn');
+    if (ur) ur.onclick = loadUpdateStatus;
+    var uu = el('updateUploadBtn');
+    if (uu) uu.onclick = uploadUpdate;
+    var ua = el('updateApplyBtn');
+    if (ua) ua.onclick = applyUpdate;
+    var ud = el('updateDepsBtn');
+    if (ud) ud.onclick = installDeps;
+    var ubs = el('updateRollbackBtn');
+    if (ubs) ubs.onclick = rollbackUpdate;
+    var urn = el('updateRestartBtn');
+    if (urn) urn.onclick = restartServer;
   }
 
   // Render gateway URL cells from the live origin (never hardcode host/port).
