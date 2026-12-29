@@ -129,12 +129,27 @@
 
   <h2><span class="ico">🛡</span>Defense layers (already active)</h2>
   <ol>
-    <li><strong><code>.gitignore</code></strong> — <code>*.env</code>, <code>data/</code>, <code>.venv/</code>, caches</li>
+    <li><strong><code>.gitignore</code></strong> — <code>*.env</code>, <code>data/</code>, <code>.venv/</code>, caches (verified: no <code>.env</code> ever committed — full git-history scan clean)</li>
     <li><strong>Pre-commit secret scanning</strong> — secret hooks run before every commit</li>
     <li><strong>CI secret gate</strong> — GitHub Actions runs <strong>Gitleaks</strong> on every push/PR (<code>secret-scan</code> job)</li>
     <li><strong>GitHub push protection</strong> — enabled on the repository; secret-shaped pushes are blocked server-side</li>
     <li><strong>Data minimisation</strong> — leaked-secret findings store redacted evidence + SHA-256 digests, never raw secrets</li>
+    <li><strong>Two-tier rate limiting</strong> — strict bucket on credential endpoints (brute-force defense), generous bucket for dashboard polling</li>
+    <li><strong>Alert suppression</strong> — fingerprint dedup, severity floor, per-window rate limit, circuit breaker, quiet hours</li>
+    <li><strong>Deployment checker</strong> — <code>scripts/deploy_check.py</code> verifies any machine (secret key NAMES only — values never printed)</li>
   </ol>
+
+  <h2><span class="ico">📦</span>Self-update security (zip uploads, added 2026-12-30)</h2>
+  <p>The Settings → Updates engine is a privileged surface by nature (it writes code). Hardening, all enforced in code + 13 tests:</p>
+  <ul>
+    <li><strong>Super Admin only</strong> on every endpoint; every action audited</li>
+    <li><strong>Protected paths never touched</strong>: <code>.env*</code>, <code>src/config.yaml</code>, <code>data/**</code>, <code>git-shield/**</code> — an update can never overwrite secrets, instance config or state</li>
+    <li><strong>Deletions are report-only</strong> — an update never removes files</li>
+    <li><strong>Zip defenses</strong>: size caps, path-escape (zip-slip) rejection, symlink members skipped, non-GitShield zips refused, ambiguous roots refused</li>
+    <li><strong>Automatic backups before apply</strong>: database + every overwritten file; rollback restores them</li>
+    <li><strong>Dependency installs are a separate explicit action</strong> (pip executes code — never bundled)</li>
+    <li><strong>Restart refuses dead states</strong>: validated paths before the process is replaced; can be disabled entirely</li>
+  </ul>
 
   <h2><span class="ico">🚨</span>If a secret IS ever exposed — emergency procedure</h2>
   <p><strong>Assume it is compromised — act in this order:</strong></p>

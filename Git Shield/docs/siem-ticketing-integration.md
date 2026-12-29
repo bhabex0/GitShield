@@ -14,6 +14,22 @@ findings into existing security operations workflows.
 | Elastic | Elastic Common Schema (ECS) JSON | Webhook | `SIEM_ENDPOINT`, `SIEM_TYPE=elastic_ecs` |
 | Generic | JSON | Webhook | `SIEM_ENDPOINT`, `SIEM_TYPE=generic` |
 
+## Threat-Intel Integration Layer (added 2026-12-29)
+
+The unified indicator store (synced real feeds + user imports) has its
+own SIEM/SOAR surface — `src/dashboard/intel_exports.py`, full details in
+`docs/10-threat-intel-feeds.md`:
+
+| Capability | Endpoint | Notes |
+|---|---|---|
+| Export | `GET /api/threat-feed/export?format=misp\|stix\|csv\|json\|elastic` | MISP event JSON, STIX 2.1 bundle, round-trip CSV, full-fidelity JSON, **Elasticsearch `_bulk` NDJSON** (monthly index `gitshield-indicators-YYYY.MM`, ECS-ish fields: `ip`, `domain`, `url`, `file.hash.*`, `as.number`, `geo.location`, `labels`) |
+| SIEM/SOAR push | `POST /api/threat-feed/export/push` (analyst+) | Batch push to `SIEM_WEBHOOK_URL` / `SOAR_WEBHOOK_URL`; audited; unconfigured target → honest 400 with setup guidance; delivery failures report the real HTTP status |
+| Enrichment | `GET /api/threat-feed/enrich?value=` | Reputation + live city/country + ASN + related findings/actors — the primitive SOAR playbooks call |
+| Hunt pivot | `GET /api/threat-feed/hunt?q=` | One query across indicators, findings, actors, campaigns |
+
+Findings continue to flow through the scan-path SIEM integration above
+(`SIEM_ENDPOINT`/`SIEM_TYPE`) and ticketing (Jira/ServiceNow) unchanged.
+
 ## Supported Ticketing Systems
 
 | System | API | Severity Threshold | Config Env Vars |

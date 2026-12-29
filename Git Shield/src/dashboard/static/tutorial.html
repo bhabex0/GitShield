@@ -253,9 +253,10 @@
     <a class="toc-link" href="#protect"><span class="toc-num">07</span>Protecting Data from Attackers</a>
     <a class="toc-link" href="#dashboards"><span class="toc-num">08</span>Dashboards: Who Uses What</a>
     <a class="toc-link" href="#technical"><span class="toc-num">09</span>Technical Architecture</a>
-    <a class="toc-link" href="#glossary"><span class="toc-num">10</span>Plain-Language Glossary</a>
-    <a class="toc-link" href="#faq"><span class="toc-num">11</span>FAQ</a>
-    <a class="toc-link" href="#next"><span class="toc-num">12</span>Next Steps &amp; Links</a>
+    <a class="toc-link" href="#intel-geo-updates"><span class="toc-num">10</span>Threat Intel, Geo &amp; Self-Update</a>
+    <a class="toc-link" href="#glossary"><span class="toc-num">11</span>Plain-Language Glossary</a>
+    <a class="toc-link" href="#faq"><span class="toc-num">12</span>FAQ</a>
+    <a class="toc-link" href="#next"><span class="toc-num">13</span>Next Steps &amp; Links</a>
   </nav>
 
   <!-- ================= MAIN ================= -->
@@ -718,9 +719,50 @@ docs/           architecture, roadmap, runbook, dark-web policy</code></pre>
       </ul>
     </section>
 
-    <!-- ============ 10 GLOSSARY ============ -->
+    <!-- ============ 10 THREAT INTEL, GEO & SELF-UPDATE ============ -->
+    <section class="block" id="intel-geo-updates">
+      <h2><span class="sec-num">10</span>Threat Intel, Geolocation &amp; Self-Update</h2>
+      <p class="sec-lede">Added 2026-12-29/30: the platform now syncs real world threat intelligence, maps it with city-level locations, and can update itself from a zip — all under one honesty rule: real data only, never simulated.</p>
+
+      <h3>Threat feeds that sync themselves</h3>
+      <p>A background daemon syncs five public, legal threat feeds at startup and every 6 hours into one indicator store:</p>
+      <ul>
+        <li><strong>Spamhaus DROP</strong> — malicious network blocks (no key needed)</li>
+        <li><strong>blocklist.de</strong> — live attack-source IPs (no key needed)</li>
+        <li><strong>abuse.ch Feodo C2</strong> — botnet command servers + malware family (no key)</li>
+        <li><strong>abuse.ch ThreatFox + URLhaus</strong> — IPs, domains, URLs, file hashes + malware families (free key from auth.abuse.ch; without it they say "NO KEY" honestly and skip)</li>
+      </ul>
+      <p>Every indicator keeps its source, first/last seen, malware family and tags. The Threat Feeds card on the map shows the live status of every feed — nothing is ever faked to fill a gap.</p>
+
+      <h3>City-level geolocation (no license key needed)</h3>
+      <p>GitShield builds its own geolocation database from the free GeoLite2 CSV files (millions of network blocks → city, country, coordinates) and adds the owning network (ASN) from GeoLite2-ASN. Rule: coordinates come from a real database or nowhere — never estimated. MaxMind .mmdb files work too.</p>
+
+      <h3>The monitor map ties it together</h3>
+      <ul>
+        <li><strong>Zoom &amp; pan</strong> (scroll, drag, +/− buttons) — real coordinates, real geography</li>
+        <li><strong>Pins</strong>: C2 servers (pulsing red), malicious IPs (amber), netblocks (blue), actors (diamonds), your monitored accounts (teal, at their self-declared profile location)</li>
+        <li><strong>Click anything</strong> → the full real record: value, source feed, malware, tags, city/ASN, correlations with your findings</li>
+        <li><strong>⌕ Hunt</strong> — one query across indicators, findings, actors, campaigns</li>
+        <li><strong>⛨ Indicators / ⚑ Findings browsers</strong> — searchable tables of everything</li>
+        <li><strong>⇩ Export</strong> — MISP, STIX 2.1, CSV, Elasticsearch bulk, JSON</li>
+        <li><strong>◈ SocRadar</strong> — attack surface, digital risk (typosquats), vulnerability intel (CISA KEV/NVD), hunting rules</li>
+      </ul>
+
+      <h3>Updating GitShield from a zip (Super Admin)</h3>
+      <p>Settings → Updates: upload a GitHub repo zip → the platform stages it safely and shows a <strong>file-by-file diff</strong> → you confirm → <strong>automatic backups</strong> (database + every overwritten file) → changed files are written. Your <code>.env</code>, <code>config.yaml</code> and <code>data/</code> are <strong>never touched</strong>; upstream deletions are reported but never applied; <strong>Rollback</strong> restores the previous state anytime. Dependency installs and the server restart are separate, explicit steps.</p>
+
+      <h3>Automation that self-heals</h3>
+      <ul>
+        <li><strong>Scan scheduler</strong>: scans run automatically every 6 hours (config: <code>scan_interval_hours</code>)</li>
+        <li><strong>Phantom-safe</strong>: if a scan worker dies (crash/restart), the next trigger detects the dead process, closes the record honestly, and starts fresh — no manual cleanup</li>
+        <li><strong>Deployment checker</strong>: <code>scripts/deploy_check.py</code> tells you READY / NOT-READY for any machine in one command</li>
+      </ul>
+      <div class="callout good"><b>Honesty contract</b>Full details: docs/10-threat-intel-feeds.md (feeds, geo, integrations) and docs/11-deployment-and-upgrades.md (migration, upgrades, zip self-update).</div>
+    </section>
+
+    <!-- ============ 11 GLOSSARY ============ -->
     <section class="block" id="glossary">
-      <h2><span class="sec-num">10</span>Plain-Language Glossary</h2>
+      <h2><span class="sec-num">11</span>Plain-Language Glossary</h2>
       <p class="sec-lede">Every term this guide uses — explained without jargon.</p>
       <table>
         <tr><th>Term</th><th>What it means</th></tr>
@@ -752,7 +794,7 @@ docs/           architecture, roadmap, runbook, dark-web policy</code></pre>
 
     <!-- ============ 11 FAQ ============ -->
     <section class="block" id="faq">
-      <h2><span class="sec-num">11</span>Frequently Asked Questions</h2>
+      <h2><span class="sec-num">12</span>Frequently Asked Questions</h2>
 
       <h3>Can GitShield see private repositories or unapproved accounts?</h3>
       <div class="plain"><span class="tag">Answer</span><p><strong>No.</strong> Only the <em>public</em> repositories of accounts that were <em>explicitly approved</em> for monitoring. There is no background discovery of other people's accounts — approval is deliberate, recorded, and reversible at any time (offboarding).</p></div>
@@ -781,7 +823,7 @@ docs/           architecture, roadmap, runbook, dark-web policy</code></pre>
 
     <!-- ============ 12 NEXT ============ -->
     <section class="block" id="next">
-      <h2><span class="sec-num">12</span>Next Steps &amp; Links</h2>
+      <h2><span class="sec-num">13</span>Next Steps &amp; Links</h2>
       <div class="grid c2">
         <div class="card"><span class="ico">🎬</span><h4>Video walkthrough</h4><p><a href="/gsai-demo">/gsai-demo</a> — 10-scene animated tutorial with step-by-step sequences (and its own printable PDF).</p></div>
         <div class="card"><span class="ico">🧭</span><h4>Installation guide</h4><p><a href="/installation-guide">/installation-guide</a> — the detailed install reference for your IT team.</p></div>

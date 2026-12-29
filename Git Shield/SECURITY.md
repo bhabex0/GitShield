@@ -70,11 +70,37 @@ spoofed headers from everyone else). HA/replication path:
 
 ## Defense layers (already active)
 
-1. **`.gitignore`** — `*.env`, `data/`, `.venv/`, caches
+1. **`.gitignore`** — `*.env`, `data/`, `.venv/`, caches (verified: no `.env`
+   ever committed — full git-history scan clean, 2026-12-29)
 2. **Pre-commit secret scanning** — `.pre-commit-config.yaml` (secret hooks run before every commit)
 3. **CI secret gate** — GitHub Actions runs **Gitleaks** on every push/PR (`.github/workflows/ci.yml`, `secret-scan` job)
 4. **GitHub push protection** — enabled on the repository; secret-shaped pushes are blocked server-side
 5. **Data minimisation** — leaked-secret findings store redacted evidence + SHA-256 digests, never raw secrets
+6. **Two-tier rate limiting** — strict bucket on credential endpoints (brute-force defense), generous bucket for dashboard polling (2026-12-29)
+7. **Alert suppression** — fingerprint dedup, severity floor, per-window rate limit, circuit breaker, quiet hours (inbox-flood defense)
+8. **Deployment checker** — `scripts/deploy_check.py` verifies any machine before/after deploys (secrets presence by NAME only — values are never printed)
+
+## Self-update security (zip uploads, added 2026-12-30)
+
+The Settings → Updates engine is a privileged surface by nature (it writes
+code). Hardening, all enforced in `src/dashboard/update_api.py` + 13 tests:
+
+- **Super Admin only** on every endpoint; every action audited
+  (`system_update_uploaded/_applied/_rolled_back/_deps/_restart`)
+- **Protected paths never touched**: `.env*`, `src/config.yaml`, `data/**`,
+  `git-shield/**`, `AGENTS.md` — an update can never overwrite secrets,
+  instance config or state
+- **Deletions are report-only** — an update never removes files
+- **Zip defenses**: size caps (upload 200 MB / extract 500 MB / 20k files),
+  path-escape (zip-slip) rejection, symlink members skipped, non-GitShield
+  zips refused (marker check), ambiguous roots refused
+- **Automatic backups before apply**: database (sqlite backup API) + every
+  overwritten file; rollback restores them
+- **Dependency installs are a separate explicit action** (pip executes
+  code — never bundled into apply)
+- **Restart refuses dead states**: validated executable/cwd before the
+  helper kills the process; `GITSHIELD_UPDATE_RESTART_DISABLED=1` opts out
+- **Line-ending-aware diffs** — CRLF/LF noise never masks a real change
 
 ## If a secret IS ever exposed (emergency procedure)
 

@@ -42,12 +42,29 @@ flowchart LR
 
 ## Built-in External Threat Intelligence (operational)
 
-GitShield ships a server-side external-intel pipeline (`src/dashboard/threat_feed.py`, exposed at `GET /api/threat-feed/external`) that consumes **public, legal, no-auth** threat feeds and powers the Global Threat Map's Live Attack & Incident Feed (`/threat-map`, also served at `monitor.localhost:8080`):
+GitShield ships TWO layers of real external intel (full details: `docs/10-threat-intel-feeds.md`):
+
+**1. Live feed panel** (`src/dashboard/threat_feed.py`, `GET /api/threat-feed/external`) powers the Global Threat Map's Live Attack & Incident Feed (`/threat-map`, also `monitor.localhost:8080`):
 
 | Source | URL | What it provides | Cache TTL |
 |---|---|---|---|
 | CISA KEV | `cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` | Catalog of Known Exploited Vulnerabilities (actively exploited CVEs, ransomware-use flag) | 6 h |
 | abuse.ch Feodo Tracker | `feodotracker.abuse.ch/downloads/ipblocklist.csv` | Live botnet C2 IP blocklist (malware family, online/offline, last-seen) | 15 min |
+
+**2. Unified sync engine** (`src/scanner/threat_feed_sync.py`, daemon at startup + every 6h) stores indicators in the `iocs` table consumed by the map's indicator layer, browsers, detail records, exports (MISP/STIX/CSV/Elastic), hunt pivots and enrichment:
+
+| Feed | Key needed | Content |
+|---|---|---|
+| Spamhaus DROP | no | malicious CIDR blocks (daily) |
+| blocklist.de | no | live brute-force attack-source IPs |
+| abuse.ch Feodo C2 | no | C2 IPs + malware family + status |
+| abuse.ch ThreatFox | free `ABUSE_CH_API_KEY` | ip:port, domains, URLs, hashes + malware families |
+| abuse.ch URLhaus | free `ABUSE_CH_API_KEY` | malicious URLs + threat labels |
+
+Plus city-level geolocation (self-hosted GeoLite2 DB or .mmdb + ASN) and
+user MISP/STIX/CSV imports (dual-written into the same store). Rejected:
+abuse.ch SSL Blacklist (deprecated/frozen 2025 — stale-as-live would
+violate the honesty contract).
 
 Design rules (honesty contract):
 - **Real data only.** No simulated attacks or invented events anywhere in the product — if a feed is down, the UI says so (`STATUS` entry, `unavailable` status) and retries.

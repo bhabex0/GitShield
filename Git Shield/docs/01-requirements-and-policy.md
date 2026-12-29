@@ -46,13 +46,27 @@ Rule governance:
 
 ## Step 5 - Tech Preferences
 MVP defaults (configurable):
-- Python scanner, SQLite, cron/Task Scheduler, SMTP/Slack webhook, FastAPI dashboard stub.
+- Python scanner, SQLite, SMTP/Slack webhook, FastAPI dashboard.
+- **Scheduling (implemented 2026-12-29):** built-in server daemons honor
+  `monitoring.scan_interval_hours` (scan scheduler) and
+  `THREAT_FEED_SYNC_HOURS` (threat-feed sync); cron/Task Scheduler/CronJob
+  remain supported alternatives.
+- **Self-update (implemented 2026-12-30):** Super Admin can upload a repo
+  zip in Settings → Updates — staged file-by-file diff, protected paths
+  never touched, automatic backups, rollback. See docs/11.
 - Production: PostgreSQL, queue/worker, GitHub App, Vault, SSO/RBAC, SIEM/SOAR.
 
 ## Step 6 - Dark Web Monitoring
 - Use approved threat-intelligence providers; do not perform unauthorized access to illicit services.
+- **Implemented (2026-12-29):** public, legal, no-scraping feeds sync
+  automatically — abuse.ch ThreatFox/URLhaus/Feodo (free API key),
+  Spamhaus DROP, blocklist.de, CISA KEV — into the unified indicator
+  store (`iocs`) with per-feed honest status. User MISP/STIX/CSV imports
+  dual-write into the same store. Details: docs/10-threat-intel-feeds.md.
 - Correlate provider alerts with internal findings using approved indicators/hashes.
 - Legal/compliance review required before enabling.
+- Deprecated sources are rejected (e.g. abuse.ch SSL Blacklist — frozen
+  since 2025-01: stale data presented as "live" would violate policy).
 
 ## Step 7 - Compliance & Legal
 - Data minimization: collect only what is needed for security investigation.

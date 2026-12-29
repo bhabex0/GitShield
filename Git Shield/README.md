@@ -31,26 +31,34 @@ GitShield monitors public GitHub usernames for data leakage, detecting customer 
 - **Security campaigns** for coordinated response.
 
 ### Threat intel, governance & compliance
-- **Global Threat Map** (`/threat-map`, also served at `monitor.localhost:8080`): real-intelligence-only operations view. Plots real tracked actor origins, and streams a **Live Attack & Incident Feed** from REAL sources — CISA KEV (catalog of known exploited vulnerabilities, 6h cache) and abuse.ch Feodo Tracker (live botnet C2 IP blocklist, 15min cache) — plus internal findings, scans, dark-web alerts, and incident campaigns. Every entry is source-tagged (`CISA KEV` / `C2` / `GITSHIELD` / `DARK WEB` / `INCIDENT`). Nothing is ever simulated: unavailable feeds are reported honestly with retry status, and absent data shows import guidance instead of invented events.
+- **Global Threat Map** (`/threat-map`, also `monitor.localhost:8080`): real-intelligence-only operations center. **Zoom/pan** world map (wheel + drag + buttons) plotting: real tracked-actor origins (click → full dossier), **16,000+ synced threat indicators** at **city-level precision** (C2 servers pulse red, malicious IPs amber, netblocks blue — click → full record with source/malware/tags/geo/ASN + finding correlations), and monitored-account pins (self-declared GitHub profile location, geocoded — click → that account's findings). Live Attack & Incident Feed streams CISA KEV + Feodo C2 + real internal events. **Nothing is ever simulated**; absent data shows honest empty states.
+- **Threat-feed auto-sync** (daemon, startup + every 6h): Spamhaus DROP (malicious CIDRs), blocklist.de (attack IPs), abuse.ch Feodo C2, **ThreatFox + URLhaus** (free `ABUSE_CH_API_KEY` → IPs, domains, URLs, hashes + malware families) → unified `iocs` store with dedup, source tags, and honest per-feed status. User MISP/STIX/CSV imports dual-write into the same store.
+- **City-level geolocation, no key required**: self-hosted GeoLite2 DB (`geo_own_db`, built from local CSVs — 3.6M IPv4 + 2M IPv6 blocks) + GeoLite2-ASN enrichment; MaxMind .mmdb supported too. Coordinates are never estimated.
+- **SocRadar console** (Super Admin/Settings + monitor): Attack Surface Management (domains/assets/discovery), Digital Risk Protection (brands/typosquat detection), Vulnerability Intel (CISA KEV sync + NVD enrichment), Threat Hunting (rules + runs over your findings).
+- **⌕ Hunt pivots** (indicators + findings + actors + campaigns in one query), **⛨ indicator browser**, **⚑ findings browser**, **⇩ exports** — all on the map.
 - **Dark web monitoring/correlation** using approved/open-source threat intel inputs (MISP/CSV/STIX) and hash correlation.
 - **NHI (Non-Human Identity) governance** for machine credentials (API keys/tokens/service accounts) with ownership/rotation context.
 - **Compliance reporting**: GDPR, SOC2 Type II, HIPAA report generation/evidence packages.
-- **Audit logging** (append-only audit trail for actions/events).
+- **Audit logging** (append-only audit trail + hash-chained evidence ledger).
 - **RBAC dashboard** (Viewer/Analyst/Admin/Super Admin + API roles) with token-based auth; development demo mode supported.
-- **gsAI assistant** (every dashboard): instant platform-knowledge answers (54-topic built-in knowledge base — architecture, code, detection, integrations, config, deployment) plus live-data Q&A (findings, severity counts, recent leaks, scan stats) against your real database. Suggestion chips, `Ctrl+Shift+A` toggle, shield-and-sparkle brand mark.
+- **gsAI assistant** (every dashboard): instant platform-knowledge answers (built-in knowledge base — architecture, code, detection, integrations, config, deployment, feeds, updates) plus live-data Q&A against your real database. `Ctrl+Shift+A` toggle.
 
 ### Integrations & exports
-- **SIEM integration** (generic webhook/SIEM endpoint).
-- **Ticketing/integrations**: Jira and ServiceNow (native API ticket creation when configured, webhook/test flows) plus Slack/Teams/email/webhooks.
+- **SIEM integration** (Splunk HEC / Sentinel CEF / Elastic ECS / generic webhook via `SIEM_ENDPOINT`+`SIEM_TYPE`).
+- **Threat-intel integration layer**: exports in **MISP event JSON, STIX 2.1, round-trip CSV, JSON, Elasticsearch `_bulk` NDJSON**; **SIEM/SOAR webhook push** (`SIEM_WEBHOOK_URL`/`SOAR_WEBHOOK_URL`, audited); enrichment + hunt APIs for SOAR playbooks.
+- **Ticketing/integrations**: Jira and ServiceNow (native API ticket creation when configured) plus Slack/Teams/email/webhooks.
 - **Webhook support** for inbound/outbound workflows.
-- **Exports**: JSON, CSV, and SARIF.
-- **CI/CD integration** support; pre-commit/push protection workflow support for preventing leaks before publish.
+- **Exports**: JSON, CSV, SARIF (+ the intel exports above).
+- **CI/CD integration** support; pre-commit/push protection workflow support.
 
 ### Platform, deployment & access
 - **Dashboard UI** (FastAPI + web dashboard) for monitoring, triage, rules, users, integrations, and operations.
 - **Self-hosted / open source (MIT)**, zero licensing cost.
+- **Automation daemons**: scan scheduler (honors `scan_interval_hours`, default 6h) + feed sync — both liveness-guarded and phantom-safe; scans self-heal after crashes.
+- **Zip-upload self-update** (Super Admin → Settings → Updates): upload a GitHub repo zip → staged **file-by-file diff** preview → apply with **automatic backups** → **rollback** anytime. Your `.env`, `config.yaml` and `data/` are never touched; upstream deletions are reported, never applied.
+- **Deployment checker**: `python scripts/deploy_check.py` — honest READY/NOT-READY report for any machine (code, deps, secrets presence, config, DB integrity/drift, geo assets, live health). See `docs/11-deployment-and-upgrades.md`.
 - **Deployment**: Docker, Docker Compose, Kubernetes/Helm.
-- **Storage**: SQLite (MVP) / PostgreSQL (production option).
+- **Storage**: SQLite (MVP) / PostgreSQL (production option); additive-only schema migrations across upgrades.
 - **Mobile app** (React Native) for IRM/on-the-go visibility (`mobile/`).
 - **Browser extension** (Chrome/Firefox/Edge) for quick access (`browser-extension/`).
 

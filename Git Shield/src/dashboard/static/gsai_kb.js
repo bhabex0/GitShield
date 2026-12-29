@@ -340,6 +340,48 @@
       title: 'Live data questions',
       keywords: ['how many findings', 'current findings', 'live data', 'my data', 'recent leaks', 'scan stats', 'my scans'],
       answer: 'For YOUR live data I query the platform APIs directly (findings, scans, stats). Ask things like "how many critical findings?", "show recent leaks", or "what\u2019s the scan status?" and I\u2019ll fetch real numbers from your database. For platform knowledge (code, implementation, integrations, config) I answer instantly from the built-in knowledge base \u2014 no round-trip needed.'
+    },
+    {
+      id: 'threat-feed-sync',
+      title: 'Threat-feed auto-sync',
+      keywords: ['threat feed', 'feed sync', 'threatfox', 'urlhaus', 'spamhaus', 'blocklist', 'feodo', 'abuse.ch', 'abuse_ch_api_key', 'indicator sync', 'sync feeds', 'iocs', 'indicator store'],
+      answer: 'A server daemon syncs 5 REAL public threat feeds at startup and every 6 hours (THREAT_FEED_SYNC_HOURS): Spamhaus DROP (malicious CIDR blocks, no key), blocklist.de (live brute-force attack IPs, no key), abuse.ch Feodo C2 (botnet C2 IPs + malware family, no key), and abuse.ch ThreatFox + URLhaus (IPs, domains, URLs, hashes + malware families - require a FREE ABUSE_CH_API_KEY from auth.abuse.ch; without it they honestly report skipped_no_key and are never faked). Everything lands in the unified iocs store with dedup (value_hash), source tags, first/last seen, and a per-feed registry (threat_feed_syncs) the UI shows live. Your own MISP/STIX/CSV imports dual-write into the same store. Manual sync: the Threat Feeds card button or POST /api/threat-feed/sync (analyst+). Details: docs/10-threat-intel-feeds.md.'
+    },
+    {
+      id: 'geolocation',
+      title: 'City-level geolocation',
+      keywords: ['geolocation', 'geoip', 'geolite2', 'maxmind', 'city level', 'location', 'geo database', 'asn', 'autonomous system', 'where is the ip', 'geo_own_db'],
+      answer: 'Indicator IPs get REAL city-level geolocation with no license key needed: geo_own_db builds a self-hosted database from the GeoLite2-City CSVs in data/ (millions of IPv4/IPv6 network blocks -> city, country, lat/lon), and GeoLite2-ASN.mmdb adds the ASN + organisation. MaxMind .mmdb files work too (drop GeoLite2-City.mmdb in data/, or set GEOLITE2_ACCOUNT_ID + GEOLITE2_LICENSE_KEY for auto-download). Lookup order: own DB first, then .mmdb. Every stored geo records which real database provided it (geo_source). Honesty contract: no database = no coordinates - the UI says "geolocation not configured" and nothing is ever estimated. CIDR blocks are looked up at their base address and labelled approximate. Map pins only appear for indicators with real coordinates.'
+    },
+    {
+      id: 'socradar',
+      title: 'SocRadar console',
+      keywords: ['socradar', 'attack surface', 'asm', 'digital risk', 'drp', 'typosquat', 'vulnerability intel', 'vuln intel', 'kev sync', 'nvd', 'threat hunting rules', 'hunt rules'],
+      answer: 'The SocRadar console (monitor map button + Super Admin) exposes four modules over their APIs: ATTACK SURFACE MANAGEMENT (monitored domains, discovered assets, discovery action), DIGITAL RISK PROTECTION (brand monitoring, typosquatting detection), VULNERABILITY INTEL (CISA KEV sync + per-CVE NVD enrichment, risk-scored records), and THREAT HUNTING (create hunt rules - ioc/keyword/correlation kinds - and run them against your real findings + synced intel, with a results table). Reads work for every role; mutations need analyst+. All data is real module data - honest empty states until you add domains/brands/rules. Endpoints: /api/asm/*, /api/drp/*, /api/vuln/*, /api/hunt/*.'
+    },
+    {
+      id: 'system-update',
+      title: 'Self-update from a repo zip',
+      keywords: ['update', 'upgrade', 'zip upload', 'self update', 'new version', 'apply update', 'rollback', 'settings updates', 'install dependencies', 'restart server'],
+      answer: 'Super Admin -> Settings -> Updates: upload a GitHub repo zip (Code -> Download ZIP). The engine stages it safely (zip-slip/symlink/size defenses, non-GitShield zips refused), then shows a FILE-BY-FILE DIFF (changed / new / unchanged / deleted-upstream / protected-skipped). Apply (confirm word required) takes AUTOMATIC BACKUPS first - database + every overwritten file - then writes only changed+new files. Your .env, src/config.yaml and data/** are NEVER touched; upstream deletions are reported but never applied. Rollback restores the previous code state. Dependency installs (pip) are a separate explicit button. A validated restart button completes the loop. Everything is audited. Full runbook: docs/11-deployment-and-upgrades.md section 3b.'
+    },
+    {
+      id: 'deploy-check',
+      title: 'Deployment checker & machine migration',
+      keywords: ['deploy check', 'new machine', 'migrate', 'another machine', 'ready', 'integrity check', 'drift', 'is this machine ready'],
+      answer: 'scripts/deploy_check.py is the one-command readiness report for ANY machine: git state (commit/branch/dirty), python + core dependencies, .env key NAMES present (values are never printed), config presence, database integrity + foreign keys + schema drift + row counts, geo assets, and an optional live health probe. It answers READY / READY-with-degradations / NOT-READY honestly. Moving to a new machine: copy .env, src/config.yaml and the whole data/ folder (git never carries them - by design), clone the repo, pip install -r requirements.txt, start, then run deploy_check. Upgrades: backup -> git pull -> pip install -> restart (additive-only auto-migrations) -> deploy_check + pytest. Full runbook: docs/11-deployment-and-upgrades.md.'
+    },
+    {
+      id: 'hunt-export',
+      title: 'Hunt pivots, browsers & intel exports',
+      keywords: ['hunt', 'pivot', 'export indicators', 'misp export', 'stix export', 'elastic export', 'siem push', 'soar', 'webhook push', 'enrichment', 'indicator browser', 'findings browser'],
+      answer: 'Threat hunting: the map\u2019s Hunt button (or GET /api/threat-feed/hunt?q=) pivots one query across indicators, findings, actors and campaigns. Browsers: Indicators (searchable, paginated) and Findings (severity filters). Exports (GET /api/threat-feed/export?format=...): MISP event JSON, STIX 2.1 bundle (deterministic UUIDs; generic hashes honestly skipped), round-trip CSV (re-importable), full-fidelity JSON, and Elasticsearch _bulk NDJSON (gitshield-indicators-YYYY.MM, ECS-ish fields). SIEM/SOAR push: POST /api/threat-feed/export/push delivers batches to SIEM_WEBHOOK_URL / SOAR_WEBHOOK_URL (analyst+, audited, honest delivery status). Enrichment: GET /api/threat-feed/enrich?value= returns reputation + live geo/ASN + related findings/actors - the primitive SOAR playbooks call. Details: docs/10-threat-intel-feeds.md.'
+    },
+    {
+      id: 'automation',
+      title: 'Automation daemons & self-healing scans',
+      keywords: ['automation', 'daemon', 'scheduler', 'auto scan', 'scan interval', 'scheduled', 'phantom', 'self heal', 'worker pid', 'duplicate scan'],
+      answer: 'Two in-process daemons run the platform unattended: (1) SCAN SCHEDULER - every monitoring.scan_interval_hours from src/config.yaml (default 6; SCAN_INTERVAL_HOURS overrides; SCAN_SCHEDULER_DISABLED=1 turns it off) starts a real scan, never stacking (a live scan blocks it); (2) FEED SYNC - every THREAT_FEED_SYNC_HOURS (default 6) + ~20s after boot. Self-healing: each scan records its worker PID (scans.worker_pid); if a worker dies (crash/restart), the next trigger or scheduler detects the dead PID, closes the phantom row with an honest error, and starts fresh - no manual cleanup, no lockout. The duplicate-scan guard also refuses overlapping scans (409) so button-mashing can\u2019t stack workers or double-consume the GitHub API rate limit.'
     }
   ];
 
