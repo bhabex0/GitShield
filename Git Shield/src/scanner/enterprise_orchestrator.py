@@ -23,7 +23,7 @@ class EnterpriseScanConfig:
     scan_github_actions: bool = True
     scan_terraform: bool = True
     scan_container: bool = True
-    
+
     # Sprint 2
     scan_sast: bool = True
     scan_dast: bool = False
@@ -33,7 +33,7 @@ class EnterpriseScanConfig:
     scan_container_advanced: bool = True
     scan_gitops: bool = True
     scan_policy: bool = True
-    
+
     # Sprint 3
     scan_fips: bool = False
     scan_multi_tenant: bool = False
@@ -43,20 +43,20 @@ class EnterpriseScanConfig:
     scan_attack_paths: bool = True
     scan_aspm: bool = True
     scan_remediation: bool = False
-    
+
     # General
     repo_path: str = "."
     repo: str = ""
     branch: str = "main"
     commit_sha: str = ""
     tenant_id: str = "default"
-    
+
     # Cloud config
     cloud_providers: List[str] = field(default_factory=lambda: ["aws", "gcp", "azure"])
-    
+
     # Policy config
     policy_frameworks: List[str] = field(default_factory=lambda: ["gdpr", "soc2", "hipaa", "pci_dss"])
-    
+
     # Remediation
     auto_remediate: bool = False
     require_approval: bool = True
@@ -70,17 +70,17 @@ class EnterpriseScanResult:
     started_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     completed_at: str = ""
     duration_seconds: float = 0.0
-    
+
     # Sprint 1 results
     cloud_findings: List[Dict] = field(default_factory=list)
     sprint1_findings: List[Dict] = field(default_factory=list)
-    
+
     # Sprint 2 results
     sprint2_findings: List[Dict] = field(default_factory=list)
     dast_findings: List[Dict] = field(default_factory=list)
     policy_evaluations: List[Dict] = field(default_factory=list)
     argocd_status: Dict = field(default_factory=dict)
-    
+
     # Sprint 3 results
     fips_status: Dict = field(default_factory=dict)
     tenant_info: Dict = field(default_factory=dict)
@@ -90,12 +90,12 @@ class EnterpriseScanResult:
     attack_paths: List[Dict] = field(default_factory=list)
     aspm_dashboard: Dict = field(default_factory=dict)
     remediation_actions: List[Dict] = field(default_factory=list)
-    
+
     # Summary
     total_findings: int = 0
     findings_by_severity: Dict[str, int] = field(default_factory=dict)
     findings_by_category: Dict[str, int] = field(default_factory=dict)
-    
+
     # Errors
     errors: List[str] = field(default_factory=list)
 
@@ -105,37 +105,37 @@ class EnterpriseOrchestrator:
     Master orchestrator for all enterprise security scanners.
     Coordinates Sprint 1, 2, and 3 scanners.
     """
-    
+
     def __init__(self, config: EnterpriseScanConfig = None):
         self.config = config or EnterpriseScanConfig()
         self.repo_path = Path(self.config.repo_path).resolve()
         self.result: Optional[EnterpriseScanResult] = None
         self._running = False
         self._lock = threading.RLock()
-        
+
         # Initialize all scanners lazily
         self._scanners = {}
-    
+
     def _get_scanner(self, name: str):
         """Lazy load scanner."""
         if name not in self._scanners:
             self._scanners[name] = self._create_scanner(name)
         return self._scanners[name]
-    
+
     def _create_scanner(self, name: str):
         """Create scanner instance."""
         scanners = {
             # Sprint 1
             'cloud': lambda: self._import_scanner('cloud_secrets', 'create_cloud_orchestrator'),
             'sprint1': lambda: self._import_scanner('sprint1_scanners', 'create_sprint1_orchestrator'),
-            
+
             # Sprint 2
             'sprint2': lambda: self._import_scanner('sprint2_enterprise', 'create_sprint2_enterprise_orchestrator'),
             'sprint2_scan': lambda: self._import_scanner('sprint2_scanners', 'create_sprint2_orchestrator'),
             'dast': lambda: self._import_scanner('dast_scanner', 'create_dast_orchestrator'),
             'policy': lambda: self._import_scanner('policy_engine', 'create_policy_engine'),
             'argocd': lambda: self._import_scanner('sprint2_enterprise', 'create_sprint2_enterprise_orchestrator'),
-            
+
             # Sprint 3
             'fips': lambda: self._import_scanner('sprint3_enterprise', 'create_sprint3_enterprise_orchestrator'),
             'compliance': lambda: self._import_scanner('compliance_automation', 'create_compliance_engine'),
@@ -148,11 +148,11 @@ class EnterpriseOrchestrator:
             'stream_processor': lambda: self._import_scanner('stream_processor', 'create_stream_processor'),
             'ebpf': lambda: self._import_scanner('ebpf_sensors', 'create_ebpf_sensor_manager'),
         }
-        
+
         if name in scanners:
             return scanners[name]()
         return None
-    
+
     def _import_scanner(self, module_name: str, factory_name: str):
         """Import scanner module and return factory function."""
         try:
@@ -161,64 +161,64 @@ class EnterpriseOrchestrator:
         except ImportError as e:
             logger.warning(f"Scanner {module_name} not available: {e}")
             return None
-    
+
     def scan(self, config: EnterpriseScanConfig = None) -> EnterpriseScanResult:
         """Run complete enterprise scan."""
         if config:
             self.config = config
-        
+
         self.repo_path = Path(self.config.repo_path).resolve()
-        
+
         self.result = EnterpriseScanResult(
             scan_id=f"scan_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}",
             config=self.config
         )
-        
+
         self._running = True
         start_time = datetime.now(timezone.utc)
-        
+
         try:
             logger.info(f"Starting enterprise scan: {self.result.scan_id}")
-            
+
             # Sprint 1: Cloud & Infrastructure Scanning
-            if any([self.config.scan_cloud, self.config.scan_github_actions, 
+            if any([self.config.scan_cloud, self.config.scan_github_actions,
                     self.config.scan_terraform, self.config.scan_container]):
                 self._run_sprint1()
-            
+
             # Sprint 2: Advanced Detection & Policy
             if any([self.config.scan_sast, self.config.scan_dast, self.config.scan_sca,
                     self.config.scan_secrets, self.config.scan_iac, self.config.scan_container_advanced,
                     self.config.scan_gitops, self.config.scan_policy]):
                 self._run_sprint2()
-            
+
             # Sprint 3: Enterprise Hardening
             if any([self.config.scan_fips, self.config.scan_multi_tenant, self.config.scan_compliance,
                     self.config.scan_supply_chain, self.config.scan_llm_security,
                     self.config.scan_attack_paths, self.config.scan_aspm, self.config.scan_remediation]):
                 self._run_sprint3()
-            
+
             # Generate summary
             self._generate_summary()
-            
+
             self.result.status = "completed"
-            
+
         except Exception as e:
             logger.error(f"Enterprise scan failed: {e}")
             self.result.status = "failed"
             self.result.errors.append(str(e))
-        
+
         finally:
             end_time = datetime.now(timezone.utc)
             self.result.completed_at = end_time.isoformat()
             self.result.duration_seconds = (end_time - datetime.fromisoformat(self.result.started_at.replace('Z', '+00:00'))).total_seconds()
             self._running = False
-        
+
         return self.result
-    
+
     def _run_sprint1(self):
         """Run Sprint 1 scanners."""
         logger.info("Running Sprint 1: Cloud & Infrastructure Scanning")
-        
+
         # Cloud secrets scanning
         if self.config.scan_cloud:
             try:
@@ -245,7 +245,7 @@ class EnterpriseOrchestrator:
             except Exception as e:
                 logger.error(f"Cloud scan failed: {e}")
                 self.result.errors.append(f"Cloud scan: {e}")
-        
+
         # Sprint 1 infrastructure scanners
         if any([self.config.scan_github_actions, self.config.scan_terraform, self.config.scan_container]):
             try:
@@ -282,11 +282,11 @@ class EnterpriseOrchestrator:
             except Exception as e:
                 logger.error(f"Sprint 1 scan failed: {e}")
                 self.result.errors.append(f"Sprint 1 scan: {e}")
-    
+
     def _run_sprint2(self):
         """Run Sprint 2 scanners."""
         logger.info("Running Sprint 2: Advanced Detection & Policy")
-        
+
         # Sprint 2 scanners (SAST, DAST, Policy, GitOps)
         if any([self.config.scan_sast, self.config.scan_dast, self.config.scan_sca,
                 self.config.scan_secrets, self.config.scan_iac, self.config.scan_container_advanced]):
@@ -334,7 +334,7 @@ class EnterpriseOrchestrator:
             except Exception as e:
                 logger.error(f"Sprint 2 scan failed: {e}")
                 self.result.errors.append(f"Sprint 2 scan: {e}")
-        
+
         # DAST scanning
         if self.config.scan_dast:
             try:
@@ -359,7 +359,7 @@ class EnterpriseOrchestrator:
                     ]
             except Exception as e:
                 logger.error(f"DAST scan failed: {e}")
-        
+
         # Policy evaluation
         if self.config.scan_policy:
             try:
@@ -383,7 +383,7 @@ class EnterpriseOrchestrator:
                         })
             except Exception as e:
                 logger.error(f"Policy evaluation failed: {e}")
-        
+
         # ArgoCD status
         if self.config.scan_gitops:
             try:
@@ -393,11 +393,11 @@ class EnterpriseOrchestrator:
                     self.result.argocd_status = orchestrator.get_argocd_status("main-app") or {}
             except Exception as e:
                 logger.error(f"ArgoCD status check failed: {e}")
-    
+
     def _run_sprint3(self):
         """Run Sprint 3 scanners."""
         logger.info("Running Sprint 3: Enterprise Hardening")
-        
+
         # FIPS
         if self.config.scan_fips:
             try:
@@ -410,7 +410,7 @@ class EnterpriseOrchestrator:
                     }
             except Exception as e:
                 logger.error(f"FIPS check failed: {e}")
-        
+
         # Multi-tenant
         if self.config.scan_multi_tenant:
             try:
@@ -425,7 +425,7 @@ class EnterpriseOrchestrator:
                     }
             except Exception as e:
                 logger.error(f"Multi-tenant check failed: {e}")
-        
+
         # Compliance
         if self.config.scan_compliance:
             try:
@@ -443,7 +443,7 @@ class EnterpriseOrchestrator:
                         }
             except Exception as e:
                 logger.error(f"Compliance check failed: {e}")
-        
+
         # Supply Chain
         if self.config.scan_supply_chain:
             try:
@@ -454,7 +454,7 @@ class EnterpriseOrchestrator:
                     self.result.supply_chain_report = {'status': 'configured'}
             except Exception as e:
                 logger.error(f"Supply chain scan failed: {e}")
-        
+
         # LLM Security
         if self.config.scan_llm_security:
             try:
@@ -464,7 +464,7 @@ class EnterpriseOrchestrator:
                     self.result.llm_security_findings = []  # Would analyze interactions
             except Exception as e:
                 logger.error(f"LLM security scan failed: {e}")
-        
+
         # Attack Paths
         if self.config.scan_attack_paths:
             try:
@@ -489,7 +489,7 @@ class EnterpriseOrchestrator:
                     ]
             except Exception as e:
                 logger.error(f"Attack path analysis failed: {e}")
-        
+
         # ASPM
         if self.config.scan_aspm:
             try:
@@ -499,7 +499,7 @@ class EnterpriseOrchestrator:
                     self.result.aspm_dashboard = engine.get_dashboard_data()
             except Exception as e:
                 logger.error(f"ASPM dashboard failed: {e}")
-        
+
         # Remediation
         if self.config.scan_remediation:
             try:
@@ -509,45 +509,45 @@ class EnterpriseOrchestrator:
                     self.result.remediation_actions = []  # Would process findings
             except Exception as e:
                 logger.error(f"Remediation failed: {e}")
-    
+
     def _generate_summary(self):
         """Generate scan summary."""
         if not self.result:
             return
-        
+
         all_findings = []
         all_findings.extend(self.result.cloud_findings)
         all_findings.extend(self.result.sprint1_findings)
         all_findings.extend(self.result.sprint2_findings)
         all_findings.extend(self.result.dast_findings)
         all_findings.extend(self.result.llm_security_findings)
-        
+
         # Count by severity
         severity_counts = defaultdict(int)
         category_counts = defaultdict(int)
-        
+
         for finding in all_findings:
             severity = finding.get('severity', 'info')
             severity_counts[severity] += 1
-            
+
             category = finding.get('category', finding.get('scanner', 'unknown'))
             category_counts[category] += 1
-        
+
         self.result.total_findings = len(all_findings)
         self.result.findings_by_severity = dict(severity_counts)
         self.result.findings_by_category = dict(category_counts)
-        
+
         logger.info(f"Scan complete: {self.result.total_findings} total findings")
         logger.info(f"By severity: {dict(severity_counts)}")
-    
+
     def get_result(self) -> Optional[EnterpriseScanResult]:
         return self.result
-    
+
     def export_result(self, format: str = "json") -> str:
         """Export scan result."""
         if not self.result:
             return ""
-        
+
         if format == "json":
             return json.dumps({
                 'scan_id': self.result.scan_id,
@@ -566,10 +566,9 @@ class EnterpriseOrchestrator:
                 'policy_evaluations': len(self.result.policy_evaluations),
                 'compliance_reports': self.result.compliance_reports,
                 'attack_paths': len(self.result.attack_paths),
-                'aspm_dashboard': self.result.aspm_dashboard,
-                'errors': self.result.errors
+                'aspm_dashboard': self.result.aspm_dashboard
             }, indent=2)
-        
+
         return ""
 
 

@@ -223,7 +223,9 @@ def _parse_block_row(row: Dict[str, str]) -> Tuple[Any, ...]:
         mask = (1 << 64) - 1
         return (s >> 64) & mask, s & mask, (e >> 64) & mask, e & mask
 
-    return (network, net_range, v6_range)
+    # 'network' is a CSV column - read it from `row` (the bare name was an
+    # undefined variable: F821 NameError landmine; audit 2026-12-30)
+    return (row.get("network"), net_range, v6_range)
 
 
 def build_database(csv_dir: Optional[Path] = None, db_path_arg: Optional[Path] = None) -> Dict[str, Any]:
@@ -246,7 +248,7 @@ def build_database(csv_dir: Optional[Path] = None, db_path_arg: Optional[Path] =
         return {
             "ok": False,
             "error": f"GeoLite2 CSV files not found: {', '.join(missing)}. "
-                     "Place them in data/ (or set GEOLOCATION_OWN_DB_DIR).",
+            "Place them in data/ (or set GEOLOCATION_OWN_DB_DIR).",
             "path": str(dest),
         }
 

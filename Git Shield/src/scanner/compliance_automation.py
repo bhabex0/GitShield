@@ -7,6 +7,7 @@ import os
 import json
 import logging
 import hashlib
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Set, Callable
 from dataclasses import dataclass, field
@@ -147,7 +148,7 @@ class ContinuousMonitoringRule:
 
 class FrameworkLibrary:
     """Built-in compliance framework definitions."""
-    
+
     @staticmethod
     def get_gdpr_controls() -> List[Control]:
         return [
@@ -222,7 +223,7 @@ class FrameworkLibrary:
                 automated_checks=["dpia_coverage_check", "high_risk_identification_check"]
             ),
         ]
-    
+
     @staticmethod
     def get_soc2_controls() -> List[Control]:
         return [
@@ -287,7 +288,7 @@ class FrameworkLibrary:
                 automated_checks=["uptime_monitoring_check", "capacity_alerts_check"]
             ),
         ]
-    
+
     @staticmethod
     def get_hipaa_controls() -> List[Control]:
         return [
@@ -322,7 +323,7 @@ class FrameworkLibrary:
                 automated_checks=["access_control_check", "audit_log_check", "encryption_check"]
             ),
         ]
-    
+
     @staticmethod
     def get_pci_dss_controls() -> List[Control]:
         return [
@@ -367,7 +368,7 @@ class FrameworkLibrary:
                 automated_checks=["audit_log_completeness_check", "log_review_automation_check"]
             ),
         ]
-    
+
     @staticmethod
     def get_iso27001_controls() -> List[Control]:
         return [
@@ -402,7 +403,7 @@ class FrameworkLibrary:
                 automated_checks=["change_management_check", "capacity_monitoring_check"]
             ),
         ]
-    
+
     @staticmethod
     def get_nist_800_171_controls() -> List[Control]:
         return [
@@ -668,7 +669,7 @@ class ComplianceAutomationEngine:
     """
     Continuous Compliance Monitoring and Evidence Collection Engine.
     """
-    
+
     def __init__(self, config: Dict = None):
         self.config = config or {}
         self.frameworks: Dict[Framework, List[Control]] = FrameworkLibrary.get_all_controls()
@@ -678,20 +679,20 @@ class ComplianceAutomationEngine:
         self.reports: Dict[str, ComplianceReport] = {}
         self.monitoring_rules: Dict[str, ContinuousMonitoringRule] = {}
         self.automated_checks: Dict[str, Callable] = {}
-        
+
         # Initialize controls
         for framework_controls in self.frameworks.values():
             for control in framework_controls:
                 self.controls[control.control_id] = control
-        
+
         # Register built-in automated checks
         self._register_builtin_checks()
-        
+
         # Monitoring
         self._monitoring_thread = None
         self._running = False
         self._lock = threading.RLock()
-    
+
     def _register_builtin_checks(self):
         """Register built-in automated compliance checks."""
         self.automated_checks = {
@@ -709,7 +710,7 @@ class ComplianceAutomationEngine:
             'incident_response_check': self._check_incident_response,
             'breach_detection_check': self._check_breach_detection,
             'notification_timing_check': self._check_notification_timing,
-            
+
             # SOC2 checks
             'mfa_check': self._check_mfa,
             'access_review_check': self._check_access_review,
@@ -728,7 +729,7 @@ class ComplianceAutomationEngine:
             'rollback_plan_check': self._check_rollback_plan,
             'uptime_monitoring_check': self._check_uptime_monitoring,
             'capacity_alerts_check': self._check_capacity_alerts,
-            
+
             # PCI checks
             'firewall_rule_review': self._check_firewall_rules,
             'unnecessary_ports_check': self._check_unnecessary_ports,
@@ -737,184 +738,184 @@ class ComplianceAutomationEngine:
             'need_to_know_check': self._check_need_to_know,
             'audit_log_completeness_check': self._check_audit_log_completeness,
             'log_review_automation_check': self._check_log_review_automation,
-            
-            # General
-            'firewall_rule_review': self._check_firewall_rules,
-            'unnecessary_ports_check': self._check_unnecessary_ports,
+
+            # General (firewall_rule_review / unnecessary_ports_check /
+            # audit_log_completeness_check / log_review_automation_check are
+            # already registered in the PCI block above - the duplicate keys
+            # held IDENTICAL values, so removing them changes nothing at
+            # runtime; audit 2026-12-30, F601 repeated-key cleanup)
             'policy_coverage_check': self._check_policy_coverage,
             'review_schedule_check': self._check_review_schedule,
             'change_management_check': self._check_change_management,
             'capacity_monitoring_check': self._check_capacity_monitoring,
-            'audit_log_completeness_check': self._check_audit_log_completeness,
-            'log_review_automation_check': self._check_log_review_automation,
         }
-    
+
     # ==================== Automated Check Implementations ====================
-    
+
     def _check_privacy_notice(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Privacy notice check placeholder'}
-    
+
     def _check_lawful_basis(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Lawful basis check placeholder'}
-    
+
     def _check_consent(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Consent validation placeholder'}
-    
+
     def _check_retention_policy(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Retention policy check placeholder'}
-    
+
     def _check_erasure_automation(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Erasure automation check placeholder'}
-    
+
     def _check_dpia_coverage(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'DPIA coverage check placeholder'}
-    
+
     def _check_high_risk_identification(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'High risk identification check placeholder'}
-    
+
     def _check_privacy_defaults(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Privacy defaults check placeholder'}
-    
+
     def _check_encryption(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Encryption check placeholder'}
-    
+
     def _check_access_control(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Access control check placeholder'}
-    
+
     def _check_incident_response(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Incident response check placeholder'}
-    
+
     def _check_breach_detection(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Breach detection check placeholder'}
-    
+
     def _check_notification_timing(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Notification timing check placeholder'}
-    
+
     def _check_mfa(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'MFA check placeholder'}
-    
+
     def _check_access_review(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Access review check placeholder'}
-    
+
     def _check_privileged_access(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Privileged access check placeholder'}
-    
+
     def _check_password_policy(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Password policy check placeholder'}
-    
+
     def _check_secret_rotation(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Secret rotation check placeholder'}
-    
+
     def _check_mfa_enforcement(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'MFA enforcement check placeholder'}
-    
+
     def _check_encryption_at_rest(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Encryption at rest check placeholder'}
-    
+
     def _check_encryption_in_transit(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Encryption in transit check placeholder'}
-    
+
     def _check_key_rotation(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Key rotation check placeholder'}
-    
+
     def _check_monitoring_coverage(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Monitoring coverage check placeholder'}
-    
+
     def _check_alert_threshold(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Alert threshold check placeholder'}
-    
+
     def _check_log_retention(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Log retention check placeholder'}
-    
+
     def _check_change_approval(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Change approval check placeholder'}
-    
+
     def _check_testing_automation(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Testing automation check placeholder'}
-    
+
     def _check_rollback_plan(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Rollback plan check placeholder'}
-    
+
     def _check_uptime_monitoring(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Uptime monitoring check placeholder'}
-    
+
     def _check_capacity_alerts(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Capacity alerts check placeholder'}
-    
+
     def _check_firewall_rules(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Firewall rule review placeholder'}
-    
+
     def _check_unnecessary_ports(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Unnecessary ports check placeholder'}
-    
+
     def _check_data_retention(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Data retention check placeholder'}
-    
+
     def _check_masking(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Masking check placeholder'}
-    
+
     def _check_need_to_know(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Need to know check placeholder'}
-    
+
     def _check_audit_log_completeness(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Audit log completeness check placeholder'}
-    
+
     def _check_log_review_automation(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Log review automation check placeholder'}
-    
+
     def _check_policy_coverage(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Policy coverage check placeholder'}
-    
+
     def _check_review_schedule(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Review schedule check placeholder'}
-    
+
     def _check_change_management(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Change management check placeholder'}
-    
+
     def _check_capacity_monitoring(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Capacity monitoring check placeholder'}
-    
+
     def _check_audit_log_completeness(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Audit log completeness check placeholder'}
-    
+
     def _check_log_review_automation(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Log review automation check placeholder'}
-    
+
     def _check_capacity_monitoring(self, context: Dict) -> Dict:
         return {'passed': True, 'score': 100, 'details': 'Capacity monitoring check placeholder'}
-    
+
     # ==================== Core Compliance Functions ====================
-    
+
     def get_control(self, control_id: str) -> Optional[Control]:
         return self.controls.get(control_id)
-    
+
     def get_controls_by_framework(self, framework: Framework) -> List[Control]:
         return self.frameworks.get(framework, [])
-    
+
     def add_evidence(self, evidence: Evidence) -> str:
         with self._lock:
             self.evidence[evidence.evidence_id] = evidence
             return evidence.evidence_id
-    
+
     def get_evidence(self, evidence_id: str) -> Optional[Evidence]:
         return self.evidence.get(evidence_id)
-    
+
     def get_evidence_for_control(self, control_id: str) -> List[Evidence]:
         return [e for e in self.evidence.values() if e.control_id == control_id]
-    
+
     def assess_control(self, control_id: str, assessor: str = "") -> ControlAssessment:
         """Assess a control based on evidence and automated checks."""
         control = self.controls.get(control_id)
         if not control:
             raise ValueError(f"Control {control_id} not found")
-        
+
         assessment_id = f"assess_{control_id}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
-        
+
         # Run automated checks
         check_results = {}
         total_score = 0
         check_count = 0
-        
+
         for check_name in control.automated_checks:
             check_func = self.automated_checks.get(check_name)
             if check_func:
@@ -927,13 +928,13 @@ class ComplianceAutomationEngine:
                 except Exception as e:
                     logger.error(f"Check {check_name} failed: {e}")
                     check_results[check_name] = {'passed': False, 'score': 0, 'error': str(e)}
-        
+
         # Calculate overall score
         if check_count > 0:
             avg_score = total_score / check_count
         else:
             avg_score = 0
-        
+
         # Determine status
         if avg_score >= 90:
             status = ControlStatus.COMPLIANT
@@ -943,10 +944,10 @@ class ComplianceAutomationEngine:
             status = ControlStatus.NON_COMPLIANT
         else:
             status = ControlStatus.NOT_ASSESSED
-        
+
         # Collect evidence
         evidence_ids = [e.evidence_id for e in self.get_evidence_for_control(control_id)]
-        
+
         assessment = ControlAssessment(
             assessment_id=f"assess_{control_id}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}",
             control_id=control_id,
@@ -960,49 +961,49 @@ class ComplianceAutomationEngine:
             assessed_by="automated",
             next_assessment=(datetime.now(timezone.utc) + timedelta(days=90)).isoformat()
         )
-        
+
         self.assessments[assessment.assessment_id] = assessment
         return assessment
-    
+
     def assess_all_controls(self, framework: Framework = None) -> List[ControlAssessment]:
         """Assess all controls (optionally filtered by framework)."""
         assessments = []
         controls = self.get_controls_by_framework(framework) if framework else list(self.controls.values())
-        
+
         for control in controls:
             if control.enabled:
                 assessment = self.assess_control(control.control_id)
                 assessments.append(assessment)
-        
+
         return assessments
-    
+
     def generate_report(self, framework: Framework, period_days: int = 90,
-                       report_title: str = "") -> ComplianceReport:
+                        report_title: str = "") -> ComplianceReport:
         """Generate compliance report for a framework."""
         controls = self.get_controls_by_framework(framework)
         assessments = []
-        
+
         period_end = datetime.now(timezone.utc)
         period_start = period_end - timedelta(days=period_days)
-        
+
         for control in controls:
             assessment = self.assess_control(control.control_id)
             assessments.append(assessment)
-        
+
         # Calculate overall score
         total_score = sum(a.score for a in assessments) / len(assessments) if assessments else 0
-        
+
         # Generate executive summary
         compliant = len([a for a in assessments if a.status == ControlStatus.COMPLIANT])
         partial = len([a for a in assessments if a.status == ControlStatus.PARTIAL])
         non_compliant = len([a for a in assessments if a.status == ControlStatus.NON_COMPLIANT])
-        
+
         exec_summary = (
             f"Compliance assessment for {framework.value.upper()} covering {period_days} days. "
             f"{compliant} controls compliant, {partial} partial, {non_compliant} non-compliant. "
             f"Overall score: {total_score:.1f}/100."
         )
-        
+
         # Collect all evidence
         evidence_summary = defaultdict(int)
         for assessment in assessments:
@@ -1010,7 +1011,7 @@ class ComplianceAutomationEngine:
                 ev = self.evidence.get(eid)
                 if ev:
                     evidence_summary[ev.evidence_type.value] += 1
-        
+
         # Collect gaps
         gaps = []
         for assessment in assessments:
@@ -1018,7 +1019,7 @@ class ComplianceAutomationEngine:
                 control = self.controls.get(assessment.control_id)
                 if control:
                     gaps.append(f"{control.control_id}: {control.title} - {assessment.status.value}")
-        
+
         report = ComplianceReport(
             report_id=f"report_{framework.value}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}",
             framework=framework,
@@ -1037,16 +1038,16 @@ class ComplianceAutomationEngine:
                 "Schedule quarterly control assessments"
             ]
         )
-        
+
         self.reports[report.report_id] = report
         return report
-    
+
     def export_report(self, report_id: str, format: str = "json") -> str:
         """Export compliance report."""
         report = self.reports.get(report_id)
         if not report:
             return ""
-        
+
         if format == "json":
             return json.dumps({
                 "report_id": report.report_id,
@@ -1074,89 +1075,89 @@ class ComplianceAutomationEngine:
                 "gaps_summary": report.gaps_summary,
                 "recommendations": report.recommendations
             }, indent=2)
-        
+
         return ""
-    
+
     def add_monitoring_rule(self, rule: ContinuousMonitoringRule):
         self.monitoring_rules[rule.rule_id] = rule
-    
+
     def start_monitoring(self):
         """Start continuous monitoring."""
         if self._running:
             return
-        
+
         self._running = True
         self._monitoring_thread = threading.Thread(target=self._monitoring_loop, daemon=True)
         self._monitoring_thread.start()
         logger.info("Continuous compliance monitoring started")
-    
+
     def stop_monitoring(self):
         self._running = False
         if self._monitoring_thread:
             self._monitoring_thread.join(timeout=10)
         logger.info("Continuous compliance monitoring stopped")
-    
+
     def _monitoring_loop(self):
         while self._running:
             now = datetime.now(timezone.utc)
-            
+
             for rule in self.monitoring_rules.values():
                 if not rule.enabled:
                     continue
-                
+
                 if rule.next_run:
                     next_run = datetime.fromisoformat(rule.next_run.replace('Z', '+00:00'))
                     if now >= next_run:
                         self._run_monitoring_rule(rule)
-            
+
             time.sleep(60)  # Check every minute
-    
+
     def _run_monitoring_rule(self, rule: ContinuousMonitoringRule):
         """Execute a monitoring rule."""
         try:
             # In real implementation, would execute the query
             # For now, simulate
             result = "pass"  # Would be actual query result
-            
+
             rule.last_run = datetime.now(timezone.utc).isoformat()
             rule.last_result = result
-            
+
             # Calculate next run using croniter
             from croniter import croniter
             cron = croniter(rule.schedule, datetime.now(timezone.utc))
             rule.next_run = cron.get_next(datetime).isoformat()
-            
+
             # Trigger notifications on failure
             if result == "fail":
                 self._send_notifications(rule, "fail")
-                
+
         except Exception as e:
             logger.error(f"Monitoring rule {rule.rule_id} failed: {e}")
             rule.last_result = "error"
-    
+
     def _send_notifications(self, rule: ContinuousMonitoringRule, result: str):
         """Send notifications for monitoring results."""
         # Would integrate with notification system
         pass
-    
+
     def get_dashboard_data(self, framework: Framework = None) -> Dict:
         """Get compliance dashboard data."""
         with self._lock:
             controls = self.get_controls_by_framework(framework) if framework else list(self.controls.values())
             total_controls = len(controls)
-            
+
             assessments = list(self.assessments.values())
             if not assessments:
                 # Run assessments if not done
                 assessments = self.assess_all_controls(framework)
-            
+
             compliant = len([a for a in assessments if a.status == ControlStatus.COMPLIANT])
             partial = len([a for a in assessments if a.status == ControlStatus.PARTIAL])
             non_compliant = len([a for a in assessments if a.status == ControlStatus.NON_COMPLIANT])
             not_assessed = len([a for a in assessments if a.status == ControlStatus.NOT_ASSESSED])
-            
+
             avg_score = sum(a.score for a in assessments) / len(assessments) if assessments else 0
-            
+
             return {
                 "summary": {
                     "total_controls": total_controls,

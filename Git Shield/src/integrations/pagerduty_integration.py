@@ -7,6 +7,8 @@ import os
 import json
 import logging
 import time
+import threading
+from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Set
 from dataclasses import dataclass, field
@@ -189,7 +191,7 @@ class Schedule:
 
 class PagerDutyIntegration:
     """Full PagerDuty integration for incident management, on-call, and alerting."""
-    
+
     def __init__(self, config: PagerDutyConfig):
         self.config = config
         self.base_url = f"https://{config.subdomain}.pagerduty.com/api/v{config.api_version}"
@@ -204,63 +206,63 @@ class PagerDutyIntegration:
         self._cache = {}
         self._cache_ttl = {}
         self._lock = threading.RLock()
-    
+
     def _request(self, method: str, endpoint: str, **kwargs) -> requests.Response:
         url = f"{self.base_url}{endpoint}"
         kwargs.setdefault('headers', {'Content-Type': 'application/json', 'Accept': 'application/json'})
         kwargs.setdefault('timeout', self.config.timeout)
-        
+
         for attempt in range(self.config.max_retries):
             try:
                 response = requests.request(method, url, **kwargs)
-                
+
                 if response.status_code == 429:
                     retry_after = int(response.headers.get('Retry-After', 60))
                     time.sleep(retry_after)
                     continue
-                
+
                 if response.status_code >= 500:
                     if attempt < self.config.max_retries - 1:
                         time.sleep(2 ** attempt)
                         continue
-                
+
                 return response
-            
+
             except requests.RequestException as e:
                 if attempt == self.config.max_retries - 1:
                     raise
                 time.sleep(2 ** attempt)
-        
+
         raise Exception(f"Max retries exceeded for {method} {endpoint}")
-    
+
     def _api_call(self, method: str, endpoint: str, **kwargs) -> Dict:
         response = self._request(method, endpoint, **kwargs)
-        
+
         if response.status_code == 404:
             raise Exception(f"Resource not found: {endpoint}")
-        
+
         response.raise_for_status()
-        
+
         if response.status_code == 204:
             return {}
-        
+
         return response.json()
-    
+
     def get(self, endpoint: str, params: Dict = None) -> Dict:
         return self._api_call('GET', endpoint, params=params)
-    
+
     def post(self, endpoint: str, data: Dict) -> Dict:
         return self._api_call('POST', endpoint, json=data)
-    
+
     def put(self, endpoint: str, data: Dict) -> Dict:
         return self._api_call('PUT', endpoint, json=data)
-    
+
     def delete(self, endpoint: str) -> bool:
         response = self._api_call('DELETE', endpoint)
         return True
-    
+
     # ==================== Incidents ====================
-    
+
     def create_incident(self, incident_data: Dict) -> PagerDutyIncident:
         """Create a new incident."""
         payload = {
@@ -275,33 +277,33 @@ class PagerDutyIntegration:
                 }
             }
         }
-        
+
         if 'priority_id' in incident_data:
             payload['incident']['priority'] = {'id': incident_data['priority_id'], 'type': 'priority_reference'}
-        
+
         if 'escalation_policy_id' in incident_data:
             payload['incident']['escalation_policy'] = {'id': incident_data['escalation_policy_id'], 'type': 'escalation_policy_reference'}
-        
+
         if 'assignees' in incident_data:
             payload['incident']['assignments'] = [
                 {'assignee': {'id': a, 'type': 'user_reference'}} for a in incident_data['assignees']
             ]
-        
+
         if 'incident_key' in incident_data:
             payload['incident']['incident_key'] = incident_data['incident_key']
-        
+
         response = self.post('/incidents', payload)
         return self._parse_incident(response['incident'])
-    
+
     def create_security_incident(self, finding: Dict, service_id: str,
-                                escalation_policy_id: str = None) -> PagerDutyIncident:
+                                 escalation_policy_id: str = None) -> PagerDutyIncident:
         """Create incident from security finding."""
         severity = finding.get('severity', 'medium').lower()
         urgency_map = {'critical': 'high', 'high': 'high', 'medium': 'high', 'low': 'low', 'info': 'low'}
-        
+
         title = f"[Security] {finding.get('rule_name', 'Security Finding')}: {finding.get('file_path', '')}"
         description = self._build_incident_description(finding)
-        
+
         return self.create_incident({
             'title': title,
             'description': description,
@@ -310,7 +312,7 @@ class PagerDutyIntegration:
             'escalation_policy_id': escalation_policy_id,
             'incident_key': finding.get('finding_id', ''),
         })
-    
+
     def _build_incident_description(self, finding: Dict) -> str:
         lines = [
             "*Security Finding Details*",
@@ -334,11 +336,11 @@ class PagerDutyIntegration:
             f"*First Seen:* {finding.get('first_seen_at', 'Unknown')}"
         ]
         return "\n".join(lines)
-    
+
     def get_incident(self, incident_id: str) -> PagerDutyIncident:
         data = self.get(f'/incidents/{incident_id}')
         return self._parse_incident(data['incident'])
-    
+
     def _parse_incident(self, data: Dict) -> PagerDutyIncident:
         return PagerDutyIncident(
             id=data.get('id', ''),
@@ -367,11 +369,11 @@ class PagerDutyIntegration:
             teams=data.get('teams', []),
             pending_actions=data.get('pending_actions', [])
         )
-    
-    def list_incidents(self, statuses: List[str] = None, 
-                      service_ids: List[str] = None,
-                      team_ids: List[str] = None,
-                      limit: int = 100) -> List[PagerDutyIncident]:
+
+    def list_incidents(self, statuses: List[str] = None,
+                       service_ids: List[str] = None,
+                       team_ids: List[str] = None,
+                       limit: int = 100) -> List[PagerDutyIncident]:
         params = {'limit': limit}
         if statuses:
             params['statuses[]'] = statuses
@@ -379,77 +381,77 @@ class PagerDutyIntegration:
             params['service_ids[]'] = service_ids
         if team_ids:
             params['team_ids[]'] = team_ids
-        
+
         data = self.get('/incidents', params=params)
         return [self._parse_incident(i) for i in data.get('incidents', [])]
-    
+
     def acknowledge_incident(self, incident_id: str, user_id: str = None) -> PagerDutyIncident:
         payload = {'incident': {'type': 'incident_reference', 'status': 'acknowledged'}}
         if user_id:
             payload['incident']['acknowledged_by'] = {'id': user_id, 'type': 'user_reference'}
-        
+
         data = self.put(f'/incidents/{incident_id}', payload)
         return self._parse_incident(data['incident'])
-    
-    def resolve_incident(self, incident_id: str, resolution: str = None, 
-                        user_id: str = None) -> PagerDutyIncident:
+
+    def resolve_incident(self, incident_id: str, resolution: str = None,
+                         user_id: str = None) -> PagerDutyIncident:
         payload = {'incident': {'type': 'incident_reference', 'status': 'resolved'}}
         if resolution:
             payload['incident']['resolution'] = resolution
         if user_id:
             payload['incident']['resolved_by'] = {'id': user_id, 'type': 'user_reference'}
-        
+
         data = self.put(f'/incidents/{incident_id}', payload)
         return self._parse_incident(data['incident'])
-    
+
     def add_note(self, incident_id: str, content: str, user_id: str = None) -> Dict:
         payload = {'note': {'content': content}}
         if user_id:
             payload['note']['user'] = {'id': user_id, 'type': 'user_reference'}
-        
+
         return self.post(f'/incidents/{incident_id}/notes', payload)
-    
-    def add_responder(self, incident_id: str, user_id: str = None, 
-                     requester_id: str = None, message: str = None) -> Dict:
+
+    def add_responder(self, incident_id: str, user_id: str = None,
+                      requester_id: str = None, message: str = None) -> Dict:
         payload = {}
         if user_id:
             payload['requester_id'] = user_id
         if message:
             payload['message'] = message
-        
+
         return self.post(f'/incidents/{incident_id}/responders', payload)
-    
+
     def snooze_incident(self, incident_id: str, duration_seconds: int = 3600) -> PagerDutyIncident:
         data = self.post(f'/incidents/{incident_id}/snooze', {'duration': duration_seconds})
         return self._parse_incident(data['incident'])
-    
-    def reassign_incident(self, incident_id: str, user_id: str, 
-                         requester_id: str = None) -> PagerDutyIncident:
+
+    def reassign_incident(self, incident_id: str, user_id: str,
+                          requester_id: str = None) -> PagerDutyIncident:
         payload = {'assignee': {'id': user_id, 'type': 'user_reference'}}
         if requester_id:
             payload['requester_id'] = requester_id
-        
+
         data = self.put(f'/incidents/{incident_id}', {'incident': payload})
         return self._parse_incident(data['incident'])
-    
+
     # ==================== Services ====================
-    
+
     def create_service(self, service_data: Dict) -> PagerDutyService:
         payload = {'service': service_data}
         response = self.post('/services', payload)
         return self._parse_service(response['service'])
-    
+
     def get_service(self, service_id: str) -> Optional[PagerDutyService]:
         try:
             data = self.get(f'/services/{service_id}')
             return self._parse_service(data['service'])
         except Exception:
             return None
-    
+
     def list_services(self, limit: int = 100) -> List[PagerDutyService]:
         data = self.get('/services', params={'limit': limit})
         return [self._parse_service(s) for s in data.get('services', [])]
-    
+
     def _parse_service(self, data: Dict) -> PagerDutyService:
         return PagerDutyService(
             id=data.get('id', ''),
@@ -473,31 +475,31 @@ class PagerDutyIntegration:
             teams=data.get('teams', []),
             integrations=data.get('integrations', [])
         )
-    
+
     def update_service(self, service_id: str, data: Dict) -> PagerDutyService:
         response = self.put(f'/services/{service_id}', {'service': data})
         return self._parse_service(response['service'])
-    
+
     def get_service_integrations(self, service_id: str) -> List[Dict]:
         data = self.get(f'/services/{service_id}/integrations')
         return data.get('integrations', [])
-    
+
     def create_integration(self, service_id: str, integration_data: Dict) -> Dict:
         return self.post(f'/services/{service_id}/integrations', integration_data)
-    
+
     # ==================== Escalation Policies ====================
-    
+
     def get_escalation_policy(self, policy_id: str) -> Optional[EscalationPolicy]:
         try:
             data = self.get(f'/escalation_policies/{policy_id}')
             return self._parse_escalation_policy(data['escalation_policy'])
         except Exception:
             return None
-    
+
     def list_escalation_policies(self, limit: int = 100) -> List[EscalationPolicy]:
         data = self.get('/escalation_policies', params={'limit': limit})
         return [self._parse_escalation_policy(p) for p in data.get('escalation_policies', [])]
-    
+
     def _parse_escalation_policy(self, data: Dict) -> EscalationPolicy:
         return EscalationPolicy(
             id=data.get('id', ''),
@@ -515,20 +517,20 @@ class PagerDutyIntegration:
             last_updated_by=data.get('last_updated_by', {}),
             last_updated_at=data.get('last_updated_at', '')
         )
-    
+
     # ==================== Schedules ====================
-    
+
     def get_schedule(self, schedule_id: str) -> Optional[Schedule]:
         try:
             data = self.get(f'/schedules/{schedule_id}')
             return self._parse_schedule(data['schedule'])
         except Exception:
             return None
-    
+
     def list_schedules(self, limit: int = 100) -> List[Schedule]:
         data = self.get('/schedules', params={'limit': limit})
         return [self._parse_schedule(s) for s in data.get('schedules', [])]
-    
+
     def _parse_schedule(self, data: Dict) -> Schedule:
         return Schedule(
             id=data.get('id', ''),
@@ -544,9 +546,9 @@ class PagerDutyIntegration:
             final_schedule=data.get('final_schedule', {}),
             users=data.get('users', [])
         )
-    
-    def get_oncall(self, schedule_ids: List[str] = None, 
-                  since: str = None, until: str = None) -> List[OnCallEntry]:
+
+    def get_oncall(self, schedule_ids: List[str] = None,
+                   since: str = None, until: str = None) -> List[OnCallEntry]:
         params = {}
         if schedule_ids:
             params['schedule_ids[]'] = schedule_ids
@@ -554,7 +556,7 @@ class PagerDutyIntegration:
             params['since'] = since
         if until:
             params['until'] = until
-        
+
         data = self.get('/oncalls', params=params)
         oncalls = []
         for o in data.get('oncalls', []):
@@ -572,25 +574,25 @@ class PagerDutyIntegration:
                 end=o.get('end', '')
             ))
         return oncalls
-    
+
     def get_current_oncall(self, schedule_id: str) -> Optional[OnCallEntry]:
         now = datetime.now(timezone.utc).isoformat()
         oncalls = self.get_oncall([schedule_id], since=now, until=now)
         return oncalls[0] if oncalls else None
-    
+
     # ==================== Users ====================
-    
+
     def get_user(self, user_id: str) -> Optional[PagerDutyUser]:
         try:
             data = self.get(f'/users/{user_id}')
             return self._parse_user(data['user'])
         except Exception:
             return None
-    
+
     def list_users(self, limit: int = 100) -> List[PagerDutyUser]:
         data = self.get('/users', params={'limit': limit})
         return [self._parse_user(u) for u in data.get('users', [])]
-    
+
     def _parse_user(self, data: Dict) -> PagerDutyUser:
         return PagerDutyUser(
             id=data.get('id', ''),
@@ -606,26 +608,26 @@ class PagerDutyIntegration:
             avatar_url=data.get('avatar_url', ''),
             invocation=data.get('invocation', {})
         )
-    
+
     def get_current_user(self) -> PagerDutyUser:
         data = self.get('/users/me')
         return self._parse_user(data['user'])
-    
+
     # ==================== Teams ====================
-    
+
     def list_teams(self, limit: int = 100) -> List[Dict]:
         data = self.get('/teams', params={'limit': limit})
         return data.get('teams', [])
-    
+
     def get_team(self, team_id: str) -> Optional[Dict]:
         try:
             data = self.get(f'/teams/{team_id}')
             return data.get('team', {})
         except Exception:
             return None
-    
+
     # ==================== Alerts ====================
-    
+
     def create_alert(self, alert_data: Dict) -> PagerDutyAlert:
         """Create an alert (will create incident if no open incident with same key)."""
         payload = {
@@ -643,13 +645,13 @@ class PagerDutyIntegration:
                 'routing_key': alert_data.get('routing_key', '')
             }
         }
-        
+
         if 'dedup_key' in alert_data:
             payload['alert']['dedup_key'] = alert_data['dedup_key']
-        
+
         response = self.post('/alerts', payload)
         return self._parse_alert(response['alert'])
-    
+
     def _parse_alert(self, data: Dict) -> PagerDutyAlert:
         return PagerDutyAlert(
             id=data.get('id', ''),
@@ -668,15 +670,15 @@ class PagerDutyIntegration:
             links=data.get('links', {}),
             responders=data.get('responders', [])
         )
-    
+
     def resolve_alert(self, alert_id: str, resolution: str = '') -> PagerDutyAlert:
         data = self.put(f'/alerts/{alert_id}', {'alert': {'status': 'resolved', 'resolution': resolution}})
         return self._parse_alert(data['alert'])
-    
+
     # ==================== Webhooks ====================
-    
-    def register_webhook(self, url: str, events: List[str], 
-                        filter_conditions: Dict = None) -> Dict:
+
+    def register_webhook(self, url: str, events: List[str],
+                         filter_conditions: Dict = None) -> Dict:
         """Register webhook via Extensions API."""
         payload = {
             'extension': {
@@ -687,22 +689,22 @@ class PagerDutyIntegration:
                 'filter': filter_conditions or {}
             }
         }
-        
+
         response = self.post('/extensions', payload)
         return response.get('extension', {})
-    
+
     def list_webhooks(self) -> List[Dict]:
         data = self.get('/extensions')
         return [e for e in data.get('extensions', []) if e.get('type') == 'generic_webhook_v2']
-    
+
     def delete_webhook(self, extension_id: str) -> bool:
         self.delete(f'/extensions/{extension_id}')
         return True
-    
+
     # ==================== Analytics/Reporting ====================
-    
+
     def get_incident_metrics(self, since: str = None, until: str = None,
-                            service_ids: List[str] = None) -> Dict:
+                             service_ids: List[str] = None) -> Dict:
         """Get incident analytics."""
         params = {}
         if since:
@@ -711,34 +713,34 @@ class PagerDutyIntegration:
             params['until'] = until
         if service_ids:
             params['service_ids[]'] = service_ids
-        
+
         # Use analytics API
         data = self.get('/analytics/metrics/incidents', params=params)
         return data
-    
+
     def get_incident_counts_by_status(self, since: str = None) -> Dict:
         """Get incident count by status."""
         params = {}
         if since:
             params['since'] = since
-        
+
         # Get all incidents and aggregate
         incidents = self.list_incidents(limit=10000)
-        
+
         counts = defaultdict(int)
         for inc in incidents:
             counts[inc.status] += 1
-        
+
         return dict(counts)
-    
+
     def get_mean_time_to_acknowledge(self, since: str = None) -> float:
         """Calculate MTTA."""
         params = {}
         if since:
             params['since'] = since
-        
+
         incidents = self.list_incidents(limit=10000)
-        
+
         total_mtta = 0
         count = 0
         for inc in incidents:
@@ -748,17 +750,17 @@ class PagerDutyIntegration:
                 mtta = (acked - created).total_seconds() / 60  # minutes
                 total_mtta += mtta
                 count += 1
-        
+
         return total_mtta / count if count > 0 else 0
-    
+
     def get_mean_time_to_resolve(self, since: str = None) -> float:
         """Calculate MTTR."""
         params = {}
         if since:
             params['since'] = since
-        
+
         incidents = self.list_incidents(statuses=['resolved'], limit=10000)
-        
+
         total_mttr = 0
         count = 0
         for inc in incidents:
@@ -768,16 +770,16 @@ class PagerDutyIntegration:
                 mttr = (resolved - created).total_seconds() / 60  # minutes
                 total_mttr += mttr
                 count += 1
-        
+
         return total_mttr / count if count > 0 else 0
-    
+
     def get_oncall_schedule(self, schedule_id: str, days: int = 7) -> List[Dict]:
         """Get on-call schedule for next N days."""
         since = datetime.now(timezone.utc).isoformat()
         until = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
-        
+
         oncalls = self.get_oncall([schedule_id], since=since, until=until)
-        
+
         schedule = []
         for oc in oncalls:
             schedule.append({
@@ -789,19 +791,19 @@ class PagerDutyIntegration:
                 'schedule': oc.schedule.get('summary', ''),
                 'escalation_policy': oc.escalation_policy.get('summary', '')
             })
-        
+
         return schedule
-    
+
     # ==================== Security Finding Helpers ====================
-    
+
     def create_incident_from_finding(self, finding: Dict, service_id: str,
-                                    escalation_policy_id: str = None) -> PagerDutyIncident:
+                                     escalation_policy_id: str = None) -> PagerDutyIncident:
         """Create PagerDuty incident from security finding."""
         severity = finding.get('severity', 'medium').lower()
         urgency_map = {'critical': 'high', 'high': 'high', 'medium': 'high', 'low': 'low', 'info': 'low'}
-        
+
         return self.create_security_incident(finding, service_id, escalation_policy_id)
-    
+
     def create_alert_from_finding(self, finding: Dict, routing_key: str) -> PagerDutyAlert:
         """Create alert from security finding (uses Events API v2)."""
         severity = finding.get('severity', 'medium').lower()
@@ -812,7 +814,7 @@ class PagerDutyIntegration:
             'low': 'info',
             'info': 'info'
         }
-        
+
         return self.create_alert({
             'summary': f"[Security] {finding.get('rule_name', 'Security Finding')}",
             'source': 'GitShield',
@@ -834,7 +836,7 @@ class PagerDutyIntegration:
             },
             'routing_key': routing_key
         })
-    
+
     def resolve_alert_from_finding(self, finding_id: str, routing_key: str) -> bool:
         """Resolve alert by dedup key (finding_id)."""
         # For Events API v2, we need to send resolve event with same dedup_key
@@ -843,7 +845,7 @@ class PagerDutyIntegration:
             'event_action': 'resolve',
             'dedup_key': finding_id
         }
-        
+
         # Use Events API v2 endpoint
         url = 'https://events.pagerduty.com/v2/enqueue'
         headers = {'Content-Type': 'application/json'}

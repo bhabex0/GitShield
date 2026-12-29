@@ -35,7 +35,7 @@ import re
 import uuid
 import time
 from collections import defaultdict, deque
-from typing import Optional, Any
+from typing import Optional, Any, List
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Depends, Request
@@ -44,8 +44,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-load_dotenv()
+# Module-level logger (audit 2026-12-30: the compliance-dashboard defensive
+# except referenced `logger`, which previously existed only as function-local
+# assignments - a NameError waiting to happen on that path).
+logger = logging.getLogger(__name__)
 
+load_dotenv()
 
 
 # ============================================================================
@@ -1141,7 +1145,6 @@ def _public_user_payload(user: dict) -> dict:
     }
 
 
-
 def _sso_config(provider: str) -> dict:
     provider = (provider or "").strip().lower()
     cfg = {
@@ -1228,6 +1231,7 @@ def auth_sso_start(provider: str, next: str = "/IRM-dashboard"):
         raise HTTPException(status_code=503, detail=f"{provider} SSO is not configured. Ask Super Admin to configure it.")
     # Safe stub: real OIDC redirect/token exchange requires provider config + callback.
     raise HTTPException(status_code=503, detail=f"{cfg['label']} SSO is not fully configured on this server. Configure OIDC settings or use an assigned token.")
+
 
 @app.get("/api/auth/me")
 def auth_me(current_user: dict = Depends(require_viewer)):
@@ -1362,7 +1366,7 @@ async def health_detailed(current_user: dict = Depends(require_admin)):
     """Detailed health check with readiness and liveness probes."""
     db_path = get_db_path()
     db_exists = Path(db_path).exists()
-    
+
     # Check database connectivity
     db_healthy = False
     db_error = None
@@ -1374,7 +1378,7 @@ async def health_detailed(current_user: dict = Depends(require_admin)):
             db_healthy = True
         except Exception as e:
             db_error = str(e)
-    
+
     # Check disk space
     try:
         import shutil
@@ -1386,10 +1390,10 @@ async def health_detailed(current_user: dict = Depends(require_admin)):
         disk_free_gb = 0
         disk_total_gb = 0
         disk_healthy = False
-    
+
     # Overall status
     overall_healthy = db_exists and db_healthy and disk_healthy
-    
+
     return {
         "status": "healthy" if overall_healthy else "unhealthy",
         "service": "GitShield",
@@ -1423,7 +1427,7 @@ async def version():
         ).strip()
     except Exception:
         commit_hash = "unknown"
-    
+
     try:
         build_date = subprocess.check_output(
             ["git", "log", "-1", "--format=%ci", "HEAD"],
@@ -1431,7 +1435,7 @@ async def version():
         ).strip()
     except Exception:
         build_date = "unknown"
-    
+
     return {
         "version": "0.2.0",
         "commit_hash": commit_hash,
@@ -1726,8 +1730,8 @@ def bulk_update_findings(body: dict, current_user: dict = Depends(require_analys
                 (status, *updated_ids),
             )
             write_audit(conn, current_user.get("id", "system"), "findings_bulk_updated",
-                         "finding", ",".join(str(i) for i in updated_ids)[:200],
-                         {"status": status, "finding_ids": updated_ids})
+                        "finding", ",".join(str(i) for i in updated_ids)[:200],
+                        {"status": status, "finding_ids": updated_ids})
         return {
             "status": "ok",
             "updated": len(updated_ids),
@@ -1945,7 +1949,7 @@ def patch_finding(finding_id: int, body: dict, current_user: dict = Depends(requ
             (*params, finding_id),
         )
         write_audit(conn, current_user.get("id", "system"), "finding_updated",
-                     "finding", str(finding_id), changes)
+                    "finding", str(finding_id), changes)
         updated = _fetch_finding_detail(conn, finding_id)
         return {"status": "ok", "finding_id": finding_id, "finding": updated}
     finally:
@@ -2750,8 +2754,8 @@ def correlate_dark_web_alerts(body: dict | None = None, current_user: dict = Dep
                 created += alert_created
         if created:
             write_audit(conn, current_user.get("id", "system"), "dark_web_alerts_correlated",
-                         "threat_intel", str(alert_id or "all"),
-                         {"alerts_processed": len(alerts), "correlations_created": created})
+                        "threat_intel", str(alert_id or "all"),
+                        {"alerts_processed": len(alerts), "correlations_created": created})
         return {
             "status": "ok",
             "alerts_processed": len(alerts),
@@ -2837,10 +2841,10 @@ def import_dark_web_indicators(body: dict, current_user: dict = Depends(require_
             if monitor.correlate_finding(finding):
                 matched_findings.append(finding.get("id"))
         write_audit(conn, current_user.get("id", "system"), "dark_web_indicators_imported",
-                     "threat_intel", source_type,
-                     {"source_type": source_type, "imported": imported,
-                      "matched_findings": len(matched_findings),
-                      "mirrored_to_iocs": mirrored})
+                    "threat_intel", source_type,
+                    {"source_type": source_type, "imported": imported,
+                     "matched_findings": len(matched_findings),
+                     "mirrored_to_iocs": mirrored})
     finally:
         conn.close()
 
@@ -3151,7 +3155,8 @@ def _dark_web_export_rows(conn):
 def dark_web_export_csv(current_user: dict = Depends(require_analyst)):
     """Export dark-web alerts as CSV."""
     from fastapi.responses import StreamingResponse
-    import csv, io as _io
+    import csv
+    import io as _io
     conn = get_db_connection()
     try:
         rows = _dark_web_export_rows(conn)
@@ -3237,8 +3242,6 @@ def dark_web_export_yara(current_user: dict = Depends(require_analyst)):
                     headers={"Content-Disposition": "attachment; filename=darkweb.yara"})
 
 
-
-
 # =============================================================================
 # FINDINGS EXPORT ENDPOINTS
 # =============================================================================
@@ -3253,7 +3256,8 @@ def export_findings_csv(
 ):
     """Export findings as CSV."""
     from fastapi.responses import StreamingResponse
-    import csv, io as _io
+    import csv
+    import io as _io
 
     conn = get_db_connection()
     try:
@@ -3325,8 +3329,6 @@ def export_findings_json(
                     headers={"Content-Disposition": "attachment; filename=findings.json"})
 
 
-
-
 # =============================================================================
 # SCHEDULED / RECURRING SCANS API
 # =============================================================================
@@ -3390,8 +3392,6 @@ def delete_scan_schedule(
     return {"status": "deleted", "schedule_id": schedule_id}
 
 
-
-
 # =============================================================================
 # INTEGRATION HEALTH CHECK API
 # =============================================================================
@@ -3413,8 +3413,6 @@ def integrations_health(
     ]
     # In production, this would actually ping each integration endpoint
     return {"integrations": integrations, "all_healthy": True}
-
-
 
 
 # =============================================================================
@@ -3972,12 +3970,14 @@ def threat_landscape_summary(current_user: dict = Depends(require_viewer)):
     conn = get_db_connection()
     try:
         summary = {}
+
         def safe_count(sql, params=()):
             try:
                 row = conn.execute(sql, params).fetchone()
                 return row[0] if row else 0
             except sqlite3.Error:
                 return 0
+
         def safe_dict(sql, params=()):
             try:
                 rows = conn.execute(sql, params).fetchall()
@@ -4258,11 +4258,11 @@ async def scan_cloud_secrets(
         from ..scanner.cloud_secrets import create_cloud_orchestrator
         from ..main import load_config
         from datetime import datetime
-        
+
         logger = logging.getLogger(__name__)
-        
+
         config = load_config("src/config.example.yaml")
-        
+
         # Update config with request-specific provider configs
         if "aws" in body:
             config.setdefault("cloud_scanning", {})["aws"] = {**config.get("cloud_scanning", {}).get("aws", {}), **body["aws"], "enabled": True}
@@ -4270,7 +4270,7 @@ async def scan_cloud_secrets(
             config.setdefault("cloud_scanning", {})["gcp"] = {**config.get("cloud_scanning", {}).get("gcp", {}), **body["gcp"], "enabled": True}
         if "azure" in body:
             config.setdefault("cloud_scanning", {})["azure"] = {**config.get("cloud_scanning", {}).get("azure", {}), **body["azure"], "enabled": True}
-        
+
         # If providers list specified, only enable those
         providers = body.get("providers", ["aws", "gcp", "azure"])
         if "aws" not in providers:
@@ -4279,14 +4279,14 @@ async def scan_cloud_secrets(
             config.setdefault("cloud_scanning", {})["gcp"] = {"enabled": False}
         if "azure" not in providers:
             config.setdefault("cloud_scanning", {})["azure"] = {"enabled": False}
-        
+
         orchestrator = create_cloud_orchestrator("src/config.example.yaml")
         # Override config with request-specific settings
         orchestrator.config = config
         orchestrator._init_scanners()
-        
+
         results = orchestrator.scan_all()
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -4317,7 +4317,7 @@ async def scan_cloud_secrets(
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "scan_id": None,
@@ -4399,22 +4399,22 @@ async def scan_sprint1(
     try:
         from ..scanner.sprint1_scanners import create_sprint1_orchestrator
         from datetime import datetime
-        
+
         logger = logging.getLogger(__name__)
-        
+
         repo_path = body.get("repo_path")
         if not repo_path:
             raise HTTPException(status_code=400, detail="repo_path is required")
-        
+
         repo = body.get("repo", "")
         commit_sha = body.get("commit_sha", "")
-        
+
         # Build config from request
         config = {"sprint1": body.get("scanners", {})}
-        
+
         orchestrator = create_sprint1_orchestrator(config)
         results = orchestrator.scan_repo(repo_path, repo, commit_sha)
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -4429,18 +4429,18 @@ async def scan_sprint1(
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}", 
+                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}",
                     0, 0, 0,
                     finding.rule_id, finding.rule_name, finding.category,
                     finding.severity, finding.file_path, "", finding.commit_sha, "",
-                    finding.evidence_redacted, 1, "new", 
+                    finding.evidence_redacted, 1, "new",
                     now, now, now, now,
                     now
                 ))
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "scan_id": None,
@@ -4534,13 +4534,13 @@ async def scan_sprint2(
     try:
         from ..scanner.sprint2_scanners import create_sprint2_orchestrator
         from datetime import datetime
-        
+
         logger = logging.getLogger(__name__)
-        
+
         repo_path = body.get("repo_path")
         if not repo_path:
             raise HTTPException(status_code=400, detail="repo_path is required")
-        
+
         repo = body.get("repo", "")
         branch = body.get("branch", "main")
         scan_history = body.get("scan_history", True)
@@ -4549,17 +4549,17 @@ async def scan_sprint2(
         upstream = body.get("upstream", "")
         max_history_commits = body.get("max_history_commits", 100)
         config = body.get("config", {})
-        
+
         orchestrator = create_sprint2_orchestrator(config)
         results = orchestrator.scan_repo(
-            repo_path, repo, branch, 
+            repo_path, repo, branch,
             scan_history=scan_history,
             scan_canaries=scan_canaries,
             scan_fork=scan_fork,
             upstream=upstream,
             max_history_commits=max_history_commits
         )
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -4574,18 +4574,18 @@ async def scan_sprint2(
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}_{finding.commit_sha}", 
+                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}_{finding.commit_sha}",
                     0, 0, 0,
                     finding.rule_id, finding.rule_name, finding.category,
                     finding.severity, finding.file_path, "", finding.commit_sha, "",
-                    finding.evidence_redacted, 1, "new", 
+                    finding.evidence_redacted, 1, "new",
                     now, now, now, now,
                     now
                 ))
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "scan_id": None,
@@ -4639,21 +4639,21 @@ async def scan_sprint2_changes(
     try:
         from ..scanner.sprint2_scanners import create_sprint2_orchestrator
         from datetime import datetime
-        
+
         logger = logging.getLogger(__name__)
-        
+
         repo_path = body.get("repo_path")
         if not repo_path:
             raise HTTPException(status_code=400, detail="repo_path is required")
-        
+
         repo = body.get("repo", "")
         branch = body.get("branch", "main")
         base_commit = body.get("base_commit")
         head_commit = body.get("head_commit")
-        
+
         orchestrator = create_sprint2_orchestrator({})
         results = orchestrator.scan_changes(repo_path, repo, branch, base_commit, head_commit)
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -4668,18 +4668,18 @@ async def scan_sprint2_changes(
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}_{finding.commit_sha}", 
+                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}_{finding.commit_sha}",
                     0, 0, 0,
                     finding.rule_id, finding.rule_name, finding.category,
                     finding.severity, finding.file_path, "", finding.commit_sha, "",
-                    finding.evidence_redacted, 1, "new", 
+                    finding.evidence_redacted, 1, "new",
                     now, now, now, now,
                     now
                 ))
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "scan_id": None,
@@ -4776,13 +4776,13 @@ async def scan_sprint3(
     try:
         from ..scanner.sprint3_scanners import create_sprint3_orchestrator
         from datetime import datetime
-        
+
         logger = logging.getLogger(__name__)
-        
+
         repo_path = body.get("repo_path")
         if not repo_path:
             raise HTTPException(status_code=400, detail="repo_path is required")
-        
+
         repo = body.get("repo", "")
         branch = body.get("branch", "main")
         generate_sbom = body.get("generate_sbom", True)
@@ -4792,7 +4792,7 @@ async def scan_sprint3(
         scan_sast = body.get("scan_sast", True)
         compliance_frameworks = body.get("compliance_frameworks", ["gdpr", "soc2"])
         config = body.get("config", {})
-        
+
         orchestrator = create_sprint3_orchestrator(config)
         results = orchestrator.scan_repo(
             repo_path, repo, branch,
@@ -4803,7 +4803,7 @@ async def scan_sprint3(
             scan_sast=scan_sast,
             compliance_frameworks=compliance_frameworks
         )
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -4818,18 +4818,18 @@ async def scan_sprint3(
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    f"{finding['scanner']}_{finding['rule_id']}_{finding['file_path']}_{finding.get('line_number', 0) or 0}_{finding.get('commit_sha', '')}", 
+                    f"{finding['scanner']}_{finding['rule_id']}_{finding['file_path']}_{finding.get('line_number', 0) or 0}_{finding.get('commit_sha', '')}",
                     0, 0, 0,
                     finding['rule_id'], finding['rule_name'], finding['category'],
                     finding['severity'], finding['file_path'], "", finding.get('commit_sha', ''), "",
-                    finding['evidence_redacted'], 1, "new", 
+                    finding['evidence_redacted'], 1, "new",
                     now, now, now, now,
                     now
                 ))
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "scan_id": None,
@@ -4945,7 +4945,7 @@ async def get_compliance_report(
     valid_frameworks = ["gdpr", "soc2", "hipaa", "pci_dss", "iso27001", "nist_csf", "nist_800_53", "nist_800_171", "fedramp", "cmmc", "cis"]
     if framework not in valid_frameworks:
         raise HTTPException(status_code=400, detail=f"Invalid framework. Must be one of: {valid_frameworks}")
-    
+
     # Get recent findings for compliance assessment
     conn = get_db_connection()
     try:
@@ -4958,7 +4958,7 @@ async def get_compliance_report(
             LIMIT 500
         """)
         rows = cursor.fetchall()
-        
+
         # Convert to Sprint3Finding objects for compliance reporter
         from ..scanner.sprint3_scanners import ComplianceReporter, Sprint3Finding
         findings = []
@@ -4989,7 +4989,7 @@ async def get_compliance_report(
                 scanner = 'cloud'
             else:
                 scanner = 'unknown'
-            
+
             findings.append(Sprint3Finding(
                 scanner=scanner,
                 rule_id=rule_id,
@@ -5001,7 +5001,7 @@ async def get_compliance_report(
                 evidence_redacted=row[5],
                 discovered_at=row[6]
             ))
-        
+
         reporter = ComplianceReporter()
         report = reporter.generate_report(framework, findings, "all_repos")
         return report
@@ -5044,13 +5044,13 @@ async def enterprise_sprint1_scan(
     """
     try:
         from ..scanner.enterprise_scanners import create_sprint1_enterprise_orchestrator
-        
+
         logger = logging.getLogger(__name__)
-        
+
         repo_path = body.get("repo_path")
         if not repo_path:
             raise HTTPException(status_code=400, detail="repo_path is required")
-        
+
         repo = body.get("repo", "")
         branch = body.get("branch", "main")
         scan_container = body.get("scan_container", True)
@@ -5060,7 +5060,7 @@ async def enterprise_sprint1_scan(
         scan_realtime = body.get("scan_realtime", False)
         run_id = body.get("run_id")
         config = body.get("config", {})
-        
+
         orchestrator = create_sprint1_enterprise_orchestrator(config)
         results = orchestrator.scan_repo(
             repo_path, repo, branch,
@@ -5071,7 +5071,7 @@ async def enterprise_sprint1_scan(
             scan_realtime=scan_realtime,
             run_id=run_id
         )
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -5086,18 +5086,18 @@ async def enterprise_sprint1_scan(
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}_{finding.commit_sha}", 
+                    f"{finding.scanner}_{finding.rule_id}_{finding.file_path}_{finding.line_number or 0}_{finding.commit_sha}",
                     0, 0, 0,
                     finding.rule_id, finding.rule_name, finding.category,
                     finding.severity, finding.file_path, "", finding.commit_sha, "",
-                    finding.evidence_redacted, 1, "new", 
+                    finding.evidence_redacted, 1, "new",
                     now, now, now, now,
                     now
                 ))
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "scanners_run": results.get('scanners_run', []),
@@ -5137,10 +5137,10 @@ async def enterprise_sprint1_tools_status(current_user: dict = Depends(require_v
     """Check availability of enterprise tools."""
     try:
         from ..scanner.enterprise_scanners import (
-            TrivyScanner, SyftScanner, CosignSigner, 
+            TrivyScanner, SyftScanner, CosignSigner,
             SemgrepScanner, CodeQLScanner, GitHubActionsRealtimeScanner
         )
-        
+
         tools = {
             "trivy": TrivyScanner().is_available(),
             "syft": SyftScanner().is_available(),
@@ -5149,7 +5149,7 @@ async def enterprise_sprint1_tools_status(current_user: dict = Depends(require_v
             "codeql": CodeQLScanner().is_available(),
             "github_actions_realtime": bool(os.getenv('GITHUB_TOKEN'))
         }
-        
+
         return {
             "tools": tools,
             "all_available": all(tools.values())
@@ -5187,22 +5187,22 @@ async def enterprise_sprint2_policy_evaluate(
     """
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator
-        
+
         logger = logging.getLogger(__name__)
-        
+
         policy_name = body.get("policy_name")
         input_data = body.get("input", {})
-        
+
         if not input_data:
             raise HTTPException(status_code=400, detail="input is required")
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
-        
+
         if policy_name:
             results = orchestrator.evaluate_policy(policy_name, input_data)
         else:
             results = orchestrator.evaluate_policies(input_data)
-        
+
         return {
             "status": "ok",
             "policy_name": policy_name or "all",
@@ -5250,24 +5250,24 @@ async def enterprise_sprint2_argocd_sync(
     """
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator
-        
+
         logger = logging.getLogger(__name__)
-        
+
         app_name = body.get("app_name")
         if not app_name:
             raise HTTPException(status_code=400, detail="app_name is required")
-        
+
         wait = body.get("wait", True)
         prune = body.get("prune", True)
         dry_run = body.get("dry_run", False)
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
-        
+
         if wait:
             result = orchestrator.sync_argocd_app(app_name, wait=True)
         else:
             result = orchestrator.sync_argocd_app(app_name, wait=False)
-        
+
         return {
             "status": "ok" if result.get('success') else "error",
             "app_name": app_name,
@@ -5288,10 +5288,10 @@ async def enterprise_sprint2_argocd_status(
     """Get ArgoCD application status."""
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
         status = orchestrator.get_argocd_status(app_name)
-        
+
         return {
             "status": "ok",
             "app_name": app_name,
@@ -5309,7 +5309,7 @@ async def enterprise_sprint2_api_versions(current_user: dict = Depends(require_v
     """Get API version information."""
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
         return orchestrator.get_api_versions()
     except HTTPException:
@@ -5341,9 +5341,9 @@ async def enterprise_sprint2_schedule_report(
     """
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator, ScheduledReport
-        
+
         logger = logging.getLogger(__name__)
-        
+
         report = ScheduledReport(
             report_id=body.get("report_id") or f"report-{uuid.uuid4().hex[:12]}",
             name=body.get("name"),
@@ -5354,19 +5354,19 @@ async def enterprise_sprint2_schedule_report(
             filters=body.get("filters", {}),
             enabled=body.get("enabled", True)
         )
-        
+
         if not all([report.report_id, report.name, report.cron_expression, report.report_type]):
             raise HTTPException(status_code=400, detail="name, cron_expression, and report_type are required")
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
         success = orchestrator.add_scheduled_report(report)
-        
+
         if not success:
             raise HTTPException(status_code=400, detail="Invalid cron expression or report configuration")
-        
+
         # Start scheduler if not running
         orchestrator.start_scheduler()
-        
+
         return {
             "status": "ok",
             "report": {
@@ -5392,7 +5392,7 @@ async def enterprise_sprint2_list_reports(current_user: dict = Depends(require_v
     """List all scheduled reports."""
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
         return orchestrator.list_scheduled_reports()
     except HTTPException:
@@ -5410,11 +5410,11 @@ async def enterprise_sprint2_delete_report(
     """Delete a scheduled report."""
     try:
         from ..scanner.sprint2_enterprise import create_sprint2_enterprise_orchestrator
-        
+
         orchestrator = create_sprint2_enterprise_orchestrator({})
         if not orchestrator.report_scheduler.remove_report(report_id):
             raise HTTPException(status_code=404, detail="Scheduled report not found")
-        
+
         return {"status": "ok", "report_id": report_id}
     except HTTPException:
         raise
@@ -5432,10 +5432,10 @@ async def enterprise_sprint3_enable_fips(current_user: dict = Depends(require_ad
     """Enable FIPS 140-2 mode."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         success = orchestrator.enable_fips()
-        
+
         return {
             "status": "ok" if success else "error",
             "fips_enabled": success,
@@ -5456,20 +5456,20 @@ async def enterprise_sprint3_fips_hash(
     """FIPS-compliant hashing."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         data = body.get("data")
         algorithm = body.get("algorithm", "sha256")
-        
+
         if not data:
             raise HTTPException(status_code=400, detail="data is required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
-        
+
         if isinstance(data, str):
             data = data.encode()
-        
+
         hash_result = orchestrator.fips_hash(data, algorithm)
-        
+
         return {
             "status": "ok",
             "algorithm": algorithm,
@@ -5490,16 +5490,16 @@ async def enterprise_sprint3_fips_encrypt(
     """FIPS-compliant AES-GCM encryption."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         plaintext = body.get("plaintext")
         key = body.get("key")
         nonce = body.get("nonce")
-        
+
         if not plaintext or not key:
             raise HTTPException(status_code=400, detail="plaintext and key are required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
-        
+
         if isinstance(plaintext, str):
             plaintext = plaintext.encode()
         if isinstance(key, str):
@@ -5508,9 +5508,9 @@ async def enterprise_sprint3_fips_encrypt(
             nonce = bytes.fromhex(nonce)
         elif nonce is None:
             nonce = None
-        
+
         result = orchestrator.fips_encrypt(plaintext, key, nonce)
-        
+
         return {
             "status": "ok",
             "ciphertext": result['ciphertext'],
@@ -5532,17 +5532,17 @@ async def enterprise_sprint3_fips_decrypt(
     """FIPS-compliant AES-GCM decryption."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         ciphertext = body.get("ciphertext")
         key = body.get("key")
         nonce = body.get("nonce")
         tag = body.get("tag")
-        
+
         if not all([ciphertext, key, nonce, tag]):
             raise HTTPException(status_code=400, detail="ciphertext, key, nonce, and tag are required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
-        
+
         if isinstance(ciphertext, str):
             ciphertext = bytes.fromhex(ciphertext)
         if isinstance(key, str):
@@ -5551,9 +5551,9 @@ async def enterprise_sprint3_fips_decrypt(
             nonce = bytes.fromhex(nonce)
         if isinstance(tag, str):
             tag = bytes.fromhex(tag)
-        
+
         plaintext = orchestrator.fips_decrypt(ciphertext, key, nonce, tag)
-        
+
         return {
             "status": "ok",
             "plaintext": plaintext.decode()
@@ -5587,7 +5587,7 @@ async def enterprise_sprint3_create_tenant(
     """Create a new tenant."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         tenant_id = body.get("tenant_id")
         name = (body.get("name") or "").strip()
         domain = (body.get("domain") or "").strip()
@@ -5595,10 +5595,10 @@ async def enterprise_sprint3_create_tenant(
         if not tenant_id and name:
             slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "tenant"
             tenant_id = f"{slug}-{uuid.uuid4().hex[:6]}"
-        
+
         if not all([tenant_id, name, domain]):
             raise HTTPException(status_code=400, detail="name and domain are required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         tenant = orchestrator.create_tenant(tenant_id, name, domain, settings)
 
@@ -5630,7 +5630,7 @@ async def enterprise_sprint3_list_tenants(current_user: dict = Depends(require_a
     """List all tenants."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         tenants = orchestrator.list_tenants()
 
@@ -5664,13 +5664,13 @@ async def enterprise_sprint3_get_tenant(
     """Get tenant by ID."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         tenant = orchestrator.get_tenant(tenant_id)
-        
+
         if not tenant:
             raise HTTPException(status_code=404, detail="Tenant not found")
-        
+
         return {
             "status": "ok",
             "tenant": {
@@ -5700,13 +5700,13 @@ async def enterprise_sprint3_generate_api_key(
     """Generate new API key for tenant."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         api_key = orchestrator.multi_tenant.generate_api_key(tenant_id)
-        
+
         if not api_key:
             raise HTTPException(status_code=404, detail="Tenant not found")
-        
+
         return {
             "status": "ok",
             "tenant_id": tenant_id,
@@ -5730,17 +5730,17 @@ async def enterprise_sprint3_revoke_api_key(
     """Revoke API key for tenant."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         api_key = body.get("api_key")
         if not api_key:
             raise HTTPException(status_code=400, detail="api_key is required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         success = orchestrator.multi_tenant.revoke_api_key(tenant_id, api_key)
-        
+
         if not success:
             raise HTTPException(status_code=404, detail="API key not found")
-        
+
         return {"status": "ok", "tenant_id": tenant_id}
     except HTTPException:
         raise
@@ -5759,14 +5759,14 @@ async def enterprise_sprint3_enrich_alert(
     """Enrich alert with threat intelligence (VirusTotal, AbuseIPDB)."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         alert = body.get("alert")
         if not alert:
             raise HTTPException(status_code=400, detail="alert is required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         enriched = orchestrator.enrich_alert(alert)
-        
+
         return {
             "status": "ok",
             "alert_id": enriched.alert_id,
@@ -5789,23 +5789,23 @@ async def enterprise_sprint3_add_threat_feed(
     """Add threat intelligence feed."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         feed_id = body.get("feed_id")
         name = body.get("name")
         url = body.get("url")
         format = body.get("format", "json")
         interval_hours = body.get("interval_hours", 24)
         auth = body.get("auth")
-        
+
         if not all([feed_id, name, url]):
             raise HTTPException(status_code=400, detail="feed_id, name, and url are required")
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         success = orchestrator.add_threat_feed(feed_id, name, url, format, interval_hours, auth)
-        
+
         if not success:
             raise HTTPException(status_code=400, detail="Failed to add threat feed")
-        
+
         return {"status": "ok", "feed_id": feed_id}
     except HTTPException:
         raise
@@ -5821,10 +5821,10 @@ async def enterprise_sprint3_update_threat_feeds(current_user: dict = Depends(re
     """Update all threat intelligence feeds."""
     try:
         from ..scanner.sprint3_enterprise import create_sprint3_enterprise_orchestrator
-        
+
         orchestrator = create_sprint3_enterprise_orchestrator({})
         results = orchestrator.update_threat_feeds()
-        
+
         return {
             "status": "ok",
             "results": results
@@ -5862,21 +5862,21 @@ async def enterprise_dast_scan(
     """
     try:
         from ..scanner.dast_scanner import create_dast_orchestrator
-        
+
         logger = logging.getLogger(__name__)
-        
+
         target_url = body.get("target_url")
         if not target_url:
             raise HTTPException(status_code=400, detail="target_url is required")
-        
+
         repo = body.get("repo", "")
         use_zap = body.get("use_zap", False)
         use_custom = body.get("use_custom", True)
         config = body.get("config", {})
-        
+
         orchestrator = create_dast_orchestrator(config)
         findings = orchestrator.scan_target(target_url, repo, use_zap, use_custom)
-        
+
         # Store findings in database
         conn = get_db_connection()
         try:
@@ -5891,18 +5891,18 @@ async def enterprise_dast_scan(
                                         detected_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    f"{finding.scanner}_{finding.rule_id}_{finding.url}_{finding.parameter}", 
+                    f"{finding.scanner}_{finding.rule_id}_{finding.url}_{finding.parameter}",
                     0, 0, 0,
                     finding.rule_id, finding.rule_name, finding.category,
                     finding.severity, finding.url, "", "", "",
-                    finding.evidence_redacted, 1, "new", 
+                    finding.evidence_redacted, 1, "new",
                     now, now, now, now,
                     now
                 ))
             conn.commit()
         finally:
             conn.close()
-        
+
         return {
             "status": "ok",
             "target_url": target_url,
@@ -5945,10 +5945,10 @@ async def enterprise_dast_tools_status(current_user: dict = Depends(require_view
     """Check availability of DAST tools."""
     try:
         from ..scanner.dast_scanner import ZAPScanner, CustomDASTScanner
-        
+
         zap = ZAPScanner()
         custom = CustomDASTScanner()
-        
+
         return {
             "tools": {
                 "zap": zap.is_available(),
@@ -5972,7 +5972,7 @@ async def enterprise_ha_status(current_user: dict = Depends(require_viewer)):
     """Get HA/DR cluster status."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator
-        
+
         orchestrator = create_ha_dr_orchestrator({})
         return orchestrator.get_cluster_status()
     except HTTPException:
@@ -5987,7 +5987,7 @@ async def enterprise_ha_health(current_user: dict = Depends(require_viewer)):
     """Get detailed health check status."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator
-        
+
         orchestrator = create_ha_dr_orchestrator({})
         return orchestrator.health.run_checks()
     except HTTPException:
@@ -6002,10 +6002,10 @@ async def enterprise_ha_replication_sync(current_user: dict = Depends(require_ad
     """Manually trigger replica synchronization."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator
-        
+
         orchestrator = create_ha_dr_orchestrator({})
         results = orchestrator.replication.sync_replicas()
-        
+
         return {
             "status": "ok",
             "results": results
@@ -6022,7 +6022,7 @@ async def enterprise_ha_replication_lag(current_user: dict = Depends(require_vie
     """Get replication lag for all replicas."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator
-        
+
         orchestrator = create_ha_dr_orchestrator({})
         return {
             "status": "ok",
@@ -6043,14 +6043,14 @@ async def enterprise_ha_failover(
     """Execute failover to a replica."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator
-        
+
         replica_path = body.get("replica_path")
         if not replica_path:
             raise HTTPException(status_code=400, detail="replica_path is required")
-        
+
         orchestrator = create_ha_dr_orchestrator({})
         success = orchestrator.failover(replica_path)
-        
+
         return {
             "status": "ok" if success else "error",
             "replica_path": replica_path,
@@ -6071,7 +6071,7 @@ async def enterprise_ha_backup(
     """Run a backup job."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator, BackupJob
-        
+
         job_id = body.get("job_id")
         if not job_id:
             # Create ad-hoc backup
@@ -6086,16 +6086,16 @@ async def enterprise_ha_backup(
                 encryption=body.get("encryption", False),
                 enabled=True
             )
-            
+
             from ..scanner.ha_dr import create_ha_dr_orchestrator
             orchestrator = create_ha_dr_orchestrator({})
             orchestrator.backup.add_job(job)
             job_id = job.job_id
-        
+
         from ..scanner.ha_dr import create_ha_dr_orchestrator
         orchestrator = create_ha_dr_orchestrator({})
         result = orchestrator.backup.run_job(job_id)
-        
+
         return {
             "status": "ok" if result.get('success') else "error",
             "job_id": job_id,
@@ -6116,10 +6116,10 @@ async def enterprise_ha_list_backups(
     """List available backups."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator
-        
+
         orchestrator = create_ha_dr_orchestrator({})
         backups = orchestrator.backup.list_backups(job_id)
-        
+
         return {
             "status": "ok",
             "backups": backups
@@ -6139,7 +6139,7 @@ async def enterprise_ha_schedule_backup(
     """Schedule a recurring backup job."""
     try:
         from ..scanner.ha_dr import create_ha_dr_orchestrator, BackupJob
-        
+
         job = BackupJob(
             job_id=body.get("job_id"),
             name=body.get("name"),
@@ -6151,17 +6151,17 @@ async def enterprise_ha_schedule_backup(
             encryption=body.get("encryption", False),
             enabled=body.get("enabled", True)
         )
-        
+
         if not all([job.job_id, job.name]):
             raise HTTPException(status_code=400, detail="job_id and name are required")
-        
+
         from ..scanner.ha_dr import create_ha_dr_orchestrator
         orchestrator = create_ha_dr_orchestrator({})
         success = orchestrator.backup.add_job(job)
-        
+
         if not success:
             raise HTTPException(status_code=400, detail="Invalid schedule or job configuration")
-        
+
         return {
             "status": "ok",
             "job": {
@@ -6234,13 +6234,13 @@ async def enterprise_full_scan(
     """
     try:
         from ..scanner.enterprise_orchestrator import create_enterprise_orchestrator, EnterpriseScanConfig
-        
+
         logger = logging.getLogger(__name__)
-        
+
         repo_path = body.get("repo_path", ".")
         if not repo_path:
             raise HTTPException(status_code=400, detail="repo_path is required")
-        
+
         # Build config
         config = EnterpriseScanConfig(
             repo_path=repo_path,
@@ -6248,13 +6248,13 @@ async def enterprise_full_scan(
             branch=body.get("branch", "main"),
             commit_sha=body.get("commit_sha", ""),
             tenant_id=body.get("tenant_id", "default"),
-            
+
             # Sprint 1
             scan_cloud=body.get("scan_cloud", True),
             scan_github_actions=body.get("scan_github_actions", True),
             scan_terraform=body.get("scan_terraform", True),
             scan_container=body.get("scan_container", True),
-            
+
             # Sprint 2
             scan_sast=body.get("scan_sast", True),
             scan_dast=body.get("scan_dast", False),
@@ -6264,7 +6264,7 @@ async def enterprise_full_scan(
             scan_container_advanced=body.get("scan_container_advanced", True),
             scan_gitops=body.get("scan_gitops", True),
             scan_policy=body.get("scan_policy", True),
-            
+
             # Sprint 3
             scan_fips=body.get("scan_fips", False),
             scan_multi_tenant=body.get("scan_multi_tenant", False),
@@ -6274,14 +6274,14 @@ async def enterprise_full_scan(
             scan_attack_paths=body.get("scan_attack_paths", True),
             scan_aspm=body.get("scan_aspm", True),
             scan_remediation=body.get("scan_remediation", False),
-            
+
             # Config
             cloud_providers=body.get("cloud_providers", ["aws", "gcp", "azure"]),
             policy_frameworks=body.get("policy_frameworks", ["gdpr", "soc2", "hipaa", "pci_dss"]),
             auto_remediate=body.get("auto_remediate", False),
             require_approval=body.get("require_approval", True)
         )
-        
+
         orchestrator = create_enterprise_orchestrator(config)
         result = orchestrator.scan()
 
@@ -6405,35 +6405,35 @@ async def enterprise_dashboard(current_user: dict = Depends(require_viewer)):
         "llm_security": {"total_interactions": 0, "total_findings": 0},
         "attack_paths": {"total": 0, "high_risk": 0, "paths": []}
     }
-    
+
     try:
         from ..scanner.aspm_platform import create_aspm_engine
         aspm = create_aspm_engine()
         result["aspm"] = aspm.get_dashboard_data() if hasattr(aspm, 'get_dashboard_data') else {"summary": {}}
     except Exception as e:
         logging.getLogger(__name__).warning(f"ASPM dashboard failed: {e}")
-    
+
     try:
         from ..scanner.compliance_automation import create_compliance_engine
         compliance = create_compliance_engine()
         result["compliance"] = compliance.get_dashboard_data() if hasattr(compliance, 'get_dashboard_data') else {"summary": {}}
     except Exception as e:
         logging.getLogger(__name__).warning(f"Compliance dashboard failed: {e}")
-    
+
     try:
         from ..scanner.supply_chain import create_supply_chain_scanner
         sc_scanner = create_supply_chain_scanner()
         result["supply_chain"] = sc_scanner.generate_report() if hasattr(sc_scanner, 'generate_report') else {"summary": {"total_dependencies": 0, "total_findings": 0}}
     except Exception as e:
         logging.getLogger(__name__).warning(f"Supply chain dashboard failed: {e}")
-    
+
     try:
         from ..scanner.llm_security import create_llm_security_manager
         llm_mgr = create_llm_security_manager()
         result["llm_security"] = llm_mgr.get_stats() if hasattr(llm_mgr, 'get_stats') else {"total_interactions": 0, "total_findings": 0}
     except Exception as e:
         logging.getLogger(__name__).warning(f"LLM security dashboard failed: {e}")
-    
+
     try:
         from ..scanner.attack_path import create_attack_graph
         # Attack paths are only reported from the live graph model.  No demo
@@ -6457,7 +6457,7 @@ async def enterprise_dashboard(current_user: dict = Depends(require_viewer)):
         }
     except Exception as e:
         logging.getLogger(__name__).warning(f"Attack path analysis failed: {e}")
-    
+
     return result
 
 
@@ -6643,7 +6643,7 @@ def register_user(body: dict, current_user: dict = Depends(require_feature("rbac
             (username, role, token_hash),
         )
         write_audit(conn, current_user.get("id", "system"), "dashboard_user_registered",
-                     "user", username, {"username": username, "role": role})
+                    "user", username, {"username": username, "role": role})
     except sqlite3.IntegrityError:
         raise HTTPException(status_code=409, detail="Username already exists")
     finally:
@@ -6773,8 +6773,8 @@ def _upsert_monitored_user(conn, body: dict, actor: str) -> dict:
     user_id = cursor.execute(
         "SELECT id FROM monitored_users WHERE github_username=?", (github_username,)).fetchone()[0]
     write_audit(conn, actor, "monitored_user_added", "monitored_user", str(user_id),
-                 {"github_username": github_username, "company_user_id": company_user_id,
-                  "approved_by": approved_by})
+                {"github_username": github_username, "company_user_id": company_user_id,
+                 "approved_by": approved_by})
     return {"status": "ok", "id": user_id, "github_username": github_username, "approved": True}
 
 
@@ -6893,7 +6893,7 @@ def add_allowlist_entry(body: dict, current_user: dict = Depends(require_analyst
     try:
         cursor = conn.cursor()
         write_audit(conn, current_user.get("id", "system"), "allowlist_entry_added",
-                     "allowlist", rule_id, entry)
+                    "allowlist", rule_id, entry)
     finally:
         conn.close()
     return {"status": "ok", "entry": entry, "total": len(entries)}
@@ -6911,7 +6911,7 @@ def delete_allowlist_entry(index: int, current_user: dict = Depends(require_anal
     try:
         cursor = conn.cursor()
         write_audit(conn, current_user.get("id", "system"), "allowlist_entry_removed",
-                     "allowlist", str(removed.get("rule_id", "")), removed)
+                    "allowlist", str(removed.get("rule_id", "")), removed)
     finally:
         conn.close()
     return {"status": "ok", "removed": removed}
@@ -7545,8 +7545,8 @@ def offboard_user(user_id: int, body: dict | None = None,
             (new_status, user_id),
         )
         write_audit(conn, current_user.get("id", "security-manager"),
-                     f"monitored_user_{action}", "monitored_user", str(user_id),
-                     {"github_username": row["github_username"], "status": new_status})
+                    f"monitored_user_{action}", "monitored_user", str(user_id),
+                    {"github_username": row["github_username"], "status": new_status})
         return {
             "status": "ok",
             "user_id": user_id,
@@ -7849,6 +7849,7 @@ def hunt_run_rule(rule_id: str,
         conn.close()
     results = hunter.run_rule(rule, findings)
     return {"status": "ok", "rule_id": rule_id, "matches": [r.__dict__ for r in results]}
+
 
 # ============================================================================
 # Threat Intel Feeds (2026-12-29): real-feed sync + indicator API powering

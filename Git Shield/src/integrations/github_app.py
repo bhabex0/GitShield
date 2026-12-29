@@ -5,13 +5,15 @@ webhook handling, and repository access.
 
 import os
 import json
+import base64
 import logging
 import jwt
 import time
 import hmac
 import hashlib
+from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Set
+from typing import Dict, List, Optional, Any, Set, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
 from enum import Enum
@@ -96,7 +98,7 @@ class GitHubAppToken:
 
 class GitHubAppIntegration:
     """Full GitHub App integration with JWT auth, installation management, and webhook handling."""
-    
+
     def __init__(self, config: GitHubAppConfig):
         self.config = config
         self._private_key = None
@@ -104,7 +106,7 @@ class GitHubAppIntegration:
         self._installation_cache: Dict[int, Installation] = {}
         self._token_cache: Dict[int, GitHubAppToken] = {}
         self._webhook_handlers: Dict[str, List[Callable]] = defaultdict(list)
-    
+
     def _load_private_key(self):
         """Load GitHub App private key."""
         try:
@@ -113,7 +115,7 @@ class GitHubAppIntegration:
         except Exception as e:
             logger.error(f"Failed to load private key: {e}")
             raise
-    
+
     def _generate_jwt(self) -> str:
         """Generate JWT for GitHub App authentication."""
         now = int(time.time())
@@ -123,7 +125,7 @@ class GitHubAppIntegration:
             'iss': self.config.app_id
         }
         return jwt.encode(payload, self._private_key, algorithm='RS256')
-    
+
     def get_installation_token(self, installation_id: int) -> GitHubAppToken:
         """Get installation access token."""
         # Check cache
@@ -132,20 +134,20 @@ class GitHubAppIntegration:
             exp = datetime.fromisoformat(token.expires_at.replace('Z', '+00:00'))
             if exp > datetime.now(timezone.utc) + timedelta(minutes=1):
                 return token
-        
+
         # Generate new token
         jwt_token = self._generate_jwt()
         headers = {
             'Authorization': f'Bearer {jwt_token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         response = requests.post(
             f'https://api.github.com/app/installations/{installation_id}/access_tokens',
             headers=headers
         )
         response.raise_for_status()
-        
+
         data = response.json()
         token = GitHubAppToken(
             token=data['token'],
@@ -153,10 +155,10 @@ class GitHubAppIntegration:
             permissions=data.get('permissions', {}),
             repository_ids=[r['id'] for r in data.get('repositories', [])]
         )
-        
+
         self._token_cache[installation_id] = token
         return token
-    
+
     def list_installations(self) -> List[Installation]:
         """List all GitHub App installations."""
         jwt_token = self._generate_jwt()
@@ -164,7 +166,7 @@ class GitHubAppIntegration:
             'Authorization': f'Bearer {jwt_token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         installations = []
         page = 1
         while True:
@@ -174,11 +176,11 @@ class GitHubAppIntegration:
                 params={'per_page': 100, 'page': page}
             )
             response.raise_for_status()
-            
+
             data = response.json()
             if not data:
                 break
-            
+
             for inst in data:
                 installations.append(Installation(
                     installation_id=inst['id'],
@@ -195,24 +197,24 @@ class GitHubAppIntegration:
                     has_multiple_single_files=inst.get('has_multiple_single_files', False),
                     single_file_paths=inst.get('single_file_paths', [])
                 ))
-            
+
             page += 1
-        
+
         # Update cache
         self._installation_cache = {i.installation_id: i for i in installations}
         return installations
-    
+
     def get_installation(self, installation_id: int) -> Optional[Installation]:
         """Get installation by ID."""
         if installation_id in self._installation_cache:
             return self._installation_cache[installation_id]
-        
+
         jwt_token = self._generate_jwt()
         headers = {
             'Authorization': f'Bearer {jwt_token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         response = requests.get(
             f'https://api.github.com/app/installations/{installation_id}',
             headers=headers
@@ -220,7 +222,7 @@ class GitHubAppIntegration:
         if response.status_code == 404:
             return None
         response.raise_for_status()
-        
+
         inst = response.json()
         installation = Installation(
             installation_id=inst['id'],
@@ -237,10 +239,10 @@ class GitHubAppIntegration:
             has_multiple_single_files=inst.get('has_multiple_single_files', False),
             single_file_paths=inst.get('single_file_paths', [])
         )
-        
+
         self._installation_cache[installation_id] = installation
         return installation
-    
+
     def get_installation_repositories(self, installation_id: int) -> List[Dict]:
         """Get repositories for an installation."""
         token = self.get_installation_token(installation_id)
@@ -248,7 +250,7 @@ class GitHubAppIntegration:
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         repos = []
         page = 1
         while True:
@@ -258,15 +260,15 @@ class GitHubAppIntegration:
                 params={'per_page': 100, 'page': page}
             )
             response.raise_for_status()
-            
+
             data = response.json()
             repos.extend(data.get('repositories', []))
             if len(data.get('repositories', [])) < 100:
                 break
             page += 1
-        
+
         return repos
-    
+
     def verify_webhook_signature(self, payload: bytes, signature: str) -> bool:
         """Verify GitHub webhook signature."""
         expected = 'sha256=' + hmac.new(
@@ -275,11 +277,11 @@ class GitHubAppIntegration:
             hashlib.sha256
         ).hexdigest()
         return hmac.compare_digest(expected, signature)
-    
+
     def register_webhook_handler(self, event_type: str, handler: Callable):
         """Register webhook event handler."""
         self._webhook_handlers[event_type].append(handler)
-    
+
     def process_webhook(self, event_type: str, payload: Dict) -> List[Any]:
         """Process incoming webhook."""
         results = []
@@ -291,7 +293,7 @@ class GitHubAppIntegration:
             except Exception as e:
                 logger.error(f"Webhook handler failed for {event_type}: {e}")
         return results
-    
+
     def create_check_run(self, installation_id: int, repo_full_name: str,
                          name: str, head_sha: str, status: str,
                          conclusion: str = None, output: Dict = None) -> Dict:
@@ -301,7 +303,7 @@ class GitHubAppIntegration:
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         data = {
             'name': name,
             'head_sha': head_sha,
@@ -311,7 +313,7 @@ class GitHubAppIntegration:
             data['conclusion'] = conclusion
         if output:
             data['output'] = output
-        
+
         response = requests.post(
             f'https://api.github.com/repos/{repo_full_name}/check-runs',
             headers=headers,
@@ -319,7 +321,7 @@ class GitHubAppIntegration:
         )
         response.raise_for_status()
         return response.json()
-    
+
     def update_check_run(self, installation_id: int, repo_full_name: str,
                          check_run_id: int, status: str = None,
                          conclusion: str = None, output: Dict = None) -> Dict:
@@ -329,7 +331,7 @@ class GitHubAppIntegration:
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         data = {}
         if status:
             data['status'] = status
@@ -337,7 +339,7 @@ class GitHubAppIntegration:
             data['conclusion'] = conclusion
         if output:
             data['output'] = output
-        
+
         response = requests.patch(
             f'https://api.github.com/repos/{repo_full_name}/check-runs/{check_run_id}',
             headers=headers,
@@ -345,16 +347,16 @@ class GitHubAppIntegration:
         )
         response.raise_for_status()
         return response.json()
-    
+
     def create_issue_comment(self, installation_id: int, repo_full_name: str,
-                            issue_number: int, body: str) -> Dict:
+                             issue_number: int, body: str) -> Dict:
         """Create a comment on an issue/PR."""
         token = self.get_installation_token(installation_id)
         headers = {
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         response = requests.post(
             f'https://api.github.com/repos/{repo_full_name}/issues/{issue_number}/comments',
             headers=headers,
@@ -362,7 +364,7 @@ class GitHubAppIntegration:
         )
         response.raise_for_status()
         return response.json()
-    
+
     def create_pr_review(self, installation_id: int, repo_full_name: str,
                          pull_number: int, event: str, body: str = "",
                          comments: List[Dict] = None) -> Dict:
@@ -372,14 +374,14 @@ class GitHubAppIntegration:
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         data = {
             'event': event,  # APPROVE, REQUEST_CHANGES, COMMENT
             'body': body
         }
         if comments:
             data['comments'] = comments
-        
+
         response = requests.post(
             f'https://api.github.com/repos/{repo_full_name}/pulls/{pull_number}/reviews',
             headers=headers,
@@ -387,20 +389,20 @@ class GitHubAppIntegration:
         )
         response.raise_for_status()
         return response.json()
-    
+
     def get_repository_content(self, installation_id: int, repo_full_name: str,
-                              path: str, ref: str = None) -> Optional[str]:
+                               path: str, ref: str = None) -> Optional[str]:
         """Get repository file content."""
         token = self.get_installation_token(installation_id)
         headers = {
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github.raw'
         }
-        
+
         params = {}
         if ref:
             params['ref'] = ref
-        
+
         response = requests.get(
             f'https://api.github.com/repos/{repo_full_name}/contents/{path}',
             headers=headers,
@@ -410,17 +412,17 @@ class GitHubAppIntegration:
             return None
         response.raise_for_status()
         return response.text
-    
+
     def create_or_update_file(self, installation_id: int, repo_full_name: str,
-                             path: str, content: str, message: str,
-                             branch: str = None, sha: str = None) -> Dict:
+                              path: str, content: str, message: str,
+                              branch: str = None, sha: str = None) -> Dict:
         """Create or update a file."""
         token = self.get_installation_token(installation_id)
         headers = {
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         data = {
             'message': message,
             'content': base64.b64encode(content.encode()).decode()
@@ -429,7 +431,7 @@ class GitHubAppIntegration:
             data['branch'] = branch
         if sha:
             data['sha'] = sha
-        
+
         response = requests.put(
             f'https://api.github.com/repos/{repo_full_name}/contents/{path}',
             headers=headers,
@@ -437,17 +439,17 @@ class GitHubAppIntegration:
         )
         response.raise_for_status()
         return response.json()
-    
+
     def create_pull_request(self, installation_id: int, repo_full_name: str,
-                           title: str, head: str, base: str,
-                           body: str = "", draft: bool = False) -> Dict:
+                            title: str, head: str, base: str,
+                            body: str = "", draft: bool = False) -> Dict:
         """Create a pull request."""
         token = self.get_installation_token(installation_id)
         headers = {
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         data = {
             'title': title,
             'head': head,
@@ -455,7 +457,7 @@ class GitHubAppIntegration:
             'body': body,
             'draft': draft
         }
-        
+
         response = requests.post(
             f'https://api.github.com/repos/{repo_full_name}/pulls',
             headers=headers,
@@ -463,16 +465,16 @@ class GitHubAppIntegration:
         )
         response.raise_for_status()
         return response.json()
-    
+
     def get_repository_vulnerability_alerts(self, installation_id: int,
-                                           repo_full_name: str) -> List[Dict]:
+                                            repo_full_name: str) -> List[Dict]:
         """Get repository vulnerability alerts (Dependabot)."""
         token = self.get_installation_token(installation_id)
         headers = {
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         alerts = []
         page = 1
         while True:
@@ -484,15 +486,15 @@ class GitHubAppIntegration:
             if response.status_code == 404:
                 break
             response.raise_for_status()
-            
+
             data = response.json()
             if not data:
                 break
             alerts.extend(data)
             page += 1
-        
+
         return alerts
-    
+
     def get_secret_scanning_alerts(self, installation_id: int,
                                    repo_full_name: str) -> List[Dict]:
         """Get secret scanning alerts."""
@@ -501,7 +503,7 @@ class GitHubAppIntegration:
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         alerts = []
         page = 1
         while True:
@@ -513,24 +515,24 @@ class GitHubAppIntegration:
             if response.status_code == 404:
                 break
             response.raise_for_status()
-            
+
             data = response.json()
             if not data:
                 break
             alerts.extend(data)
             page += 1
-        
+
         return alerts
-    
+
     def get_code_scanning_alerts(self, installation_id: int,
-                                repo_full_name: str) -> List[Dict]:
+                                 repo_full_name: str) -> List[Dict]:
         """Get code scanning alerts."""
         token = self.get_installation_token(installation_id)
         headers = {
             'Authorization': f'token {token.token}',
             'Accept': 'application/vnd.github+json'
         }
-        
+
         alerts = []
         page = 1
         while True:
@@ -542,13 +544,13 @@ class GitHubAppIntegration:
             if response.status_code == 404:
                 break
             response.raise_for_status()
-            
+
             data = response.json()
             if not data:
                 break
             alerts.extend(data)
             page += 1
-        
+
         return alerts
 
 

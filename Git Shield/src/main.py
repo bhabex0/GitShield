@@ -604,10 +604,10 @@ def run_scan(config_path: str) -> int:
         entropy_threshold=entropy_threshold), rules, allowlist) if enable_push_protection else None
 
     totals: dict[str, Any] = {"users": 0, "repos": 0, "files": 0, "findings": 0,
-              "external_findings": 0, "verified_findings": 0, "ml_findings": 0,
-              "risk_scores": 0, "campaign": {}, "sla_metrics": {},
-              "dspm_assets": 0, "critical_assets": 0, "escalations": 0,
-              "pir_count": 0, "dark_web_correlations": 0}
+                              "external_findings": 0, "verified_findings": 0, "ml_findings": 0,
+                              "risk_scores": 0, "campaign": {}, "sla_metrics": {},
+                              "dspm_assets": 0, "critical_assets": 0, "escalations": 0,
+                              "pir_count": 0, "dark_web_correlations": 0}
     try:
         for user in users:
             username = user.get("github_username")
@@ -626,6 +626,14 @@ def run_scan(config_path: str) -> int:
             for repo in repos:
                 repo_id = upsert_repo(conn, monitored_user_id, repo)
                 totals["repos"] += 1
+                if int(repo.get("size") or 0) == 0:
+                    # Empty repo (created, never pushed): GitHub 404s every
+                    # branch/blob lookup on it. Skip honestly instead of
+                    # logging a spurious repo error each scan (audit
+                    # 2026-12-30: VAPT-report-studio 404'd on 9 consecutive
+                    # scans while sitting in the inventory).
+                    logger.info("Skipping empty repo (no commits): %s", repo["full_name"])
+                    continue
                 branch = repo.get("default_branch") or "main"
                 try:
                     branch_sha = gh.get_default_branch_sha(repo["full_name"], branch)

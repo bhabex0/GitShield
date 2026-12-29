@@ -7,6 +7,7 @@ import os
 import json
 import logging
 import time
+from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Set
 from dataclasses import dataclass, field
@@ -158,7 +159,7 @@ class VulnerableItem:
 
 class ServiceNowIntegration:
     """Full ServiceNow integration for ITSM/ITOM/Vulnerability Response."""
-    
+
     def __init__(self, config: ServiceNowConfig):
         self.config = config
         self.session = requests.Session()
@@ -169,7 +170,7 @@ class ServiceNowIntegration:
         })
         self.session.verify = config.verify_ssl
         self.base_url = f"{config.instance_url.rstrip('/')}{config.api_version}"
-        
+
         # Field mappings for common tables
         self.field_mappings = {
             'incident': {
@@ -218,73 +219,73 @@ class ServiceNowIntegration:
                 'implementation_plan': 'implementation_plan'
             }
         }
-    
+
     def _get_headers(self) -> Dict[str, str]:
         return {
             'Accept': 'application/json',
             'Content-Type': 'application/json'
         }
-    
+
     def _build_url(self, table: str, sys_id: str = None, query: str = None) -> str:
         url = f"{self.base_url}/{table}"
         if sys_id:
             url += f"/{sys_id}"
         return url
-    
+
     def _request(self, method: str, table: str, **kwargs) -> requests.Response:
         url = self._build_url(table)
         kwargs.setdefault('timeout', self.config.timeout)
         kwargs.setdefault('headers', self._get_headers())
-        
+
         for attempt in range(self.config.max_retries):
             try:
                 response = self.session.request(method, self._build_url(table), **kwargs)
-                
+
                 if response.status_code == 429:
                     retry_after = int(response.headers.get('Retry-After', 60))
                     time.sleep(retry_after)
                     continue
-                
+
                 if response.status_code >= 500:
                     if attempt < self.config.max_retries - 1:
                         time.sleep(2 ** attempt)
                         continue
-                
+
                 return response
-            
+
             except requests.RequestException as e:
                 if attempt == self.config.max_retries - 1:
                     raise
                 time.sleep(2 ** attempt)
-        
+
         raise Exception(f"Max retries exceeded for {method} {table}")
-    
+
     def get(self, table: str, params: Dict = None) -> Dict:
         response = self._request('GET', table, params=params)
         response.raise_for_status()
         return response.json()
-    
+
     def post(self, table: str, data: Dict) -> Dict:
         response = self._request('POST', table, json=data)
         response.raise_for_status()
         return response.json()
-    
+
     def put(self, table: str, sys_id: str, data: Dict) -> Dict:
         response = self._request('PUT', table, json=data, params={'sysparm_id': sys_id})
         response.raise_for_status()
         return response.json()
-    
+
     def patch(self, table: str, sys_id: str, data: Dict) -> Dict:
         response = self._request('PATCH', table, json=data, params={'sysparm_id': sys_id})
         response.raise_for_status()
         return response.json()
-    
+
     def delete(self, table: str, sys_id: str) -> bool:
         response = self._request('DELETE', table, params={'sysparm_id': sys_id})
         return response.status_code in [200, 204]
-    
+
     # ==================== Query Helpers ====================
-    
+
     def _build_query(self, filters: Dict[str, Any]) -> str:
         """Build encoded query string from filters."""
         parts = []
@@ -296,7 +297,7 @@ class ServiceNowIntegration:
             else:
                 parts.append(f"{key}={value}")
         return '^'.join(parts)
-    
+
     def query(self, table: str, filters: Dict = None, fields: List[str] = None,
               limit: int = None, offset: int = 0, order_by: str = None) -> List[Dict]:
         """Query records from a table."""
@@ -311,9 +312,9 @@ class ServiceNowIntegration:
             params['sysparm_offset'] = offset
         if order_by:
             params['sysparm_orderby'] = order_by
-        
+
         return self.get(table, params=params).get('result', [])
-    
+
     def get_record(self, table: str, sys_id: str, fields: List[str] = None) -> Optional[Dict]:
         """Get single record by sys_id."""
         try:
@@ -325,21 +326,21 @@ class ServiceNowIntegration:
             if e.response.status_code == 404:
                 return None
             raise
-    
+
     def create_record(self, table: str, data: Dict) -> Dict:
         """Create new record."""
         return self.post(table, data).get('result', {})
-    
+
     def update_record(self, table: str, sys_id: str, data: Dict) -> Dict:
         """Update existing record."""
         return self.patch(table, sys_id, data).get('result', {})
-    
+
     def delete_record(self, table: str, sys_id: str) -> bool:
         """Delete record."""
         return self.delete(table, sys_id)
-    
+
     # ==================== Incident Management ====================
-    
+
     def create_incident(self, incident_data: Dict) -> Incident:
         """Create a new incident."""
         # Map common fields
@@ -352,7 +353,7 @@ class ServiceNowIntegration:
             'urgency': incident_data.get('urgency', 2),
             'impact': incident_data.get('impact', 2),
         }
-        
+
         if 'assignment_group' in incident_data:
             payload['assignment_group'] = incident_data['assignment_group']
         if 'assigned_to' in incident_data:
@@ -361,24 +362,24 @@ class ServiceNowIntegration:
             payload['caller_id'] = incident_data['caller_id']
         if 'opened_by' in incident_data:
             payload['opened_by'] = incident_data['opened_by']
-        
+
         # Custom fields
         for key, value in incident_data.get('custom_fields', {}).items():
             payload[key] = value
-        
+
         result = self.create_record('incident', payload)
         return self._parse_incident(result)
-    
+
     def create_security_incident(self, finding: Dict, assignment_group: str = None) -> Incident:
         """Create incident from security finding."""
         severity = finding.get('severity', 'medium').lower()
         priority_map = {'critical': 1, 'high': 2, 'medium': 3, 'low': 4}
         urgency_map = {'critical': 1, 'high': 1, 'medium': 2, 'low': 3}
         impact_map = {'critical': 1, 'high': 1, 'medium': 2, 'low': 3}
-        
+
         short_desc = f"[Security] {finding.get('rule_name', 'Security Finding')}: {finding.get('file_path', '')}"
         description = self._build_incident_description(finding)
-        
+
         return self.create_incident({
             'short_description': short_desc,
             'description': description,
@@ -399,7 +400,7 @@ class ServiceNowIntegration:
                 'u_rule_name': finding.get('rule_name', '')
             }
         })
-    
+
     def _build_incident_description(self, finding: Dict) -> str:
         lines = [
             "*Security Finding Details*",
@@ -423,7 +424,7 @@ class ServiceNowIntegration:
             f"*First Seen:* {finding.get('first_seen_at', 'Unknown')}"
         ]
         return "\n".join(lines)
-    
+
     def _parse_incident(self, data: Dict) -> Incident:
         return Incident(
             number=data.get('number', ''),
@@ -449,21 +450,21 @@ class ServiceNowIntegration:
             severity=data.get('u_severity', ''),
             url=f"{self.config.instance_url}/nav_to.do?uri=incident.do?sys_id={data.get('sys_id', '')}"
         )
-    
+
     def get_incident(self, sys_id: str) -> Optional[Incident]:
         data = self.get_record('incident', sys_id)
         return self._parse_incident(data) if data else None
-    
+
     def get_incident_by_number(self, number: str) -> Optional[Incident]:
         results = self.query('incident', {'number': number}, limit=1)
         return self._parse_incident(results[0]) if results else None
-    
+
     def update_incident(self, sys_id: str, data: Dict) -> Incident:
         result = self.update_record('incident', sys_id, data)
         return self._parse_incident(result)
-    
+
     def resolve_incident(self, sys_id: str, close_code: str, close_notes: str,
-                        work_notes: str = None) -> Incident:
+                         work_notes: str = None) -> Incident:
         """Resolve an incident."""
         data = {
             'state': 6,  # Resolved
@@ -472,9 +473,9 @@ class ServiceNowIntegration:
         }
         if work_notes:
             data['work_notes'] = work_notes
-        
+
         return self.update_incident(sys_id, data)
-    
+
     def close_incident(self, sys_id: str, close_notes: str) -> Incident:
         """Close an incident."""
         data = {
@@ -482,27 +483,27 @@ class ServiceNowIntegration:
             'close_notes': close_notes
         }
         return self.update_incident(sys_id, data)
-    
+
     def add_work_note(self, sys_id: str, note: str) -> bool:
         """Add work note to incident."""
         # ServiceNow uses journal fields - update work_notes field
         self.update_record('incident', sys_id, {'work_notes': note})
         return True
-    
+
     def add_comment(self, sys_id: str, comment: str) -> bool:
         """Add comment to incident."""
         self.update_record('incident', sys_id, {'comments': comment})
         return True
-    
+
     def assign_incident(self, sys_id: str, assigned_to: str, assignment_group: str = None) -> Incident:
         """Assign incident to user/group."""
         data = {'assigned_to': assigned_to}
         if assignment_group:
             data['assignment_group'] = assignment_group
         return self.update_incident(sys_id, data)
-    
+
     # ==================== Change Management ====================
-    
+
     def create_change_request(self, change_data: Dict) -> ChangeRequest:
         """Create a change request."""
         payload = {
@@ -513,7 +514,7 @@ class ServiceNowIntegration:
             'impact': change_data.get('impact', 2),
             'category': change_data.get('category', 'Standard'),
         }
-        
+
         if 'assignment_group' in change_data:
             payload['assignment_group'] = change_data['assignment_group']
         if 'assigned_to' in change_data:
@@ -530,13 +531,13 @@ class ServiceNowIntegration:
             payload['test_plan'] = change_data['test_plan']
         if 'implementation_plan' in change_data:
             payload['implementation_plan'] = change_data['implementation_plan']
-        
+
         for key, value in change_data.get('custom_fields', {}).items():
             payload[key] = value
-        
+
         result = self.create_record('change_request', payload)
         return self._parse_change_request(result)
-    
+
     def _parse_change_request(self, data: Dict) -> ChangeRequest:
         return ChangeRequest(
             number=data.get('number', ''),
@@ -563,26 +564,26 @@ class ServiceNowIntegration:
             implementation_plan=data.get('implementation_plan', ''),
             url=f"{self.config.instance_url}/nav_to.do?uri=change_request.do?sys_id={data.get('sys_id', '')}"
         )
-    
-    def transition_change(self, sys_id: str, state: int, 
-                         comment: str = None, close_code: str = None) -> ChangeRequest:
+
+    def transition_change(self, sys_id: str, state: int,
+                          comment: str = None, close_code: str = None) -> ChangeRequest:
         """Transition change request state."""
         data = {'state': state}
         if comment:
             data['work_notes'] = comment
         if close_code:
             data['close_code'] = close_code
-        
+
         result = self.update_record('change_request', sys_id, data)
         return self._parse_change_request(result)
-    
+
     # ==================== Vulnerability Response ====================
-    
+
     def get_vulnerability(self, sys_id: str) -> Optional[Vulnerability]:
         data = self.get_record('sn_vul_vulnerability', sys_id)
         if not data:
             return None
-        
+
         return Vulnerability(
             sys_id=data.get('sys_id', ''),
             number=data.get('number', ''),
@@ -602,11 +603,11 @@ class ServiceNowIntegration:
             severity=data.get('severity', ''),
             url=f"{self.config.instance_url}/nav_to.do?uri=sn_vul_vulnerability.do?sys_id={data.get('sys_id', '')}"
         )
-    
+
     def get_vulnerabilities(self, filters: Dict = None, limit: int = 100) -> List[Vulnerability]:
         results = self.query('sn_vul_vulnerability', filters, limit=limit)
         return [self._parse_vulnerability(v) for v in results]
-    
+
     def _parse_vulnerability(self, data: Dict) -> Vulnerability:
         return Vulnerability(
             sys_id=data.get('sys_id', ''),
@@ -627,13 +628,13 @@ class ServiceNowIntegration:
             severity=data.get('severity', ''),
             url=f"{self.config.instance_url}/nav_to.do?uri=sn_vul_vulnerability.do?sys_id={data.get('sys_id', '')}"
         )
-    
-    def get_vulnerable_items(self, vulnerability_sys_id: str = None, 
-                            filters: Dict = None, limit: int = 100) -> List[VulnerableItem]:
+
+    def get_vulnerable_items(self, vulnerability_sys_id: str = None,
+                             filters: Dict = None, limit: int = 100) -> List[VulnerableItem]:
         query_filters = filters or {}
         if vulnerability_sys_id:
             query_filters['vulnerability'] = vulnerability_sys_id
-        
+
         results = self.query('sn_vul_vulnerable_item', query_filters, limit=limit)
         items = []
         for v in results:
@@ -650,11 +651,11 @@ class ServiceNowIntegration:
                 url=f"{self.config.instance_url}/nav_to.do?uri=sn_vul_vulnerable_item.do?sys_id={v.get('sys_id', '')}"
             ))
         return items
-    
+
     def create_vulnerable_item(self, data: Dict) -> VulnerableItem:
         result = self.create_record('sn_vul_vulnerable_item', data)
         return self._parse_vulnerable_item(result)
-    
+
     def _parse_vulnerable_item(self, data: Dict) -> VulnerableItem:
         return VulnerableItem(
             sys_id=data.get('sys_id', ''),
@@ -668,13 +669,13 @@ class ServiceNowIntegration:
             last_scan_date=data.get('last_scan_date', ''),
             url=f"{self.config.instance_url}/nav_to.do?uri=sn_vul_vulnerable_item.do?sys_id={data.get('sys_id', '')}"
         )
-    
+
     def update_vulnerable_item(self, sys_id: str, data: Dict) -> VulnerableItem:
         result = self.update_record('sn_vul_vulnerable_item', sys_id, data)
         return self._parse_vulnerable_item(result)
-    
+
     def remediate_vulnerable_item(self, sys_id: str, remediation_notes: str,
-                                 actual_date: str = None) -> VulnerableItem:
+                                  actual_date: str = None) -> VulnerableItem:
         """Mark vulnerable item as remediated."""
         data = {
             'state': 'Remediated',
@@ -684,29 +685,29 @@ class ServiceNowIntegration:
             data['remediation_actual'] = actual_date
         else:
             data['remediation_actual'] = datetime.now(timezone.utc).isoformat()
-        
+
         return self.update_vulnerable_item(sys_id, data)
-    
+
     # ==================== CMDB / CI Management ====================
-    
+
     def get_ci(self, sys_id: str) -> Optional[Dict]:
         """Get Configuration Item."""
         return self.get_record('cmdb_ci', sys_id)
-    
+
     def get_cis_by_type(self, ci_type: str, filters: Dict = None, limit: int = 100) -> List[Dict]:
         """Get CIs by class/type."""
         query_filters = {'sys_class_name': ci_type}
         if filters:
             query_filters.update(filters)
         return self.query('cmdb_ci', query_filters, limit=limit)
-    
+
     def create_ci(self, ci_data: Dict) -> Dict:
         """Create Configuration Item."""
         return self.create_record('cmdb_ci', ci_data)
-    
+
     def update_ci(self, sys_id: str, data: Dict) -> Dict:
         return self.update_record('cmdb_ci', sys_id, data)
-    
+
     def link_ci_to_vulnerability(self, ci_sys_id: str, vuln_sys_id: str) -> bool:
         """Link CI to vulnerability via vulnerable item."""
         self.create_record('sn_vul_vulnerable_item', {
@@ -715,33 +716,33 @@ class ServiceNowIntegration:
             'state': 'Open'
         })
         return True
-    
+
     # ==================== User/Group Management ====================
-    
+
     def get_user(self, sys_id: str) -> Optional[Dict]:
         return self.get_record('sys_user', sys_id)
-    
+
     def get_group(self, sys_id: str) -> Optional[Dict]:
         return self.get_record('sys_user_group', sys_id)
-    
+
     def get_assignment_groups(self, limit: int = 100) -> List[Dict]:
         return self.query('sys_user_group', {'type': 'assignment'}, limit=limit)
-    
+
     def find_user_by_email(self, email: str) -> Optional[Dict]:
         results = self.query('sys_user', {'email': email}, limit=1)
         return results[0] if results else None
-    
+
     # ==================== Knowledge Base ====================
-    
+
     def create_knowledge_article(self, data: Dict) -> Dict:
         """Create KB article."""
         return self.create_record('kb_knowledge', data)
-    
+
     def search_knowledge(self, query: str, limit: int = 20) -> List[Dict]:
         return self.query('kb_knowledge', {'text': query}, limit=limit)
-    
+
     # ==================== Batch Operations ====================
-    
+
     def batch_create(self, table: str, records: List[Dict]) -> List[Dict]:
         """Batch create records using /import API."""
         # ServiceNow Import Set API would be used here for large batches
@@ -754,7 +755,7 @@ class ServiceNowIntegration:
                 logger.error(f"Batch create failed for record: {e}")
                 results.append({'error': str(e)})
         return results
-    
+
     def batch_update(self, table: str, updates: List[Dict]) -> List[Dict]:
         """Batch update records."""
         results = []
@@ -768,11 +769,11 @@ class ServiceNowIntegration:
                 logger.error(f"Batch update failed for {sys_id}: {e}")
                 results.append({'error': str(e)})
         return results
-    
+
     # ==================== Attachment Management ====================
-    
-    def upload_attachment(self, table: str, sys_id: str, file_path: str, 
-                         file_name: str = None) -> Dict:
+
+    def upload_attachment(self, table: str, sys_id: str, file_path: str,
+                          file_name: str = None) -> Dict:
         """Upload attachment to record."""
         url = f"{self.config.instance_url}/api/now/attachment/file"
         params = {
@@ -781,25 +782,25 @@ class ServiceNowIntegration:
         }
         if file_name:
             params['file_name'] = file_name
-        
+
         with open(file_path, 'rb') as f:
             files = {'file': f}
             response = self.session.post(url, params=params, files=files)
             response.raise_for_status()
-        
+
         return response.json().get('result', {})
-    
+
     def get_attachments(self, table: str, sys_id: str) -> List[Dict]:
         """Get attachments for record."""
         return self.query('sys_attachment', {
             'table_name': table,
             'table_sys_id': sys_id
         })
-    
+
     # ==================== Webhook Support ====================
-    
+
     def register_webhook(self, url: str, table: str, events: List[str],
-                        filter_conditions: str = None) -> Dict:
+                         filter_conditions: str = None) -> Dict:
         """Register a webhook (requires Business Rule or Flow Designer in SNOW)."""
         # ServiceNow uses Business Rules for outbound webhooks
         # This is a placeholder for documentation
@@ -809,71 +810,71 @@ class ServiceNowIntegration:
             'table': table,
             'events': events
         }
-    
+
     # ==================== Reporting ====================
-    
+
     def get_incident_metrics(self, days: int = 30) -> Dict:
         """Get incident metrics for dashboard."""
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-        
+
         # This would use aggregate API in production
         # Simplified for now
         incidents = self.query('incident', {
             'opened_at': f'>{since}',
             'active': 'true'
         }, limit=10000)
-        
+
         by_state = defaultdict(int)
         by_priority = defaultdict(int)
         by_category = defaultdict(int)
-        
+
         for inc in incidents:
             by_state[inc.get('state', 'unknown')] += 1
             by_priority[inc.get('priority', 'unknown')] += 1
             by_category[inc.get('category', 'unknown')] += 1
-        
+
         return {
             'total_open': len(incidents),
             'by_state': dict(by_state),
             'by_priority': dict(by_priority),
             'by_category': dict(by_category)
         }
-    
+
     def get_change_metrics(self, days: int = 30) -> Dict:
         """Get change request metrics."""
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-        
+
         changes = self.query('change_request', {
             'opened_at': f'>{since}'
         }, limit=10000)
-        
+
         by_state = defaultdict(int)
         by_risk = defaultdict(int)
-        
+
         for chg in changes:
             by_state[chg.get('state', 'unknown')] += 1
             by_risk[chg.get('risk', 'unknown')] += 1
-        
+
         return {
             'total_changes': len(changes),
             'by_state': dict(by_state),
             'by_risk': dict(by_risk)
         }
-    
+
     def get_vulnerability_metrics(self) -> Dict:
         """Get vulnerability metrics."""
         vulns = self.query('sn_vul_vulnerability', limit=10000)
         items = self.query('sn_vul_vulnerable_item', limit=10000)
-        
+
         by_severity = defaultdict(int)
         by_state = defaultdict(int)
-        
+
         for v in vulns:
             by_severity[v.get('severity', 'unknown')] += 1
-        
+
         for i in items:
             by_state[i.get('state', 'unknown')] += 1
-        
+
         return {
             'total_vulnerabilities': len(vulns),
             'total_vulnerable_items': len(items),

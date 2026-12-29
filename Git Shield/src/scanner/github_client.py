@@ -125,6 +125,7 @@ class GitHubClient:
                     "full_name": r["full_name"],
                     "html_url": r["html_url"],
                     "default_branch": r.get("default_branch"),
+                    "size": r.get("size") or 0,
                 })
             if len(batch) < 100:
                 break
@@ -370,6 +371,7 @@ class GitHubClient:
                     "full_name": r["full_name"],
                     "html_url": r["html_url"],
                     "default_branch": r.get("default_branch"),
+                    "size": r.get("size") or 0,
                 })
             if len(batch) < 100:
                 break

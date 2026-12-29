@@ -31,27 +31,27 @@ class EventType(Enum):
     DB_QUERY = "db_query"
     DB_EXPORT = "db_export"
     API_CALL = "api_call"
-    
+
     # Network
     NETWORK_CONNECTION = "network_connection"
     DNS_QUERY = "dns_query"
     HTTP_REQUEST = "http_request"
     DATA_UPLOAD = "data_upload"
     DATA_DOWNLOAD = "data_download"
-    
+
     # Auth
     LOGIN = "login"
     LOGOUT = "logout"
     MFA_CHALLENGE = "mfa_challenge"
     PERMISSION_CHANGE = "permission_change"
-    
+
     # Code
     GIT_PUSH = "git_push"
     GIT_CLONE = "git_clone"
     PR_CREATE = "pr_create"
     PR_MERGE = "pr_merge"
     DEPLOY = "deploy"
-    
+
     # Security
     ALERT_TRIGGERED = "alert_triggered"
     POLICY_VIOLATION = "policy_violation"
@@ -69,7 +69,7 @@ class StreamEvent:
     metadata: Dict[str, Any] = field(default_factory=dict)
     severity: str = "info"  # info, low, medium, high, critical
     tenant_id: str = "default"
-    
+
     def to_dict(self) -> Dict:
         return {
             'event_id': self.event_id,
@@ -129,7 +129,7 @@ class StreamProcessor:
     """
     Lightweight stream processor with windowing, aggregation, and pattern detection.
     """
-    
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.event_queue: queue.Queue = queue.Queue(maxsize=100000)
@@ -138,20 +138,20 @@ class StreamProcessor:
         self.aggregations: Dict[str, 'Aggregation'] = {}
         self.alerts: List[Alert] = []
         self.alert_callbacks: List[Callable[[Alert], None]] = []
-        
+
         self._running = False
         self._worker_thread = None
         self._cleanup_thread = None
         self._event_buffer: List[StreamEvent] = []
         self._buffer_lock = threading.RLock()
-        
+
         # UEBA baselines
         self.user_baselines: Dict[str, 'UserBaseline'] = {}
         self.baseline_lock = threading.RLock()
-        
+
         # Register default windows
         self._register_default_windows()
-    
+
     def _register_default_windows(self):
         """Register standard time windows."""
         self.register_window(WindowConfig(
@@ -180,14 +180,14 @@ class StreamProcessor:
             size=1000,  # 1000 events
             name="1k_events"
         ))
-    
+
     def register_window(self, config: WindowConfig, name: str = None):
         """Register a time window."""
         window_name = name or config.name or f"{config.window_type.value}_{config.size}"
         self.windows[window_name] = Window(config)
-    
+
     def register_aggregation(self, name: str, window: str, group_by: List[str],
-                             field: str, func: AggregationFunction, 
+                             field: str, func: AggregationFunction,
                              percentiles: List[float] = None):
         """Register a continuous aggregation."""
         self.aggregations[name] = Aggregation(
@@ -198,29 +198,29 @@ class StreamProcessor:
             function=func,
             percentiles=percentiles or [50, 90, 95, 99]
         )
-    
+
     def add_rule(self, rule: 'DetectionRule'):
         """Add a detection rule."""
         self.rules[rule.rule_id] = rule
-    
+
     def register_alert_callback(self, callback: Callable[[Alert], None]):
         """Register callback for alert notifications."""
         self.alert_callbacks.append(callback)
-    
+
     def start(self):
         """Start the stream processor."""
         if self._running:
             return
-        
+
         self._running = True
         self._worker_thread = threading.Thread(target=self._process_loop, daemon=True)
         self._worker_thread.start()
-        
+
         self._cleanup_thread = threading.Thread(target=self._cleanup_loop, daemon=True)
         self._cleanup_thread.start()
-        
+
         logger.info("Stream processor started")
-    
+
     def stop(self):
         """Stop the stream processor."""
         self._running = False
@@ -229,14 +229,14 @@ class StreamProcessor:
         if self._cleanup_thread:
             self._cleanup_thread.join(timeout=5)
         logger.info("Stream processor stopped")
-    
+
     def ingest(self, event: StreamEvent):
         """Ingest an event into the stream."""
         try:
             self.event_queue.put_nowait(event)
         except queue.Full:
             logger.warning("Event queue full, dropping event")
-    
+
     def ingest_batch(self, events: List[StreamEvent]):
         """Ingest multiple events."""
         for event in events:
@@ -251,7 +251,7 @@ class StreamProcessor:
         if events:
             with self._buffer_lock:
                 self._process_batch(events)
-    
+
     def _process_loop(self):
         """Main processing loop."""
         while self._running:
@@ -264,42 +264,42 @@ class StreamProcessor:
                         batch.append(event)
                 except queue.Empty:
                     pass
-                
+
                 if batch:
                     self._process_batch(batch)
-                
+
                 time.sleep(0.01)  # Small sleep to prevent CPU spinning
-                
+
             except Exception as e:
                 logger.error(f"Stream processing error: {e}")
                 time.sleep(1)
-    
+
     def _process_batch(self, events: List[StreamEvent]):
         """Process a batch of events."""
         timestamp = datetime.now(timezone.utc)
-        
+
         # Feed events to windows
         for window in self.windows.values():
             window.add_events(events)
-        
+
         # Update aggregations
         for agg in self.aggregations.values():
             agg.update(events)
-        
+
         # Update UEBA baselines
         self._update_baselines(events)
-        
+
         # Run detection rules
         for rule in self.rules.values():
             if rule.enabled:
                 alerts = rule.evaluate(events, self)
                 for alert in alerts:
                     self._trigger_alert(alert)
-        
+
         # Check aggregation-based rules
         for agg in self.aggregations.values():
             self._check_aggregation_thresholds(agg)
-    
+
     def _update_baselines(self, events: List[StreamEvent]):
         """Update UEBA baselines from events."""
         with self.baseline_lock:
@@ -307,9 +307,9 @@ class StreamProcessor:
                 source = event.source
                 if source not in self.user_baselines:
                     self.user_baselines[source] = UserBaseline(user_id=source)
-                
+
                 self.user_baselines[source].update(event)
-    
+
     def _check_aggregation_thresholds(self, agg: 'Aggregation'):
         """Check if aggregation values exceed thresholds."""
         results = agg.get_results()
@@ -333,12 +333,12 @@ class StreamProcessor:
                         }
                     )
                     self._trigger_alert(alert)
-    
+
     def _evaluate_threshold(self, value: float, threshold: Dict) -> bool:
         """Evaluate threshold condition."""
         op = threshold.get('operator', '>')
         threshold_value = threshold['value']
-        
+
         if op == '>':
             return value > threshold_value
         elif op == '>=':
@@ -352,27 +352,27 @@ class StreamProcessor:
         elif op == '!=':
             return value != threshold_value
         return False
-    
+
     def _trigger_alert(self, alert: Alert):
         """Trigger alert and notify callbacks."""
         self.alerts.append(alert)
         logger.warning(f"ALERT: {alert.rule_name} - {alert.message}")
-        
+
         for callback in self.alert_callbacks:
             try:
                 callback(alert)
             except Exception as e:
                 logger.error(f"Alert callback failed: {e}")
-    
+
     def _cleanup_loop(self):
         """Periodic cleanup of old data."""
         while self._running:
             time.sleep(300)  # Every 5 minutes
-            
+
             # Clean old alerts (keep last 10000)
             if len(self.alerts) > 10000:
                 self.alerts = self.alerts[-10000:]
-            
+
             # Clean old baselines (inactive for 24h)
             with self.baseline_lock:
                 cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
@@ -382,37 +382,37 @@ class StreamProcessor:
                 ]
                 for uid in inactive:
                     del self.user_baselines[uid]
-    
+
     # Query methods
-    def get_alerts(self, status: str = None, severity: str = None, 
+    def get_alerts(self, status: str = None, severity: str = None,
                    limit: int = 100) -> List[Alert]:
         """Get alerts with filters."""
         alerts = self.alerts
-        
+
         if status:
             alerts = [a for a in alerts if a.status == status]
         if severity:
             alerts = [a for a in alerts if a.severity == severity]
-        
+
         return sorted(alerts, key=lambda a: a.triggered_at, reverse=True)[:limit]
-    
+
     def get_window_data(self, window_name: str, group_by: str = None) -> Dict:
         """Get windowed aggregation data."""
         if window_name in self.windows:
             return self.windows[window_name].get_aggregations(group_by)
         return {}
-    
+
     def get_aggregation(self, name: str) -> Dict:
         """Get aggregation results."""
         if name in self.aggregations:
             return self.aggregations[name].get_results()
         return {}
-    
+
     def get_user_baseline(self, user_id: str) -> Optional['UserBaseline']:
         """Get user baseline."""
         with self.baseline_lock:
             return self.user_baselines.get(user_id)
-    
+
     def get_anomalous_users(self, threshold: float = 3.0) -> List[Dict]:
         """Get users with anomalous behavior."""
         anomalies = []
@@ -430,7 +430,7 @@ class StreamProcessor:
 
 class Window:
     """Time/count window for event aggregation."""
-    
+
     def __init__(self, config: WindowConfig):
         self.config = config
         self.events: deque = deque()
@@ -438,18 +438,18 @@ class Window:
         self.start_time = datetime.now(timezone.utc)
         self.last_slide = datetime.now(timezone.utc)
         self._lock = threading.RLock()
-    
+
     def add_events(self, events: List[StreamEvent]):
         """Add events to window."""
         with self._lock:
             now = datetime.now(timezone.utc)
-            
+
             for event in events:
                 self.events.append((event, now))
-                
+
                 # Aggregate by various dimensions
                 self._aggregate(event)
-            
+
             # Handle sliding window
             if self.config.window_type == WindowType.SLIDING:
                 self._slide_window(now)
@@ -457,7 +457,7 @@ class Window:
                 self._check_tumbling_boundary(now)
             elif self.config.window_type == WindowType.COUNT:
                 self._check_count_boundary()
-    
+
     def _aggregate(self, event: StreamEvent):
         """Aggregate event into window statistics."""
         for key, value in (
@@ -487,7 +487,7 @@ class Window:
         # Data volume (if available)
         if 'bytes' in event.metadata:
             self.aggregations['total_bytes'] = self.aggregations.get('total_bytes', 0) + event.metadata.get('bytes', 0)
-    
+
     def _slide_window(self, now: datetime):
         """Slide the window forward."""
         cutoff = now - timedelta(seconds=self.config.size)
@@ -498,7 +498,7 @@ class Window:
                 while self.events and self.events[0][1] < cutoff:
                     self.events.popleft()
                 self.last_slide = now
-    
+
     def _check_tumbling_boundary(self, now: datetime):
         """Check if tumbling window should reset."""
         elapsed = (now - self.start_time).total_seconds()
@@ -507,13 +507,13 @@ class Window:
             self.events.clear()
             self.aggregations = {}
             self.start_time = now
-    
+
     def _check_count_boundary(self):
         """Check if count window is full."""
         if len(self.events) >= self.config.size:
             # Remove oldest
             self.events.popleft()
-    
+
     def get_aggregations(self, group_by: str = None) -> Dict:
         """Get window aggregations."""
         with self._lock:
@@ -533,7 +533,7 @@ class Window:
 
 class Aggregation:
     """Continuous aggregation over a window."""
-    
+
     def __init__(self, name: str, window_name: str, group_by: List[str],
                  field: str, function: AggregationFunction, percentiles: List[float]):
         self.name = name
@@ -545,7 +545,7 @@ class Aggregation:
         self.thresholds: List[Dict] = []
         self.data: Dict[str, List[float]] = defaultdict(list)
         self._lock = threading.RLock()
-    
+
     def add_threshold(self, operator: str, value: float, severity: str = 'medium'):
         """Add threshold for alerting."""
         self.thresholds.append({
@@ -553,7 +553,7 @@ class Aggregation:
             'value': value,
             'severity': severity
         })
-    
+
     def update(self, events: List[StreamEvent]):
         """Update aggregation with new events."""
         with self._lock:
@@ -561,28 +561,28 @@ class Aggregation:
                 # Build group key
                 group_key = self._get_group_key(event)
                 value = self._extract_field(event)
-                
+
                 if value is not None:
                     self.data[group_key].append(value)
-    
+
     def _get_group_key(self, event: StreamEvent) -> str:
         """Build group key from event."""
         parts = []
-        for field in self.group_by:
-            if field == 'source':
+        for field_name in self.group_by:
+            if field_name == 'source':
                 parts.append(event.source)
-            elif field == 'target':
+            elif field_name == 'target':
                 parts.append(event.target)
-            elif field == 'event_type':
+            elif field_name == 'event_type':
                 parts.append(event.event_type.value)
-            elif field == 'severity':
+            elif field_name == 'severity':
                 parts.append(event.severity)
-            elif field in event.metadata:
-                parts.append(str(event.metadata[field]))
+            elif field_name in event.metadata:
+                parts.append(str(event.metadata[field_name]))
             else:
                 parts.append('unknown')
         return '|'.join(parts)
-    
+
     def _extract_field(self, event: StreamEvent) -> Optional[float]:
         """Extract numeric field from event."""
         if self.field == 'bytes':
@@ -597,7 +597,7 @@ class Aggregation:
             except (ValueError, TypeError):
                 pass
         return None
-    
+
     def get_results(self) -> Dict[str, float]:
         """Compute aggregation results."""
         with self._lock:
@@ -605,7 +605,7 @@ class Aggregation:
             for group, values in self.data.items():
                 if not values:
                     continue
-                
+
                 if self.function == AggregationFunction.COUNT:
                     results[group] = len(values)
                 elif self.function == AggregationFunction.SUM:
@@ -627,18 +627,18 @@ class Aggregation:
                     results[group] = {}
                     for p in self.percentiles:
                         results[group][f'p{p}'] = np.percentile(values, p)
-            
+
             return results
 
 
 class UserBaseline:
     """UEBA user behavioral baseline."""
-    
+
     def __init__(self, user_id: str):
         self.user_id = user_id
         self.created_at = datetime.now(timezone.utc)
         self.last_activity = datetime.now(timezone.utc)
-        
+
         # Behavioral patterns
         self.typical_hours: Set[int] = set()
         self.typical_days: Set[int] = set()
@@ -647,52 +647,52 @@ class UserBaseline:
         self.typical_actions: Dict[str, int] = defaultdict(int)
         self.typical_data_volume: List[float] = []
         self.session_durations: List[float] = []
-        
+
         # Statistics
         self.total_events = 0
         self.alert_count = 0
-        
+
         # For anomaly detection
         self._feature_vectors: List[List[float]] = []
         self._mean_vector: Optional[List[float]] = None
         self._cov_matrix: Optional[np.ndarray] = None
-    
+
     def update(self, event: StreamEvent):
         """Update baseline with new event."""
         self.last_activity = datetime.now(timezone.utc)
         self.total_events += 1
-        
+
         dt = datetime.fromisoformat(event.timestamp.replace('Z', '+00:00'))
         self.typical_hours.add(dt.hour)
         self.typical_days.add(dt.weekday())
-        
+
         self.typical_sources[event.source] += 1
         self.typical_targets[event.target] += 1
         self.typical_actions[event.action] += 1
-        
+
         if 'bytes' in event.metadata:
             self.typical_data_volume.append(event.metadata['bytes'])
-        
+
         # Keep only recent data (last 10000 events)
         if len(self.typical_data_volume) > 10000:
             self.typical_data_volume = self.typical_data_volume[-10000:]
-        
+
         # Recompute model periodically
         if self.total_events % 100 == 0:
             self._recompute_model()
-    
+
     def _recompute_model(self):
         """Recompute statistical model for anomaly detection."""
         try:
-            # Build feature vector: [hour_entropy, source_entropy, action_entropy, 
+            # Build feature vector: [hour_entropy, source_entropy, action_entropy,
             #                        avg_bytes, event_rate, unique_sources, unique_targets]
             features = self._build_feature_vector()
             self._feature_vectors.append(features)
-            
+
             # Keep last 1000 feature vectors
             if len(self._feature_vectors) > 1000:
                 self._feature_vectors = self._feature_vectors[-1000:]
-            
+
             # Compute mean and covariance
             if len(self._feature_vectors) >= 10:
                 arr = np.array(self._feature_vectors)
@@ -700,34 +700,34 @@ class UserBaseline:
                 self._cov_matrix = np.cov(arr.T)
         except Exception as e:
             logger.warning(f"Baseline model update failed: {e}")
-    
+
     def _build_feature_vector(self) -> List[float]:
         """Build feature vector for current state."""
         # Hour distribution entropy
         hour_counts = np.array(list(self.typical_hours))
         hour_entropy = self._entropy(hour_counts) if len(hour_counts) > 0 else 0
-        
+
         # Source entropy
         source_total = sum(self.typical_sources.values())
         source_entropy = self._entropy(list(self.typical_sources.values())) if source_total > 0 else 0
-        
+
         # Action entropy
         action_total = sum(self.typical_actions.values())
         action_entropy = self._entropy(list(self.typical_actions.values())) if action_total > 0 else 0
-        
+
         # Average data volume
         avg_bytes = np.mean(self.typical_data_volume) if self.typical_data_volume else 0
-        
+
         # Event rate (events per hour)
         hours_active = max(1, len(self.typical_hours))
         event_rate = self.total_events / hours_active
-        
+
         return [
             hour_entropy, source_entropy, action_entropy,
             avg_bytes, event_rate,
             len(self.typical_sources), len(self.typical_targets)
         ]
-    
+
     def _entropy(self, counts: List[float]) -> float:
         """Calculate Shannon entropy."""
         if not counts or sum(counts) == 0:
@@ -735,59 +735,59 @@ class UserBaseline:
         probs = np.array(counts) / sum(counts)
         probs = probs[probs > 0]
         return -np.sum(probs * np.log2(probs))
-    
+
     def get_anomaly_score(self) -> float:
         """Calculate anomaly score using Mahalanobis distance."""
         if self._mean_vector is None or self._cov_matrix is None:
             return 0.0
-        
+
         try:
             current = self._build_feature_vector()
             diff = np.array(current) - np.array(self._mean_vector)
-            
+
             # Regularize covariance matrix
             reg_cov = self._cov_matrix + np.eye(len(self._cov_matrix)) * 1e-6
-            
+
             # Mahalanobis distance
             inv_cov = np.linalg.inv(reg_cov)
             distance = np.sqrt(diff @ inv_cov @ diff.T)
-            
+
             return float(distance)
         except Exception:
             return 0.0
-    
+
     def get_anomaly_details(self) -> Dict:
         """Get details about anomalous behavior."""
         score = self.get_anomaly_score()
         details = {'anomaly_score': score}
-        
+
         if score > 3:
             # Check which features are anomalous
             current = self._build_feature_vector()
             if self._mean_vector:
-                feature_names = ['hour_entropy', 'source_entropy', 'action_entropy', 
-                               'avg_bytes', 'event_rate', 'unique_sources', 'unique_targets']
+                feature_names = ['hour_entropy', 'source_entropy', 'action_entropy',
+                                 'avg_bytes', 'event_rate', 'unique_sources', 'unique_targets']
                 for i, (name, curr, mean) in enumerate(zip(feature_names, current, self._mean_vector)):
                     if abs(curr - mean) > 2 * np.sqrt(self._cov_matrix[i, i] + 1e-6):
                         details[f'anomalous_{name}'] = {'current': curr, 'expected': mean}
-        
+
         return details
-    
+
     def is_anomalous_event(self, event: StreamEvent) -> bool:
         """Check if a specific event is anomalous."""
         # Check hour
         dt = datetime.fromisoformat(event.timestamp.replace('Z', '+00:00'))
         if dt.hour not in self.typical_hours and len(self.typical_hours) > 3:
             return True
-        
+
         # Check source
         if event.source not in self.typical_sources and len(self.typical_sources) > 3:
             return True
-        
+
         # Check action
         if event.action not in self.typical_actions and len(self.typical_actions) > 5:
             return True
-        
+
         # Check data volume
         if 'bytes' in event.metadata:
             if self.typical_data_volume:
@@ -795,13 +795,13 @@ class UserBaseline:
                 std_bytes = np.std(self.typical_data_volume) + 1e-6
                 if event.metadata['bytes'] > mean_bytes + 3 * std_bytes:
                     return True
-        
+
         return False
 
 
 class DetectionRule:
     """Pattern detection rule for stream events."""
-    
+
     def __init__(self, rule_id: str, name: str, description: str = "",
                  severity: str = 'medium', enabled: bool = True):
         self.rule_id = rule_id
@@ -816,35 +816,35 @@ class DetectionRule:
         self.group_by: List[str] = []
         self.suppression_window = 3600  # Don't re-alert for 1 hour
         self.last_triggered: Dict[str, datetime] = {}
-    
+
     def add_condition(self, condition: Callable[[StreamEvent], bool]):
         """Add event condition."""
         self.conditions.append(condition)
-    
+
     def add_sequence(self, pattern: List[EventType], window: int = 300):
         """Add sequence pattern to detect."""
         self.sequence_patterns.append(pattern)
         self.time_window = window
-    
+
     def set_group_by(self, fields: List[str]):
         """Set grouping fields for detection."""
         self.group_by = fields
-    
+
     def evaluate(self, events: List[StreamEvent], processor: StreamProcessor) -> List[Alert]:
         """Evaluate rule against events."""
         alerts = []
-        
+
         # Group events if needed
         grouped = self._group_events(events)
-        
+
         for group_key, group_events in grouped.items():
             # Check suppression
             if self._is_suppressed(group_key):
                 continue
-            
+
             # Check conditions
             matching = [e for e in group_events if all(c(e) for c in self.conditions)]
-            
+
             if len(matching) >= self.min_occurrences:
                 alert = Alert(
                     alert_id=f"{self.rule_id}_{group_key}_{int(time.time())}",
@@ -861,7 +861,7 @@ class DetectionRule:
                 )
                 alerts.append(alert)
                 self.last_triggered[group_key] = datetime.now(timezone.utc)
-            
+
             # Check sequences
             for pattern in self.sequence_patterns:
                 if self._detect_sequence(group_events, pattern):
@@ -879,44 +879,44 @@ class DetectionRule:
                     )
                     alerts.append(alert)
                     self.last_triggered[group_key] = datetime.now(timezone.utc)
-        
+
         return alerts
-    
+
     def _group_events(self, events: List[StreamEvent]) -> Dict[str, List[StreamEvent]]:
         """Group events by group_by fields."""
         if not self.group_by:
             return {'default': events}
-        
+
         grouped = defaultdict(list)
         for event in events:
             key_parts = []
-            for field in self.group_by:
-                if field == 'source':
+            for field_name in self.group_by:
+                if field_name == 'source':
                     key_parts.append(event.source)
-                elif field == 'target':
+                elif field_name == 'target':
                     key_parts.append(event.target)
-                elif field == 'event_type':
+                elif field_name == 'event_type':
                     key_parts.append(event.event_type.value)
-                elif field in event.metadata:
-                    key_parts.append(str(event.metadata[field]))
+                elif field_name in event.metadata:
+                    key_parts.append(str(event.metadata[field_name]))
                 else:
                     key_parts.append('unknown')
             group_key = '|'.join(key_parts)
             grouped[group_key].append(event)
-        
+
         return grouped
-    
+
     def _detect_sequence(self, events: List[StreamEvent], pattern: List[EventType]) -> bool:
         """Detect event sequence pattern."""
         if len(events) < len(pattern):
             return False
-        
+
         # Sort by timestamp
         sorted_events = sorted(events, key=lambda e: e.timestamp)
-        
+
         # Sliding window match
         for i in range(len(sorted_events) - len(pattern) + 1):
-            window = sorted_events[i:i+len(pattern)]
+            window = sorted_events[i:i +len(pattern)]
             if all(w.event_type == p for w, p in zip(window, pattern)):
                 # Check time window
                 first = datetime.fromisoformat(window[0].timestamp.replace('Z', '+00:00'))
@@ -924,7 +924,7 @@ class DetectionRule:
                 if (last - first).total_seconds() <= self.time_window:
                     return True
         return False
-    
+
     def _is_suppressed(self, group_key: str) -> bool:
         """Check if alert is suppressed."""
         if group_key in self.last_triggered:
