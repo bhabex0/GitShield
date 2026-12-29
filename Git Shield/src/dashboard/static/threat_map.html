@@ -1445,7 +1445,7 @@
         return;
       }
       if (hit && hit.kind === 'user' && hit.node.detail) {
-        openUserFindings(hit.node.detail.username);
+        openUserFindings(hit.node.detail);  // full account object (location + geocode)
         return;
       }
       if (isSmall()) closeDrawers();
@@ -1809,6 +1809,16 @@
           '</div><div class="k">Geo source</div><div class="v">' +
           esc(geoSrc) +
           (d.type === 'cidr' ? ' · coordinates are the block base address (approximate by nature)' : '') + '</div>';
+        if (d.geo_lat != null && d.geo_lon != null) {
+          // REAL map links at the REAL stored coordinates (never invented):
+          // OpenStreetMap + Google Maps pin the exact lat/lon above.
+          var mlat = Number(d.geo_lat).toFixed(5);
+          var mlon = Number(d.geo_lon).toFixed(5);
+          geoHtml += '<div class="k">Real map</div><div class="v">' +
+            '<a href="https://www.openstreetmap.org/?mlat=' + mlat + '&lon=' + mlon + '&zoom=13" target="_blank" rel="noopener noreferrer">🗺 OpenStreetMap ↗</a>' +
+            ' · <a href="https://www.google.com/maps/search/?api=1&query=' + mlat + ',' + mlon + '" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>' +
+            ' <span class="dim">(pin at the exact coordinates above)</span></div>';
+        }
         if (d.geo_asn) {
           geoHtml += '<div class="k">ASN</div><div class="v">AS' + esc(d.geo_asn) +
             (d.geo_asn_org ? ' · ' + esc(d.geo_asn_org) : '') + ' (GeoLite2-ASN)</div>';
@@ -2005,20 +2015,37 @@
     });
   }
 
-  /* ---- per-account findings (click an account pin) ---- */
-  function openUserFindings(username) {
+  /* ---- per-account findings (click an account pin) ----
+     Accepts the account object from /api/monitor/overview (carries the
+     self-declared profile location + geocode) or a plain username. */
+  function openUserFindings(account) {
+    var username = typeof account === 'string'
+      ? account : String((account && account.username) || '');
+    var acct = (account && typeof account === 'object') ? account : null;
     openModal('Findings · ' + username, 'loading…', '<div class="modal-empty">Loading…</div>');
     apiGet('/api/findings?limit=100').then(function (payload) {
       var all = payload.findings || payload.items || [];
       var mine = all.filter(function (f) { return f.github_username === username; });
       var total = payload.total != null ? payload.total : all.length;
+      var locBar = '';
+      if (acct && acct.location) {
+        locBar = '<div class="tf-note" style="margin:0 0 8px">📍 Profile location (self-declared, geocoded): <b>' +
+          esc(acct.location) + '</b>' +
+          (acct.lat != null && acct.lon != null
+            ? ' · <a href="https://www.openstreetmap.org/?mlat=' + Number(acct.lat).toFixed(5) +
+              '&lon=' + Number(acct.lon).toFixed(5) + '&zoom=12" target="_blank" rel="noopener noreferrer">🗺 OpenStreetMap ↗</a>' +
+              ' · <a href="https://www.google.com/maps/search/?api=1&query=' + Number(acct.lat).toFixed(5) +
+              ',' + Number(acct.lon).toFixed(5) + '" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>'
+            : ' <span class="dim">(not geocoded — no real coordinates, nothing estimated)</span>') +
+          '</div>';
+      }
       openModal(
         'Findings · ' + username,
         mine.length + ' of the latest 100 shown · ' + total.toLocaleString() + ' total · click a row for the full record',
-        mine.length
+        locBar + (mine.length
           ? '<table class="ioc-table"><thead><tr><th>sev</th><th>rule</th><th>file / repo</th><th>status</th><th>seen</th></tr></thead><tbody>' +
             mine.map(findingRowHtml).join('') + '</tbody></table>'
-          : '<div class="modal-empty">No findings for this account in the latest 100. Use the ⚑ Findings browser for the full list.</div>'
+          : '<div class="modal-empty">No findings for this account in the latest 100. Use the ⚑ Findings browser for the full list.</div>')
       );
       bindFindingRows();
     }).catch(function (err) {
