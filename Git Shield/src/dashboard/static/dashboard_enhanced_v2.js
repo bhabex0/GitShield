@@ -485,7 +485,11 @@
   // ---------------------------------------------------------------------------
   function apiGet(url) {
     return fetch(url, { headers: { 'Authorization': 'Bearer ' + State.token } })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      .then(function (r) {
+        // status attached so callers can distinguish 403 (role) from 5xx (bug)
+        if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+        return r.json();
+      });
   }
 
   function apiPost(url, body) {
@@ -493,7 +497,10 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + State.token },
       body: JSON.stringify(body)
-    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    }).then(function (r) {
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      return r.json();
+    });
   }
 
   function apiPostForm(url, formData) {
@@ -501,7 +508,10 @@
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + State.token },
       body: formData
-    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    }).then(function (r) {
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
+      return r.json();
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -720,11 +730,19 @@
       return payload;
     }).catch(function (err) {
       setLoading(loadingNode, false);
-      var message = 'Could not load ' + (label || url) + ': ' + apiErrorText(err);
-      if (targetId && byId(targetId) && byId(targetId).tagName === 'TBODY') {
-        showTableMessage(targetId, message, true);
+      var message;
+      if (err && err.status === 403) {
+        // Honest role messaging: endpoint exists but this role may not read
+        // it (audit trail / settings / detailed health are analyst+/admin).
+        // That is access control working, not a broken widget.
+        message = (label || url) + ': access denied for your role';
       } else {
-        showToast(message, 'error');
+        message = 'Could not load ' + (label || url) + ': ' + apiErrorText(err);
+      }
+      if (targetId && byId(targetId) && byId(targetId).tagName === 'TBODY') {
+        showTableMessage(targetId, message, err && err.status === 403);
+      } else {
+        showToast(message, err && err.status === 403 ? 'info' : 'error');
       }
       return null;
     });

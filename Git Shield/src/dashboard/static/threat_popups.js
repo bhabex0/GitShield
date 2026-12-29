@@ -334,7 +334,17 @@
           ]
         });
       });
-    }).catch(function () { /* viewers get 403 here by design - silent */ });
+    }).catch(function (err) {
+      // Viewers get 403 here by design (audit trail is analyst+ - review H2).
+      // On 403, STOP polling this endpoint for the session: re-polling an
+      // endpoint the role can never read is wasted requests + console noise
+      // (and burns rate-limit budget). 401/network keep retrying - the
+      // session may simply need a refresh.
+      if (err && err.status === 403) {
+        config.pollNotifications = false;
+        if (state.notifTimer) { clearInterval(state.notifTimer); state.notifTimer = null; }
+      }
+    });
   }
 
   /* ------------------------------------------------------------ lifecycle */

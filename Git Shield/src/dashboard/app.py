@@ -55,11 +55,20 @@ load_dotenv()
 # Rate limiter: configurable requests-per-window per IP (review item C12:
 # this middleware existed but was NEVER registered - there was no rate
 # limiting at all, enabling token brute-force and unbounded CSV imports).
+#
+# 2026-12-29 two-tier fix: the old flat 100 req/min locked OUT real users -
+# the dashboard polls ~10 endpoints every few seconds per tab, so 2-3 tabs
+# blew the limit and even /api/auth/me and /login started answering 429
+# (login lockout loop). Credential endpoints keep a STRICT bucket
+# (brute-force defense); everything else gets a generous operational bucket.
 _RATE_LIMIT_WINDOW = int(os.getenv("RATE_LIMIT_WINDOW", "60"))  # seconds
-_RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "100"))
+_RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "600"))  # general (per IP)
+_RATE_LIMIT_MAX_AUTH = int(os.getenv("RATE_LIMIT_MAX_AUTH", "20"))  # logins
 _rate_limit_store: dict[str, deque] = defaultdict(deque)
 # Static assets and the in-process test client are not rate limited.
 _RATE_LIMIT_EXEMPT_PREFIXES = ("/static", "/assets", "/favicon")
+# Strict bucket: credential endpoints only (token/password brute-force).
+_RATE_LIMIT_STRICT_PREFIXES = ("/api/auth/login", "/api/auth/token", "/login")
 
 
 async def rate_limit_middleware(request, call_next):
@@ -70,16 +79,21 @@ async def rate_limit_middleware(request, call_next):
     now = time.time()
     window_start = now - _RATE_LIMIT_WINDOW
 
+    strict = path.startswith(_RATE_LIMIT_STRICT_PREFIXES)
+    key = f"{client_host}|auth" if strict else client_host
+    limit = _RATE_LIMIT_MAX_AUTH if strict else _RATE_LIMIT_MAX
+
     # Clean old entries
-    dq = _rate_limit_store[client_host]
+    dq = _rate_limit_store[key]
     while dq and dq[0] < window_start:
         dq.popleft()
 
-    if len(dq) >= _RATE_LIMIT_MAX:
+    if len(dq) >= limit:
         from fastapi.responses import JSONResponse
         return JSONResponse(
             status_code=429,
             content={"detail": "Rate limit exceeded. Try again later."},
+            headers={"Retry-After": str(_RATE_LIMIT_WINDOW)},
         )
 
     dq.append(now)
@@ -6825,7 +6839,36 @@ async def trigger_scan(current_user: dict = Depends(require_analyst)):
     example-user and min_severity=low alerting; (2) worker output goes to
     data/scan_worker.log instead of an unread stdout PIPE - the pipe both
     hid crashes and could deadlock once its buffer filled.
+
+    2026-12-29: duplicate-scan guard - concurrent workers double-consume
+    the GitHub API rate limit and fight over SQLite writes (repeated button
+    clicks were observed stacking workers). Refuse while a FRESH scan runs;
+    a stale one (older than SCAN_STALE_HOURS) is left for the worker's own
+    startup cleanup to close.
     """
+    stale_hours = float(os.getenv("SCAN_STALE_HOURS", "12"))
+    conn = get_db_connection()
+    try:
+        running = conn.execute(
+            "SELECT started_at FROM scans WHERE status='running' "
+            "ORDER BY id DESC LIMIT 1").fetchone()
+    finally:
+        conn.close()
+    if running:
+        started_raw = str(running[0] or "").strip()
+        try:
+            started = datetime.fromisoformat(started_raw.replace("Z", "+00:00"))
+            if started.tzinfo is None:
+                started = started.replace(tzinfo=timezone.utc)
+            age_hours = (datetime.now(timezone.utc) - started).total_seconds() / 3600
+        except ValueError:
+            age_hours = 0.0  # unparseable -> treat as fresh (conservative)
+        if age_hours < stale_hours:
+            raise HTTPException(
+                status_code=409,
+                detail=(f"A scan is already running (started {started_raw}, "
+                        f"~{age_hours:.1f}h ago). Wait for it to finish."),
+            )
     try:
         config_path = BASE_DIR / "src" / "config.yaml"
         if not config_path.exists():

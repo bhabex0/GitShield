@@ -6,7 +6,7 @@ import sqlite3
 import time
 import uuid
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -515,6 +515,40 @@ def run_scan(config_path: str) -> int:
     # Credential verification columns on findings
     ensure_verification_schema(conn)
 
+    # Self-healing: scans left 'running' by a crashed/killed worker sit as
+    # phantoms on the dashboard forever (observed 2026-12-29: two orphans
+    # after process kills). Close any running scan older than the stale
+    # threshold (SCAN_STALE_HOURS, default 12) with an honest reason.
+    # Recent running rows are left ALONE so a legitimately concurrent
+    # worker is never marked failed by a sibling start.
+    stale_hours = float(os.getenv("SCAN_STALE_HOURS", "12"))
+    stale_cutoff = datetime.now(timezone.utc) - timedelta(hours=stale_hours)
+    stale_rows = conn.execute(
+        "SELECT id, started_at FROM scans WHERE status='running'").fetchall()
+    closed_stale = 0
+    for stale_row in stale_rows:
+        started_raw = str(stale_row[1] or "").strip()
+        if not started_raw:
+            continue
+        try:
+            started = datetime.fromisoformat(started_raw.replace("Z", "+00:00"))
+        except ValueError:
+            logger.warning("Cannot parse started_at %r (scan id %s); leaving it alone",
+                           started_raw, stale_row[0])
+            continue
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        if started < stale_cutoff:
+            conn.execute(
+                "UPDATE scans SET status='failed', error=? WHERE id=?",
+                (f"interrupted: worker terminated before completing "
+                 f"(stale after {stale_hours:g}h; closed by new scan start)",
+                 stale_row[0]))
+            closed_stale += 1
+    if closed_stale:
+        conn.commit()
+        logger.warning("Closed %d stale 'running' scan(s) before starting", closed_stale)
+
     scan_uuid = str(uuid.uuid4())
     scan_id = create_scan(conn, scan_uuid)
     log_event(conn, actor="system", event_type="scan_started", entity_type="scan",
@@ -657,7 +691,15 @@ def run_scan(config_path: str) -> int:
                                 "error": str(e)})
                         continue
                     if text is None:
-                        snapshot_complete = False
+                        # Binary/undecodable content: intentionally out of
+                        # scope for text detection - same class as ignored
+                        # paths / oversize files above, which never enter
+                        # snapshot_files and therefore can never produce
+                        # false deletion tombstones. NOT a transient
+                        # failure: marking the walk incomplete here meant
+                        # any repo containing binaries (models, fonts,
+                        # databases) could NEVER get deletion/rename
+                        # classification (2026-12-29 audit fix).
                         continue
                     totals["files"] += 1
                     file_hash = sha256_text(text)
