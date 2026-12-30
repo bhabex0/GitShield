@@ -8,6 +8,22 @@ _logger = logging.getLogger("gitshield.scanner.github_client")
 import requests
 
 
+def _repo_from_commit_url(html_url: str | None) -> str | None:
+    """Derive ``owner/repo`` from a commit HTML URL
+    (``https://github.com/owner/repo/commit/<sha>``). Commit-search items do
+    not always carry a ``repository`` object, so we fall back to the URL."""
+    if not html_url or "/commit/" not in html_url:
+        return None
+    try:
+        tail = html_url.split("/commit/", 1)[0]  # https://github.com/owner/repo
+        parts = [p for p in tail.split("/") if p]
+        if len(parts) >= 2:
+            return f"{parts[-2]}/{parts[-1]}"
+    except Exception:
+        return None
+    return None
+
+
 class GitHubClient:
     def __init__(self, token: str | None = None, timeout: int = 30, max_retries: int = 3):
         self.session = requests.Session()
@@ -348,6 +364,68 @@ class GitHubClient:
                     "repo_full_name": repo.get("full_name"),
                     "repo_html_url": repo.get("html_url"),
                     "repo_owner": (repo.get("owner") or {}).get("login"),
+                })
+            if len(items) < min(per_page, 100):
+                break
+            page += 1
+        return results
+
+    def search_commits(self, query: str, per_page: int = 50,
+                       max_pages: int = 2) -> list[dict[str, Any]]:
+        """Search public GitHub commit history (public metadata only).
+
+        Supports GitHub commit-search qualifiers, most importantly
+        ``author-email:<addr>`` - the backbone of email-based leak discovery
+        for client monitoring profiles. Only indexed public commits are
+        returned; the response is parsed defensively because the repository
+        object is not always present on commit-search items.
+        """
+        results: list[dict[str, Any]] = []
+        page = 1
+        while page <= max_pages:
+            data = self._get(
+                "https://api.github.com/search/commits",
+                params={"q": query, "per_page": min(per_page, 100), "page": page},
+            )
+            items = data.get("items", []) or []
+            for item in items:
+                commit = item.get("commit", {}) or {}
+                author = commit.get("author", {}) or {}
+                repo = item.get("repository", {}) or {}
+                repo_full = repo.get("full_name") or _repo_from_commit_url(
+                    item.get("html_url"))
+                results.append({
+                    "sha": item.get("sha"),
+                    "html_url": item.get("html_url"),
+                    "repo_full_name": repo_full,
+                    "author_name": author.get("name"),
+                    "author_email": author.get("email"),
+                    "author_login": (item.get("author") or {}).get("login"),
+                    "message": (commit.get("message") or "")[:300],
+                    "date": author.get("date"),
+                })
+            if len(items) < min(per_page, 100):
+                break
+            page += 1
+        return results
+
+    def search_repos(self, query: str, per_page: int = 30,
+                     max_pages: int = 1) -> list[dict[str, Any]]:
+        """Search public GitHub repositories by name / description / README."""
+        results: list[dict[str, Any]] = []
+        page = 1
+        while page <= max_pages:
+            data = self._get(
+                "https://api.github.com/search/repositories",
+                params={"q": query, "per_page": min(per_page, 100), "page": page},
+            )
+            items = data.get("items", []) or []
+            for item in items:
+                results.append({
+                    "full_name": item.get("full_name"),
+                    "html_url": item.get("html_url"),
+                    "description": (item.get("description") or "")[:200],
+                    "default_branch": item.get("default_branch"),
                 })
             if len(items) < min(per_page, 100):
                 break

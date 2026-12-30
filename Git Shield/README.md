@@ -12,6 +12,7 @@ GitShield monitors public GitHub usernames for data leakage, detecting customer 
 - **Personal GitHub account monitoring (key differentiator)**: monitors approved company employees' personal/public GitHub accounts (not only org-owned repos) to catch leaks before they become incidents.
 - **Public-repo monitoring** for approved users; supports multiple-user monitoring and employee offboarding tracking/reactivation.
 - **Data-leakage focus**: detects secrets plus customer data, confidential/internal data, and PII (not secrets-only).
+- **Client monitoring profiles (proactive leak discovery)**: a client authorizes a watchlist of its *own* identifiers — emails/domains, usernames, names, keywords, internal acronyms, repo names, file paths, and SHA-256 hashes of known sensitive files — and GitShield hunts **public GitHub** for matches so exposures surface *before* the client's users report them. Exact file-hash content matches are the true-positive anchor; findings are matched against the client's own roster (`/api/profiles`, engine `docs/13-client-monitoring-profiles.md`). Scope: detecting leaked client/company data with reactive attribution from public leak sources — **never individual profiling**; no token ⇒ honest no-op.
 
 ### Detection & analysis
 - **Regex detection** with custom detection rules (create/test via API/UI) and built-in pattern coverage.

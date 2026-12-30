@@ -1,0 +1,165 @@
+# 13 · Client Monitoring Profiles — proactive leak discovery for a client's watchlist
+
+> Status: **built + unit-proven (13 hermetic tests), 2026-12-30.** Engine
+> `src/scanner/profile_discovery.py`, API `src/dashboard/profile_api.py`,
+> schema in `sql/schema.sql`. Companion to
+> [12 · Customer-data visibility](12-customer-data-visibility.md).
+
+## What this is
+
+A **monitoring profile** is a client company's *authorized watchlist* for leak
+discovery over **public GitHub**. The client tells GitShield which identifiers
+belong to it — email addresses / domains, usernames, names, keywords, internal
+acronyms, repo names, file paths, and SHA-256 hashes of known sensitive files —
+and optionally supplies a roster of its own users. GitShield then hunts public
+GitHub for anything matching those identifiers and records what it finds, so
+the client learns about an exposure **before its own users do**.
+
+This is the "real time, before the client gets leak information" capability,
+built on public data only.
+
+## The scope boundary (deliberate)
+
+This feature detects **leaked client/company data**. It does **not** build a
+pipeline that answers "does human X have a GitHub account?" for an arbitrary
+population. Two reasons:
+
+1. **It is unreliable.** GitHub exposes no public "email → account" resolver.
+   Usernames are not real names; commit emails vary and are often masked. Any
+   such mapping would be guesswork presented as fact — which this platform
+   never does.
+2. **It would be individual profiling**, which GitShield does not do. The
+   platform's standing rule (see the anonymous Usage & Leak Tracking work) is
+   that identities are never exposed or invented.
+
+**Attribution is reactive instead:** when a leak *is* found, the public
+commit/repo metadata (author email, GitHub login, repo, file) is recorded —
+that is public information about the leak itself — and the client matches the
+leaked data against **its own roster** (the step below). The 10k+ users are
+confirmed against data the client supplied, not by resolving strangers.
+
+## Data model (4 additive tables)
+
+| Table | Purpose |
+|---|---|
+| `monitoring_profiles` | one row per client (profile_key, client_name, status, approval) |
+| `profile_identifiers` | the authorized watchlist: `(id_type, value, normalized_value, confidence_weight)` |
+| `profile_user_roster` | the client's own users for matching: `(company_user_id, full_name, email, department)` |
+| `profile_discoveries` | what the hunt found: source repo/commit/file, author email/login, redacted+hashed evidence, confidence, triage status, matched roster user |
+
+All four are `CREATE TABLE IF NOT EXISTS` and also ensured at runtime
+(`ensure_profile_tables`), so already-deployed databases pick them up without a
+migration step.
+
+## Identifier types & how each is discovered
+
+| `id_type` | Method | Base confidence |
+|---|---|---|
+| `email` | GitHub **commit search** `author-email:<addr>` — the account actually committed publicly with that address | **0.90 (high)** |
+| `email_domain` | code search for the `@domain` string (configs, dumps, docs) | 0.62 (medium) |
+| `username` | GitHub user search; the account's public repos become candidate sources | 0.60 (medium) |
+| `name` | user search by display name | 0.40 (low — names collide) |
+| `keyword` / `acronym` | code search + repo search | 0.55 / 0.48 (medium) |
+| `repo_name` | repo search | 0.60 (medium) |
+| `file_path` | code search scoped to the path | 0.55 (medium) |
+| `file_hash` | **SHA-256 content comparison** of candidate files against known sensitive-file hashes | **0.97 (high)** |
+| `data_pattern` | stored, honestly reported **deferred** (belongs to the regex rules engine over scanned repos — phase 2) | — |
+
+### The true-positive anchor: file-hash verification
+
+The strongest signal is an **exact content match**. The engine fetches the
+content of candidate files (surfaced by the profile's keyword/path/repo
+identifiers) and compares SHA-256 against the profile's `file_hash` entries. A
+match is recorded as `verification_method = hash_verified`, `high` confidence —
+"this exact file is public," not "a word appeared somewhere."
+
+> **Limitation (honest):** hash verification needs a *candidate source*. A
+> profile with only a `file_hash` and no keyword/repo/path identifier has
+> nothing to search for, so it yields no verification. Pair file hashes with at
+> least one searchable identifier, or (phase 2) point the profile at specific
+> repos to audit directly.
+
+## Confirming against the 10k+ users (roster matching)
+
+The client imports its roster (`company_user_id, full_name, email, department`)
+— via JSON or CSV, up to 20k rows per import. During discovery, each finding's
+author email / name is matched against the roster
+(`attribute_to_roster`); a match sets `matched_roster_user_id`, so the output is
+"**user u-101's data appeared in repo X via commit Y**" — derived entirely from
+the client's own list plus public leak metadata.
+
+This is the legitimate form of "confirm with the 10k+ users' details": matching
+happens **here, on data the client supplied**, never by resolving arbitrary
+people to GitHub accounts.
+
+## API (prefix `/api/profiles`)
+
+| Method & path | Auth | What |
+|---|---|---|
+| `GET /api/profiles` | viewer | list profiles + counts |
+| `POST /api/profiles` | admin | create profile |
+| `GET /api/profiles/{key}` / `.../summary` | viewer | detail / counts |
+| `POST /api/profiles/{key}/identifiers` | admin | add watchlist identifier |
+| `GET /api/profiles/{key}/identifiers` | viewer | list identifiers |
+| `DELETE /api/profiles/{key}/identifiers/{id}` | admin | soft-remove identifier |
+| `POST /api/profiles/{key}/roster/import` | admin | import roster (JSON or CSV) |
+| `GET /api/profiles/{key}/roster` | **admin** | list roster (contains personal data) |
+| `POST /api/profiles/{key}/discover` | analyst+ | run discovery (audited) |
+| `GET /api/profiles/{key}/discoveries` | viewer | list discoveries (filter by status/confidence) |
+| `POST /api/profiles/{key}/discoveries/{id}/triage` | analyst+ | confirm / false_positive / ignore (audited) |
+
+## Honesty contract
+
+* **No `GITHUB_TOKEN` → honest no-op.** Discovery reports `skipped_no_token`;
+  nothing is fetched, nothing is simulated.
+* **Per-identifier-type errors** are reported per-type (`by_type[type].status`),
+  and a failing identifier never aborts the run.
+* **Evidence is always stored redacted + hashed** (`evidence_redacted`,
+  `evidence_sha256`) — never raw.
+* **Empty results are an honest empty state** ("no active identifiers — nothing
+  to hunt for").
+* **Triage status is never downgraded by a re-run**; `last_seen_at` refreshes.
+
+## Scaling to 10k+ identifiers (the real engineering work)
+
+GitHub's search endpoints are rate limited (30 req/min authenticated). The
+current engine bounds each run with a query budget (`max_queries`, default 40)
+and a politeness sleep. To scale to a full 10k-identifier watchlist:
+
+1. **Batch + prioritize** — hunt high-value identifiers (exact emails, file
+   hashes) first; spread the rest across scheduled runs.
+2. **Distributed workers** — shard identifiers across worker processes, each
+   with its own budget (phase 2).
+3. **Near-real-time** — poll the public events API / GitHub streaming for new
+   commits by watchlist emails rather than full re-sweeps (phase 2).
+4. **CSV roster at scale** — the import already accepts CSV; a file-upload path
+   removes the JSON-size ceiling.
+
+## Phase 2 roadmap
+
+* **Promote confirmed discoveries into the `findings` + alert pipeline** so
+  email/Slack alerts flow (today they live in `profile_discoveries` with triage).
+* **Direct repo audit** — point a profile at specific repos to hash-check
+  files without needing a keyword candidate source.
+* **`data_pattern` via the rules engine** over scanned repos.
+* **Scheduled discovery** + delta reporting ("what appeared since last run").
+
+## Quick start (operator)
+
+```bash
+# 1. create a profile (admin)
+curl -X POST http://127.0.0.1:8080/api/profiles \
+  -H "Authorization: Bearer <admin-token>" -H "Content-Type: application/json" \
+  -d '{"profile_key":"acme","client_name":"Acme Corp"}'
+
+# 2. add watchlist identifiers (admin)
+curl -X POST .../api/profiles/acme/identifiers -d '{"id_type":"email","value":"dev@acme.com"}'
+curl -X POST .../api/profiles/acme/identifiers -d '{"id_type":"keyword","value":"acme-customer-export"}'
+
+# 3. import the roster (admin)  -> company_user_id,full_name,email,department
+# 4. run discovery (analyst+)
+curl -X POST .../api/profiles/acme/discover -H "Authorization: Bearer <analyst-token>"
+
+# 5. review + triage
+curl .../api/profiles/acme/discoveries
+```

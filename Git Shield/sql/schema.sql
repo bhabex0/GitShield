@@ -132,6 +132,88 @@ CREATE INDEX IF NOT EXISTS idx_findings_repository_id ON findings(repository_id)
 CREATE INDEX IF NOT EXISTS idx_findings_monitored_user ON findings(monitored_user_id);
 CREATE INDEX IF NOT EXISTS idx_findings_verified_live ON findings(verified_live, severity);
 
+-- ============================================================================
+-- Client Monitoring Profiles (2026-12-30) - leak discovery over PUBLIC GitHub
+-- for a client company's authorized watchlist. Scope: detect leaked client /
+-- company data; attribution is reactive (public leak-source metadata + the
+-- client's own roster), never individual profiling. Engine:
+-- src/scanner/profile_discovery.py (keeps this DDL in sync); API:
+-- src/dashboard/profile_api.py. REAL DATA ONLY - no token => honest no-op.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS monitoring_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_key TEXT NOT NULL UNIQUE,
+    client_name TEXT NOT NULL,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'active', -- active/paused
+    created_by TEXT,
+    approved_by TEXT,
+    approved_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS profile_identifiers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    id_type TEXT NOT NULL, -- email/email_domain/username/name/keyword/acronym/repo_name/file_path/file_hash/data_pattern
+    value TEXT NOT NULL,
+    normalized_value TEXT NOT NULL,
+    confidence_weight REAL NOT NULL DEFAULT 1.0,
+    notes TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(profile_id, id_type, normalized_value),
+    FOREIGN KEY (profile_id) REFERENCES monitoring_profiles(id)
+);
+CREATE INDEX IF NOT EXISTS idx_profile_identifiers_profile ON profile_identifiers(profile_id);
+
+CREATE TABLE IF NOT EXISTS profile_user_roster (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    company_user_id TEXT NOT NULL,
+    full_name TEXT,
+    email TEXT,
+    department TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(profile_id, company_user_id),
+    FOREIGN KEY (profile_id) REFERENCES monitoring_profiles(id)
+);
+CREATE INDEX IF NOT EXISTS idx_profile_roster_profile ON profile_user_roster(profile_id);
+CREATE INDEX IF NOT EXISTS idx_profile_roster_email ON profile_user_roster(email);
+
+CREATE TABLE IF NOT EXISTS profile_discoveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    discovery_fingerprint TEXT NOT NULL UNIQUE,
+    id_type TEXT NOT NULL,
+    matched_identifier TEXT NOT NULL,
+    source_repo TEXT,
+    source_commit TEXT,
+    source_file TEXT,
+    source_url TEXT,
+    author_email TEXT,
+    author_login TEXT,
+    evidence_redacted TEXT,
+    evidence_sha256 TEXT,
+    confidence REAL NOT NULL DEFAULT 0,
+    confidence_band TEXT NOT NULL DEFAULT 'low',
+    verification_method TEXT, -- search_candidate / hash_verified / commit_author
+    status TEXT NOT NULL DEFAULT 'new', -- new/confirmed/false_positive/ignored
+    matched_roster_user_id INTEGER,
+    notes TEXT,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES monitoring_profiles(id),
+    FOREIGN KEY (matched_roster_user_id) REFERENCES profile_user_roster(id)
+);
+CREATE INDEX IF NOT EXISTS idx_profile_discoveries_profile ON profile_discoveries(profile_id);
+CREATE INDEX IF NOT EXISTS idx_profile_discoveries_status ON profile_discoveries(status);
+
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     finding_id INTEGER NOT NULL,

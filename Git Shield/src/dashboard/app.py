@@ -7883,6 +7883,17 @@ from .traffic_intel import router as traffic_router  # noqa: E402
 
 app.include_router(traffic_router)
 
+# Client Monitoring Profiles (2026-12-30): leak discovery over PUBLIC GitHub
+# for a client company's authorized watchlist (emails/domains, usernames,
+# keywords, acronyms, repo names, file paths, known sensitive-file hashes) +
+# roster matching against the client's own users. Scope boundary: detects
+# leaked client/company data and attributes it reactively from public leak
+# sources - never individual profiling. REAL DATA ONLY: no token => honest
+# no-op. Engine: src/scanner/profile_discovery.py.
+from .profile_api import router as profile_router  # noqa: E402
+
+app.include_router(profile_router)
+
 _THREAT_SYNC_INTERVAL_HOURS = float(os.getenv("THREAT_FEED_SYNC_HOURS", "6"))
 
 
