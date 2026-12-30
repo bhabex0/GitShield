@@ -2443,6 +2443,16 @@ def register_operations(app, get_db_connection) -> None:
         finally:
             conn.close()
 
+    @app.get("/api/alerting/email-usage")
+    def email_usage(current_user: dict = Depends(require_viewer)):
+        """Daily email-quota state - the Gmail ~500/day guard (2026-12-30).
+
+        Read-only view of the shared per-UTC-day counter + digest queue used
+        by the notifier (scanner and dashboard processes). No personal data.
+        """
+        from ..scanner.notifier import email_usage_snapshot
+        return email_usage_snapshot()
+
     # ==================================================================
     # Coverage / blind-spot report
     # ==================================================================
