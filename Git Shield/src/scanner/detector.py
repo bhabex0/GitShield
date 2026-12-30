@@ -76,6 +76,13 @@ def is_allowlisted(
     for entry in allowlist or []:
         if not isinstance(entry, dict):
             continue
+        # Repo-level entries ('repo' key) belong to is_repo_allowlisted and
+        # must NEVER match detection-level findings. Without this skip an
+        # unconstrained repo entry would allowlist EVERY finding - the exact
+        # bug that zeroed webhook-scan findings until the integration test
+        # caught it (2026-12-31).
+        if str(entry.get("repo") or "").strip():
+            continue
         entry_rule_id = entry.get("rule_id")
         if entry_rule_id not in (
             None,

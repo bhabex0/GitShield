@@ -64,6 +64,25 @@ def test_empty_inputs():
     assert is_repo_allowlisted("o/r", []) is False
 
 
+def test_repo_entry_never_suppresses_detection_level():
+    """REGRESSION (2026-12-31): a repo-level entry must be invisible to
+    is_allowlisted. Without the guard, an unconstrained repo entry matched
+    EVERY finding and silently zeroed all detection (the webhook integration
+    test caught it: findings_count 0 instead of >=1)."""
+    repo_entry = {"repo": "bhabex0/GitShield", "notes": "operator's own repo"}
+    assert is_allowlisted(
+        "SEC-001", "config/prod.env", "AKIAIOSFODNN7EXAMPLE",
+        [repo_entry], now=NOW) is False
+    # detection entries still work alongside a repo entry
+    mixed = [repo_entry,
+             {"rule_id": "SEC-001", "file_path_contains": "tests/"}]
+    assert is_allowlisted("SEC-001", "config/prod.env", "x", mixed,
+                          now=NOW) is False
+    assert is_allowlisted("SEC-001", "tests/x.py", "x", mixed, now=NOW) is True
+    # and the repo mechanism still recognises its own entry
+    assert is_repo_allowlisted("bhabex0/gitshield", [repo_entry], now=NOW) is True
+
+
 # --------------------------------------------------------------------------
 # Fingerprint interaction (incremental-scan state)
 # --------------------------------------------------------------------------
