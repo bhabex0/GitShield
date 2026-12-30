@@ -80,12 +80,17 @@ jobs:
       - name: Run TruffleHog
         uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
         with:
-          # 2026-12-30 fix: this action version does NOT accept `args` (the
-          # input was silently ignored - valid inputs are path/base/head/
-          # extra_args/version/image), so --only-verified never applied and
-          # the default fail-on-any behavior flagged a fake test sample.
+          # 2026-12-30 fixes (two CI runs to get here):
+          #  1. this action version does NOT accept `args` (silently ignored;
+          #     valid inputs: path/base/head/extra_args/version/image) - so
+          #     --only-verified never applied and the default fail-on-ANY
+          #     behavior flagged a fake test sample.
+          #  2. the action HARDCODES --fail into its command; passing it again
+          #     in extra_args is a fatal "flag cannot be repeated" CLI error.
+          # Net effect: fail only on VERIFIED secrets (the intent all along);
+          # test fixtures with RFC-2606 .invalid hosts stay unverified.
           path: .
-          extra_args: --results=verified --fail --only-verified
+          extra_args: --results=verified --only-verified
 
   dependency-audit:
     # Added 2026-12-30 audit: pip-audit against the DECLARED dependency set
