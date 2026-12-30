@@ -1,6 +1,7 @@
 # 13 · Client Monitoring Profiles — proactive leak discovery for a client's watchlist
 
-> Status: **built + unit-proven (13 hermetic tests), 2026-12-30.** Engine
+> Status: **built + unit-proven (21 hermetic tests incl. the phase-2 alert
+> path) + live-proven against the real GitHub API, 2026-12-30.** Engine
 > `src/scanner/profile_discovery.py`, API `src/dashboard/profile_api.py`,
 > schema in `sql/schema.sql`. Companion to
 > [12 · Customer-data visibility](12-customer-data-visibility.md).
@@ -92,6 +93,17 @@ This is the legitimate form of "confirm with the 10k+ users' details": matching
 happens **here, on data the client supplied**, never by resolving arbitrary
 people to GitHub accounts.
 
+## First live run (2026-12-30, real GitHub API)
+
+Smoke-tested end-to-end against live GitHub (throwaway DB; the operator's own
+public data only): one email identifier (the public noreply commit address),
+one repo-name and one username identifier → **62 real discoveries** (50 high /
+12 medium) in 3 search queries. The email identifier alone found **50 real
+public commits** across the operator's repositories via `author-email:` commit
+search — each recorded with redacted+hashed evidence. For a real engagement,
+swap the operator's email for a client employee's and those 50 commits are the
+client's exposed code, found before the client knows.
+
 ## API (prefix `/api/profiles`)
 
 | Method & path | Auth | What |
@@ -104,9 +116,11 @@ people to GitHub accounts.
 | `DELETE /api/profiles/{key}/identifiers/{id}` | admin | soft-remove identifier |
 | `POST /api/profiles/{key}/roster/import` | admin | import roster (JSON or CSV) |
 | `GET /api/profiles/{key}/roster` | **admin** | list roster (contains personal data) |
-| `POST /api/profiles/{key}/discover` | analyst+ | run discovery (audited) |
+| `POST /api/profiles/{key}/discover` | analyst+ | run discovery (audited; auto-alerts verified true positives) |
 | `GET /api/profiles/{key}/discoveries` | viewer | list discoveries (filter by status/confidence) |
-| `POST /api/profiles/{key}/discoveries/{id}/triage` | analyst+ | confirm / false_positive / ignore (audited) |
+| `POST /api/profiles/{key}/discoveries/{id}/triage` | analyst+ | confirm / false_positive / ignore (audited; confirm fires the alert) |
+| `GET /api/profiles/{key}/alerts` | viewer | alert-delivery log for this profile's discoveries |
+| `POST /api/profiles/{key}/settings` | admin | toggle `auto_alert_verified` |
 
 ## Honesty contract
 
@@ -135,14 +149,40 @@ and a politeness sleep. To scale to a full 10k-identifier watchlist:
 4. **CSV roster at scale** — the import already accepts CSV; a file-upload path
    removes the JSON-size ceiling.
 
-## Phase 2 roadmap
+## Phase 2 — alerting (BUILT 2026-12-30)
 
-* **Promote confirmed discoveries into the `findings` + alert pipeline** so
-  email/Slack alerts flow (today they live in `profile_discoveries` with triage).
+Confirmed discoveries now flow through the **same multi-channel Notifier the
+main scan pipeline uses** (email / Slack / Teams / webhook — the operator's
+existing `alerting` config, no parallel alert system):
+
+* **Manual path:** triaging a discovery `confirmed` fires its alert.
+* **Automatic path:** discoveries verified by **exact SHA-256 content match**
+  (`hash_verified`, high confidence — the strongest true-positive signal)
+  alert automatically at the end of a discovery run, without waiting for
+  human triage, when the profile's `auto_alert_verified` flag is on (default
+  on). Severity mapping: hash-verified → `critical`; otherwise the confidence
+  band (unknown/missing band → conservative `medium`, never silently
+  under-alerts).
+* **Alert once, ever:** delivery is logged in `profile_discovery_alerts`
+  (additive table; the findings-scoped `alerts` table is never abused). A
+  discovery with a `sent` alert is never re-alerted on re-runs or re-triage.
+  Failed/disabled attempts are logged honestly and stay retryable.
+* **Honest statuses:** `skipped_disabled` (alerting not configured — recorded,
+  nothing sent), `skipped_already_alerted` (dedupe), per-channel `sent` /
+  `failed` with errors. Alert failures never lose the triage or fail the
+  discovery run.
+* **Roster attribution in the alert:** when a discovery matched a roster user,
+  the alert carries their `company_user_id` — "whose data leaked" is in the
+  notification itself.
+
+Remaining roadmap (not yet built):
+
 * **Direct repo audit** — point a profile at specific repos to hash-check
   files without needing a keyword candidate source.
 * **`data_pattern` via the rules engine** over scanned repos.
 * **Scheduled discovery** + delta reporting ("what appeared since last run").
+* **Distributed workers** for full 10k-identifier scale (sharding + per-worker
+  budgets).
 
 ## Quick start (operator)
 

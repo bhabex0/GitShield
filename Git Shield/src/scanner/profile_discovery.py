@@ -47,6 +47,7 @@ redacted + hashed, never raw.
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 import sqlite3
@@ -112,6 +113,7 @@ PROFILE_TABLES_DDL: Tuple[str, ...] = (
         client_name TEXT NOT NULL,
         description TEXT,
         status TEXT NOT NULL DEFAULT 'active',
+        auto_alert_verified INTEGER NOT NULL DEFAULT 1,
         created_by TEXT,
         approved_by TEXT,
         approved_at TEXT,
@@ -181,7 +183,38 @@ PROFILE_TABLES_DDL: Tuple[str, ...] = (
         ON profile_discoveries(profile_id)""",
     """CREATE INDEX IF NOT EXISTS idx_profile_discoveries_status
         ON profile_discoveries(status)""",
+    # Phase 2 (2026-12-30): alert-delivery log for confirmed / auto-alerted
+    # discoveries. The core `alerts` table is findings-scoped (finding_id NOT
+    # NULL); profile discoveries keep their own additive log so nothing in the
+    # findings schema is abused.
+    """CREATE TABLE IF NOT EXISTS profile_discovery_alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        discovery_id INTEGER NOT NULL,
+        channel TEXT NOT NULL,
+        target TEXT,
+        status TEXT NOT NULL,
+        error TEXT,
+        payload_json TEXT,
+        sent_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (profile_id) REFERENCES monitoring_profiles(id),
+        FOREIGN KEY (discovery_id) REFERENCES profile_discoveries(id)
+    )""",
+    """CREATE INDEX IF NOT EXISTS idx_profile_discovery_alerts_discovery
+        ON profile_discovery_alerts(discovery_id)""",
 )
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str,
+                   ddl: str) -> None:
+    """Additive column migration for already-deployed databases."""
+    try:
+        cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        if column not in cols:
+            conn.execute(ddl)
+    except sqlite3.Error:
+        pass  # table not created yet - the DDL above handles it
 
 
 def ensure_profile_tables(conn: sqlite3.Connection) -> None:
@@ -191,6 +224,10 @@ def ensure_profile_tables(conn: sqlite3.Connection) -> None:
             conn.execute(ddl)
         except sqlite3.Error:  # pragma: no cover - defensive
             _logger.warning("Could not ensure monitoring-profile table: %s", ddl[:60])
+    _ensure_column(
+        conn, "monitoring_profiles", "auto_alert_verified",
+        "ALTER TABLE monitoring_profiles ADD COLUMN auto_alert_verified "
+        "INTEGER NOT NULL DEFAULT 1")
     conn.commit()
 
 
@@ -735,3 +772,149 @@ def run_profile_discovery(conn: sqlite3.Connection, gh: Any, profile_id: int,
 
     summary["queries_executed"] = max_queries - budget["queries"]
     return summary
+
+
+# --------------------------------------------------------------------------
+# Phase 2 (2026-12-30): confirmed-discovery alerting
+#
+# Alerts go through the SAME multi-channel Notifier the main scan pipeline
+# uses (email / Slack / Teams / webhook, same config + env). Delivery is
+# logged in profile_discovery_alerts (additive) because the core `alerts`
+# table is findings-scoped. A discovery alerts ONCE: a 'sent' row suppresses
+# re-alerting on later re-runs / re-triages.
+# --------------------------------------------------------------------------
+
+def severity_for_discovery(discovery: Dict[str, Any]) -> str:
+    """Map a discovery to an alert severity. An exact SHA-256 content match
+    of a known sensitive file is the strongest true-positive signal we have
+    and alerts as critical; everything else follows the confidence band."""
+    if (discovery.get("verification_method") or "") == "hash_verified":
+        return "critical"
+    # Unknown/missing band -> conservative "medium" (never silently under-alert)
+    band = str(discovery.get("confidence_band") or "").lower()
+    return {"high": "high", "medium": "medium", "low": "low"}.get(band, "medium")
+
+
+def discovery_to_alert_payload(profile: Dict[str, Any],
+                               discovery: Dict[str, Any],
+                               company_user_id: Optional[str] = None) -> Dict[str, Any]:
+    """Finding-shaped payload for Notifier.send (the email/Slack/Teams/webhook
+    builders read these keys). Evidence stays redacted; the raw match is never
+    included - only the (client-supplied) identifier and redacted evidence."""
+    file_path = (discovery.get("source_file")
+                 or (f"commit {(discovery.get('source_commit') or '')[:12]}"
+                     if discovery.get("source_commit") else "n/a"))
+    return {
+        "rule_name": f"Monitoring profile discovery: {discovery.get('id_type')}",
+        "category": "monitoring_profile",
+        "severity": severity_for_discovery(discovery),
+        "company_user_id": company_user_id or "",
+        "github_user": discovery.get("author_login") or "",
+        "repository": discovery.get("source_repo") or "",
+        "file_path": file_path,
+        "file_url": discovery.get("source_url") or "",
+        "commit_sha": discovery.get("source_commit") or "",
+        "file_hash_sha256": discovery.get("evidence_sha256") or "",
+        "evidence_redacted": discovery.get("evidence_redacted") or "***REDACTED***",
+        "recommended_action": ("Review the exposure; request removal from the "
+                               "repository owner; rotate any credentials found "
+                               "in the leaked content."),
+        "event_type": "profile_discovery",
+        "source": "monitoring_profile",
+        "profile_key": profile.get("profile_key"),
+        "profile_id": discovery.get("profile_id"),
+        "discovery_id": discovery.get("id"),
+        "matched_identifier": discovery.get("matched_identifier"),
+        "confidence_band": discovery.get("confidence_band"),
+        "verification_method": discovery.get("verification_method") or "",
+    }
+
+
+def already_alerted(conn: sqlite3.Connection, discovery_id: int) -> bool:
+    """True when this discovery already has a SENT alert (no re-alerting)."""
+    ensure_profile_tables(conn)
+    row = conn.execute(
+        """SELECT 1 FROM profile_discovery_alerts
+           WHERE discovery_id=? AND status='sent' LIMIT 1""",
+        (discovery_id,)).fetchone()
+    return row is not None
+
+
+def pending_auto_alerts(conn: sqlite3.Connection, profile_id: int,
+                        limit: int = 20) -> List[Dict[str, Any]]:
+    """Hash-verified high-confidence discoveries that have never been alerted
+    and are still untriaged ('new'). Capped per run to protect the channel."""
+    ensure_profile_tables(conn)
+    rows = conn.execute(
+        """SELECT d.* FROM profile_discoveries d
+           WHERE d.profile_id=?
+             AND d.verification_method='hash_verified'
+             AND d.confidence_band='high'
+             AND d.status='new'
+             AND d.id NOT IN (SELECT discovery_id FROM profile_discovery_alerts
+                              WHERE status='sent')
+           ORDER BY d.confidence DESC, d.id LIMIT ?""",
+        (profile_id, max(1, min(int(limit), 100))),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def send_discovery_alert(conn: sqlite3.Connection, profile: Dict[str, Any],
+                         discovery: Dict[str, Any],
+                         notifier: Any) -> List[Dict[str, Any]]:
+    """Alert on one discovery through the shared Notifier and log delivery.
+
+    ``notifier`` is injected (the real Notifier, or a test double). Honest
+    statuses: skipped_already_alerted (dedupe), skipped_disabled (alerting
+    not configured - recorded, nothing sent), plus per-channel sent/failed
+    results from the notifier itself.
+    """
+    ensure_profile_tables(conn)
+    discovery_id = int(discovery["id"])
+    now = utc_now()
+
+    if already_alerted(conn, discovery_id):
+        return [{"channel": "-", "target": "-",
+                 "status": "skipped_already_alerted", "error": None}]
+
+    company_user_id = None
+    if discovery.get("matched_roster_user_id"):
+        row = conn.execute(
+            "SELECT company_user_id FROM profile_user_roster WHERE id=?",
+            (discovery["matched_roster_user_id"],)).fetchone()
+        company_user_id = row["company_user_id"] if row else None
+    payload = discovery_to_alert_payload(profile, discovery, company_user_id)
+    payload_json = json.dumps(payload, ensure_ascii=False)[:20000]
+
+    def _log(channel: str, target: str, status: str,
+             error: Optional[str], sent_at: Optional[str]) -> None:
+        conn.execute(
+            """INSERT INTO profile_discovery_alerts
+                   (profile_id, discovery_id, channel, target, status, error,
+                    payload_json, sent_at, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (int(profile["id"]), discovery_id, channel, target, status, error,
+             payload_json, sent_at, now),
+        )
+        conn.commit()
+
+    if notifier is None or not notifier.is_enabled():
+        _log("-", "-", "skipped_disabled",
+             "alerting not configured/enabled (check alerting config + SMTP/webhooks)",
+             None)
+        return [{"channel": "-", "target": "-", "status": "skipped_disabled",
+                 "error": "alerting not enabled"}]
+
+    results: List[Dict[str, Any]] = []
+    try:
+        results = notifier.send(payload)
+    except Exception as exc:  # honest failure, logged per channel below
+        _log("-", "-", "failed", str(exc)[:300], None)
+        return [{"channel": "-", "target": "-", "status": "failed",
+                 "error": str(exc)[:300]}]
+    for r in results:
+        status = str(r.get("status") or "failed")
+        _log(str(r.get("channel") or "-"), str(r.get("target") or "-"),
+             status, (r.get("error") and str(r.get("error"))[:300]) or None,
+             now if status == "sent" else None)
+    return results

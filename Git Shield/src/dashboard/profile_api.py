@@ -35,6 +35,7 @@ import os
 import re
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -43,6 +44,8 @@ from pydantic import BaseModel
 from .auth import require_admin, require_analyst, require_viewer
 
 router = APIRouter(prefix="/api/profiles", tags=["monitoring-profiles"])
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 _PROFILE_KEY_RE = re.compile(r"^[a-z0-9][a-z0-9\-_.]{1,99}$")
 
@@ -83,6 +86,10 @@ class TriageBody(BaseModel):
     notes: Optional[str] = None
 
 
+class ProfileSettings(BaseModel):
+    auto_alert_verified: Optional[bool] = None
+
+
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
@@ -102,6 +109,18 @@ def _utcnow() -> str:
 def _gh_token() -> Optional[str]:
     tok = (os.getenv("GITHUB_TOKEN") or "").strip()
     return tok or None
+
+
+def _build_notifier() -> Any:
+    """The SAME multi-channel Notifier the scan pipeline uses (email/Slack/
+    Teams/webhook), built from the same config source as operations.py.
+    Discovery alerts therefore honour the operator's existing alerting
+    configuration - no parallel alert system."""
+    from ..main import load_config
+    from ..scanner.notifier import Notifier
+    config = load_config(os.getenv("GITSHIELD_CONFIG",
+                                   str(BASE_DIR / "src" / "config.example.yaml")))
+    return Notifier(config)
 
 
 def _audit(conn: sqlite3.Connection, actor: str, event_type: str,
@@ -406,11 +425,78 @@ def run_discovery(key: str, current_user: dict = Depends(require_analyst)) -> Di
         summary = run_profile_discovery(conn, gh, int(prof["id"]), token=token)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    # Phase 2: auto-alert the strongest true positives (exact SHA-256 matches
+    # of known sensitive files) without waiting for manual triage - when the
+    # profile opts in. A discovery still alerts only once, ever.
+    summary["auto_alerted"] = 0
+    auto_on = bool(prof["auto_alert_verified"]) \
+        if "auto_alert_verified" in prof.keys() else True
+    if auto_on:
+        try:
+            from ..scanner.profile_discovery import (
+                pending_auto_alerts, send_discovery_alert)
+            notifier = None
+            for disc in pending_auto_alerts(conn, int(prof["id"]), limit=20):
+                if notifier is None:
+                    notifier = _build_notifier()
+                results = send_discovery_alert(conn, prof, disc, notifier)
+                if any(r.get("status") == "sent" for r in results):
+                    summary["auto_alerted"] += 1
+        except Exception as exc:  # never fail the discovery run over alerts
+            summary["auto_alert_error"] = str(exc)[:200]
+
     _audit(conn, str(current_user.get("id") or "api"), "discovery_run", key,
            {"new": summary.get("new_discoveries"),
             "refreshed": summary.get("refreshed_discoveries"),
+            "auto_alerted": summary.get("auto_alerted"),
             "token": bool(token)})
     return summary
+
+
+@router.get("/{key}/alerts")
+def list_discovery_alerts(key: str,
+                          current_user: dict = Depends(require_viewer),
+                          limit: int = 100, offset: int = 0) -> Dict[str, Any]:
+    """Alert-delivery log for this profile's discoveries (auditable trail)."""
+    conn = _conn()
+    prof = _get_profile(conn, key)
+    rows = conn.execute(
+        """SELECT a.id, a.discovery_id, a.channel, a.target, a.status, a.error,
+                  a.sent_at, a.created_at,
+                  d.id_type, d.source_repo, d.confidence_band
+           FROM profile_discovery_alerts a
+           LEFT JOIN profile_discoveries d ON d.id = a.discovery_id
+           WHERE a.profile_id=?
+           ORDER BY a.id DESC LIMIT ? OFFSET ?""",
+        (int(prof["id"]), min(max(limit, 1), 500), max(offset, 0))).fetchall()
+    total = int(conn.execute(
+        "SELECT COUNT(*) FROM profile_discovery_alerts WHERE profile_id=?",
+        (int(prof["id"]),)).fetchone()[0])
+    return {"profile_key": key, "total": total, "limit": limit,
+            "offset": offset, "alerts": [dict(r) for r in rows]}
+
+
+@router.post("/{key}/settings")
+def update_settings(key: str, body: ProfileSettings,
+                    current_user: dict = Depends(require_admin)) -> Dict[str, Any]:
+    conn = _conn()
+    prof = _get_profile(conn, key)
+    fields: List[str] = []
+    params: List[Any] = []
+    if body.auto_alert_verified is not None:
+        fields.append("auto_alert_verified=?")
+        params.append(1 if body.auto_alert_verified else 0)
+    if not fields:
+        raise HTTPException(status_code=400, detail="no settings supplied")
+    params.extend([_utcnow(), int(prof["id"])])
+    conn.execute(
+        f"UPDATE monitoring_profiles SET {', '.join(fields)}, updated_at=? "
+        f"WHERE id=?", params)
+    conn.commit()
+    _audit(conn, str(current_user.get("id") or "api"), "profile_settings", key,
+           {"auto_alert_verified": body.auto_alert_verified})
+    return _get_profile(conn, key)
 
 
 @router.get("/{key}/discoveries")
@@ -462,12 +548,31 @@ def triage_discovery(key: str, disc_id: int, body: TriageBody,
     if row is None:
         raise HTTPException(status_code=404, detail="discovery not found")
     now = _utcnow()
+    notes = (body.notes or "").strip() or row["notes"]
     conn.execute(
         """UPDATE profile_discoveries SET status=?, notes=?, updated_at=?
            WHERE id=?""",
-        (status, (body.notes or "").strip() or row["notes"], now, disc_id),
+        (status, notes, now, disc_id),
     )
     conn.commit()
+
+    # Phase 2: confirming a discovery fires the alert pipeline (shared
+    # Notifier). Dedupe lives in the engine: a discovery alerts once.
+    alerts_out: List[Dict[str, Any]] = []
+    if status == "confirmed":
+        discovery = dict(row)
+        discovery["status"] = status
+        discovery["notes"] = notes
+        try:
+            from ..scanner.profile_discovery import send_discovery_alert
+            alerts_out = send_discovery_alert(conn, prof, discovery,
+                                              _build_notifier())
+        except Exception as exc:  # alert failure never loses the triage
+            alerts_out = [{"channel": "-", "target": "-", "status": "failed",
+                           "error": str(exc)[:200]}]
+
     _audit(conn, str(current_user.get("id") or "api"), "discovery_triaged", key,
-           {"discovery_id": disc_id, "status": status})
-    return {"triaged": True, "id": disc_id, "status": status}
+           {"discovery_id": disc_id, "status": status,
+            "alerted": any(a.get("status") == "sent" for a in alerts_out)})
+    return {"triaged": True, "id": disc_id, "status": status,
+            "alerts": alerts_out}

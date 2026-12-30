@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS monitoring_profiles (
     client_name TEXT NOT NULL,
     description TEXT,
     status TEXT NOT NULL DEFAULT 'active', -- active/paused
+    auto_alert_verified INTEGER NOT NULL DEFAULT 1, -- alert hash-verified true positives without manual triage
     created_by TEXT,
     approved_by TEXT,
     approved_at TEXT,
@@ -213,6 +214,25 @@ CREATE TABLE IF NOT EXISTS profile_discoveries (
 );
 CREATE INDEX IF NOT EXISTS idx_profile_discoveries_profile ON profile_discoveries(profile_id);
 CREATE INDEX IF NOT EXISTS idx_profile_discoveries_status ON profile_discoveries(status);
+
+-- Phase 2 (2026-12-30): alert-delivery log for confirmed / auto-alerted
+-- discoveries (the core alerts table is findings-scoped; this keeps the
+-- discovery path additive). Sent via the shared multi-channel Notifier.
+CREATE TABLE IF NOT EXISTS profile_discovery_alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL,
+    discovery_id INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    target TEXT,
+    status TEXT NOT NULL, -- sent/failed/skipped_disabled/skipped_already_alerted...
+    error TEXT,
+    payload_json TEXT,
+    sent_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (profile_id) REFERENCES monitoring_profiles(id),
+    FOREIGN KEY (discovery_id) REFERENCES profile_discoveries(id)
+);
+CREATE INDEX IF NOT EXISTS idx_profile_discovery_alerts_discovery ON profile_discovery_alerts(discovery_id);
 
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
