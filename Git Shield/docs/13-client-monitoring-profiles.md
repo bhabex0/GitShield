@@ -104,6 +104,27 @@ search — each recorded with redacted+hashed evidence. For a real engagement,
 swap the operator's email for a client employee's and those 50 commits are the
 client's exposed code, found before the client knows.
 
+## Live go-live (2026-12-30, production server)
+
+The first live end-to-end run on the production instance, through the real
+API:
+
+1. `POST /api/profiles` → 201 (profile `bkd-demo`; the first attempt caught a
+   real INSERT column/value bug — HTTP 500 — fixed in `3fbc0d2` with a
+   12-test hermetic API regression suite, because engine-level tests cannot
+   see API statements).
+2. Watchlist identifier added → `POST .../discover` → 2 real discoveries from
+   one live GitHub query. GitHub's search also returned a *similar* handle
+   (`bhabex00`); the system recorded exactly what the search returned at
+   medium confidence instead of exaggerating it.
+3. Triage: exact match **confirmed** → the alert pipeline fired for real —
+   **email SENT** to the operator's address, Teams honestly logged as failed
+   (webhook not configured); the fuzzy match marked **false_positive** (no
+   alert). Delivery log shows both attempts with timestamps.
+
+That is the complete engagement loop, live: *watchlist → discovery → triage →
+real notification → audited delivery log.*
+
 ## API (prefix `/api/profiles`)
 
 | Method & path | Auth | What |
