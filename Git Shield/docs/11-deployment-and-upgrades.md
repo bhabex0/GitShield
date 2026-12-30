@@ -36,7 +36,7 @@ On the new machine:
 ```powershell
 git clone https://github.com/bhabex0/GitShield.git
 cd GitShield
-python -m venv .venv            # or reuse any 3.10+ venv
+python -m venv .venv            # or reuse any 3.12+ venv
 .\.venv\Scripts\pip install -r requirements.txt
 # place .env, src/config.yaml and data/ exactly where they were
 # start the server (DATABASE_URL/DEMO_MODE as on the old machine)

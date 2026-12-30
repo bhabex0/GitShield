@@ -113,7 +113,7 @@ All schema evolution is **additive-only** (`ADD COLUMN` /
 
 | Layer | Technology | License |
 |---|---|---|
-| Language | Python 3.11+ | PSF |
+| Language | Python 3.12+ (PEP 701 f-strings; production runs 3.15) | PSF |
 | GitHub API | REST API | GitHub Terms |
 | Scanner | Custom Python regex + entropy | MIT |
 | Hash tracking | SHA-256 + fingerprints | MIT |

@@ -9,7 +9,9 @@ on:
     - cron: '0 */6 * * *'  # Run scans every 6 hours
 
 env:
-  PYTHON_VERSION: '3.11'
+  # Floor raised 3.11 -> 3.12 (audit 2026-12-30): the codebase uses PEP 701
+  # multi-line f-strings (3.12+ syntax); production runs 3.15.
+  PYTHON_VERSION: '3.12'
   DATABASE_URL: 'sqlite:///./data/gitshield.db'
   PROJECT_DIR: 'Git Shield'
 
@@ -45,7 +47,10 @@ jobs:
           # Enforced since the 2026-12-30 full-project audit: syntax errors,
           # undefined names, repeated dict keys, shadowed imports - the bug
           # classes that break at runtime. These MUST be zero.
-          flake8 src/ --select=E9,F63,F7,F82,F601,F402,F821 --max-line-length=250
+          # Covers BOTH trees: the app imports security_audit (the detection
+          # engine), and that subproject was never linted before the audit
+          # (65 landmines found & fixed 2026-12-30).
+          flake8 src/ security-audit-service/src --select=E9,F63,F7,F82,F601,F402,F821 --max-line-length=250
 
       - name: Lint - full style report (non-blocking, tracked debt)
         continue-on-error: true

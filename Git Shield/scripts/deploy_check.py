@@ -74,10 +74,12 @@ def check_git() -> None:
 
 def check_runtime() -> None:
     v = sys.version_info
-    if v >= (3, 10):
+    if v >= (3, 12):
         report(PASS, "runtime", f"python {v.major}.{v.minor}.{v.micro}")
     else:
-        report(FAIL, "runtime", f"python {v.major}.{v.minor} - 3.10+ required")
+        report(FAIL, "runtime",
+               f"python {v.major}.{v.minor} - 3.12+ required "
+               "(codebase uses PEP 701 multi-line f-strings)")
     core = ["fastapi", "uvicorn", "pydantic", "requests", "yaml", "dotenv",
             "maxminddb", "geoip2"]
     optional = {"sklearn": "ML detection (scanner falls back to heuristic)",

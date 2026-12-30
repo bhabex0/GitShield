@@ -33,7 +33,7 @@
       id: 'tech-stack',
       title: 'Tech stack',
       keywords: ['tech stack', 'built with', 'programming language', 'framework', 'python version', 'what languages', 'dependencies'],
-      answer: 'Backend: Python 3.11+, FastAPI + uvicorn, SQLite (MVP) or PostgreSQL (production). Frontend: vanilla HTML/CSS/JS dashboards + a React 18/Vite/TypeScript dashboard (frontend/). Clients: React Native/Expo mobile app (mobile/) and a Chrome/Firefox/Edge browser extension (browser-extension/). Detection: custom regex engine + Shannon entropy + optional scikit-learn TF-IDF/Random-Forest ML. Deployment: Docker, Docker Compose, Kubernetes, Helm. Charts: Chart.js (vendored locally, CSP-safe).'
+      answer: 'Backend: Python 3.12+, FastAPI + uvicorn, SQLite (MVP) or PostgreSQL (production). Frontend: vanilla HTML/CSS/JS dashboards + a React 18/Vite/TypeScript dashboard (frontend/). Clients: React Native/Expo mobile app (mobile/) and a Chrome/Firefox/Edge browser extension (browser-extension/). Detection: custom regex engine + Shannon entropy + optional scikit-learn TF-IDF/Random-Forest ML. Deployment: Docker, Docker Compose, Kubernetes, Helm. Charts: Chart.js (vendored locally, CSP-safe).'
     },
     {
       id: 'code-structure',

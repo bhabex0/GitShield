@@ -71,7 +71,7 @@ GitShield monitors public GitHub usernames for data leakage, detecting customer 
 
 ## Tech Stack
 
-- Python 3.11+
+- Python 3.12+
 - GitHub REST API
 - SQLite (MVP) / PostgreSQL (production)
 - FastAPI dashboard
@@ -85,7 +85,7 @@ GitShield includes the comparison-listed capabilities: personal/public GitHub ac
 ## Quick Start
 
 ### Prerequisites
-- Python 3.11+
+- Python 3.12+
 - GitHub Personal Access Token (fine-grained, repo read access)
 - (Optional) Docker / Kubernetes for production deployment
 
