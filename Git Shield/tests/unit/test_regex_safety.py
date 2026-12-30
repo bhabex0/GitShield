@@ -177,6 +177,12 @@ def test_timeout_guard_skips_pathological_rule():
 @pytest.mark.parametrize("relpath,signature", VULNERABLE_SIGNATURES)
 def test_no_vulnerable_pattern_shapes_remain(relpath, signature):
     root = Path(__file__).resolve().parents[2]
-    text = (root / relpath).read_text(encoding="utf-8")
+    path = root / relpath
+    if not path.exists():
+        # src/config.yaml is the gitignored LIVE config: audited wherever it
+        # exists (local/production), gracefully skipped in CI checkouts
+        # (the tracked templates in VULNERABLE_SIGNATURES still gate CI).
+        pytest.skip(f"{relpath} not present (gitignored live config)")
+    text = path.read_text(encoding="utf-8")
     assert signature not in text, (
         f"{relpath} still contains the vulnerable shape {signature!r}")
