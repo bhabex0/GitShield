@@ -7,6 +7,10 @@ on:
     branches: [main]
   schedule:
     - cron: '0 */6 * * *'  # Run scans every 6 hours
+  # Manual trigger (2026-12-31): like the schedule, a dispatch has no push
+  # range, so gitleaks/trufflehog scan the FULL history - use it to verify
+  # secret-scan fixes against the same behaviour the schedule sees.
+  workflow_dispatch:
 
 env:
   # Floor raised 3.11 -> 3.12 (audit 2026-12-30): the codebase uses PEP 701
