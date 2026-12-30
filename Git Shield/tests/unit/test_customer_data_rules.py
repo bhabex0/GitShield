@@ -31,7 +31,10 @@ SAMPLES = {
     "CD-PII-003": ("DOB: 01/02/1985", "created 2026-12-30 and born in London"),
     "CD-PII-004": ("Passport No: AB1234567", "passport documents are required at the border"),
     "CD-PII-005": ("DL Number: D1234567", "my license expires soon and the dl is missing"),
-    "CD-FIN-001": ("card 4111111111111111 exp 12/28", "version 4.11.1 and build 20261230"),
+    # NOTE: samples are deliberately UN-detectable by secret scanners
+    # (RFC 2606 .invalid hosts, Luhn-invalid card, placeholder passwords) -
+    # CI's TruffleHog step must stay green; the rules still see real shapes.
+    "CD-FIN-001": ("card 4111111111111112 exp 12/28", "version 4.11.1 and build 20261230"),
     "CD-FIN-002": ("Sort code: 12-34-56, Account: 12345678", "account dashboard and user settings"),
     "CD-FIN-003": ("SWIFT: DEUTDEFFXXX", "swift delivery options are fast"),
     "CD-FIN-004": ("wire transfer to account 987654321 today", "payment methods and transfer options in the UI"),
@@ -40,9 +43,9 @@ SAMPLES = {
     "CD-CID-003": ("Transaction ID: TXN-2026-883741", "reference materials and order of business"),
     "CD-HC-001": ("MRN: 4457291", "the patient is here and medical staff agree"),
     "CD-HC-002": ("NPI: 1234567893", "npi values and provider info"),
-    "CD-CRD-001": ("Server=prod-db.customer.internal;User ID=svc_app;Password=Tr0ub4dor;",
+    "CD-CRD-001": ("Server=db.example.invalid;User ID=demo_user;Password=NOT_A_REAL_PASSWORD;",
                    "Server=host;User ID=x;"),
-    "CD-CRD-002": ("https://svc_app:Sup3rSecret@db.customer.com/prod", "https://github.com/user/repo"),
+    "CD-CRD-002": ("https://demo_user:NOT_A_REAL_PASSWORD@db.example.invalid/prod", "https://github.com/user/repo"),
     "CD-SIG-001": ("INSERT INTO customer_records (id, name) VALUES (1, 'x');",
                    "INSERT INTO logs VALUES (1)"),
     "CD-SIG-002": ("customer_id,email,first_name\n1,CUST-1,Jane\n", "id,name,email\n1,x,y@example.com\n"),
