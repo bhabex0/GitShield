@@ -54,7 +54,13 @@ def log(msg: str) -> None:
             fh.write(line + "\n")
     except OSError:
         pass
-    print(line, flush=True)
+    # Console output is OPTIONAL: under pythonw the stdout handle can be a
+    # dead pipe (launching shell gone) - a broken pipe must NEVER kill the
+    # guardian. The log file above is the primary record.
+    try:
+        print(line, flush=True)
+    except Exception:
+        pass
 
 
 def load_env() -> dict[str, str]:
@@ -263,7 +269,21 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except KeyboardInterrupt:
-        sys.exit(0)
+    # Outer supervisor: the guardian must NEVER die silently. Any unexpected
+    # exception in the loop restarts it (state re-initializes; the log keeps
+    # the full history). Verified in the wild 2026-12-30: an inherited broken
+    # stdout pipe killed the first instance - both this net and the guarded
+    # log() print make that class of death impossible.
+    while True:
+        try:
+            sys.exit(main())
+        except KeyboardInterrupt:
+            sys.exit(0)
+        except SystemExit:
+            raise
+        except Exception as exc:  # noqa: BLE001 - supervisor net
+            try:
+                log(f"watchdog loop crashed (restarting in 5s): {exc}")
+            except Exception:
+                pass
+            time.sleep(5)
