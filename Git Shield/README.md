@@ -55,6 +55,7 @@ GitShield monitors public GitHub usernames for data leakage, detecting customer 
 - **Dashboard UI** (FastAPI + web dashboard) for monitoring, triage, rules, users, integrations, and operations.
 - **Self-hosted / open source (MIT)**, zero licensing cost.
 - **Automation daemons**: scan scheduler (honors `scan_interval_hours`, default 6h) + feed sync — both liveness-guarded and phantom-safe; scans self-heal after crashes.
+- **Anonymous Usage & Leak Tracking**: GitHub Traffic API integration — aggregate clone/view counts, unique (anonymized) actors, referrers and popular paths per repo (identities are never exposed by GitHub and never invented), canary-hit forensics (honeytoken downloads with IP/UA), and a "where our content appeared" timeline (findings + dark-web + DRP). Dashboard **Usage & Leaks** panel + monitor-map 📊 Usage. Incremental scans skip unchanged repos (HEAD-sha guard) — quiet inventories scan in minutes, not hours.
 - **Zip-upload self-update** (Super Admin → Settings → Updates): upload a GitHub repo zip → staged **file-by-file diff** preview → apply with **automatic backups** → **rollback** anytime. Your `.env`, `config.yaml` and `data/` are never touched; upstream deletions are reported, never applied.
 - **Deployment checker**: `python scripts/deploy_check.py` — honest READY/NOT-READY report for any machine (code, deps, secrets presence, config, DB integrity/drift, geo assets, live health). See `docs/11-deployment-and-upgrades.md`.
 - **Deployment**: Docker, Docker Compose, Kubernetes/Helm.

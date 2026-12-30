@@ -165,6 +165,7 @@
     rotation: ['Credential Rotation', 'Rotation cases with severity-derived SLA due dates'],
     audit: ['Audit Log', 'System audit trail and analyst actions'],
     scans: ['Scan History', 'Historical scan runs and results'],
+    traffic: ['Anonymous Usage & Leaks', 'Aggregate GitHub Traffic usage (anonymized), canary hits, and the leak timeline'],
     incidents: ['Incident Campaigns', 'Track coordinated response campaigns'],
     sla: ['SLA & On-call', 'MTTD/MTTR tracking and on-call escalation'],
     remediation: ['Remediation', 'Automated remediation workflows'],
@@ -1701,6 +1702,170 @@
       });
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Anonymous Usage & Leak Tracking (2026-12-30)
+  // REAL DATA ONLY: GitHub Traffic aggregates (GitHub never exposes
+  // identities and nothing here invents them), canary hits recorded by
+  // download-tracking, and the merged leak timeline. Empty states honest.
+  // ---------------------------------------------------------------------------
+  function trafficStatTile(label, value, sub) {
+    return '<div style="flex:1;min-width:150px;border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:12px 14px">'
+      + '<div style="font-size:12px;opacity:.75">' + escapeHtml(label) + '</div>'
+      + '<div style="font-size:26px;font-weight:700;line-height:1.2">' + escapeHtml(value) + '</div>'
+      + (sub ? '<div style="font-size:11px;opacity:.6">' + escapeHtml(sub) + '</div>' : '')
+      + '</div>';
+  }
+
+  function trafficListHtml(title, rows, key) {
+    var h = '<div><h4 style="margin:0 0 6px;font-size:13px">' + escapeHtml(title) + '</h4>';
+    if (!rows || !rows.length) {
+      return h + '<div style="font-size:12px;opacity:.65">None captured yet — use “Fetch latest traffic”.</div></div>';
+    }
+    h += '<table class="data-table" style="font-size:12px"><tbody>';
+    rows.slice(0, 8).forEach(function (r) {
+      h += '<tr><td>' + escapeHtml(r[key] || '—') + '</td><td style="text-align:right">'
+        + escapeHtml(r.count || 0) + '</td></tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function renderTrafficOverview(d) {
+    var t = d.totals_14d || {};
+    var c = d.counts || {};
+    var statsEl = byId('trafficStats');
+    if (statsEl) {
+      statsEl.innerHTML =
+        trafficStatTile('Clones — 14d', t.clones || 0, (t.clones_unique || 0) + ' unique actors')
+        + trafficStatTile('Views — 14d', t.views || 0, (t.views_unique || 0) + ' unique actors')
+        + trafficStatTile('Repos captured', d.snapshots || 0,
+            d.last_captured ? ('last: ' + fmtDate(d.last_captured)) : 'never captured yet')
+        + trafficStatTile('Fetch status', String(c.ok || 0) + ' ok',
+            (c.error || 0) + ' error · ' + (c.skipped_no_token || 0) + ' no-token');
+    }
+    setText('trafficNote', d.note || '');
+    var topEl = byId('trafficTop');
+    if (topEl) {
+      topEl.innerHTML = trafficListHtml('Top referrers', d.top_referrers, 'referrer')
+        + trafficListHtml('Most-used content (paths)', d.top_paths, 'path');
+    }
+    var reposEl = byId('trafficRepos');
+    if (reposEl) {
+      if (!d.repos || !d.repos.length) {
+        reposEl.innerHTML = '<div style="font-size:12px;opacity:.65">No snapshots yet — press “Fetch latest traffic” (analyst+) to pull real GitHub Traffic data for every inventoried repo.</div>';
+      } else {
+        var rows = d.repos.map(function (r) {
+          function num(v) { return v == null ? '—' : String(v); }
+          return '<tr><td>' + escapeHtml(r.repo) + '</td><td>' + escapeHtml(r.status) + '</td>'
+            + '<td>' + escapeHtml(r.captured_day || '') + '</td>'
+            + '<td style="text-align:right">' + escapeHtml(num(r.clones)) + '</td>'
+            + '<td style="text-align:right">' + escapeHtml(num(r.clones_unique)) + '</td>'
+            + '<td style="text-align:right">' + escapeHtml(num(r.views)) + '</td>'
+            + '<td style="text-align:right">' + escapeHtml(num(r.views_unique)) + '</td>'
+            + '<td style="font-size:11px;opacity:.7">' + escapeHtml(r.error || '') + '</td></tr>';
+        }).join('');
+        reposEl.innerHTML = '<div class="table-container"><table class="data-table"><thead><tr>'
+          + '<th>Repo</th><th>Status</th><th>Snapshot day</th><th>Clones</th><th>Unique</th>'
+          + '<th>Views</th><th>Unique</th><th>Error</th></tr></thead><tbody>' + rows
+          + '</tbody></table></div>';
+      }
+    }
+  }
+
+  function renderTrafficCanary(d) {
+    var el = byId('trafficCanary');
+    if (!el) return;
+    if (!d || !d.hits || !d.hits.length) {
+      el.innerHTML = '<div style="font-size:12px;opacity:.65">'
+        + escapeHtml((d && d.note) || 'No canary hits recorded.') + '</div>';
+      return;
+    }
+    var rows = d.hits.map(function (h) {
+      return '<tr><td>' + escapeHtml(fmtDate(h.timestamp)) + '</td>'
+        + '<td>' + escapeHtml(h.config) + '</td>'
+        + '<td>' + escapeHtml(h.ip || '—') + '</td>'
+        + '<td style="font-size:11px">' + escapeHtml(h.user_agent || '—') + '</td>'
+        + '<td style="font-size:11px;opacity:.7">' + escapeHtml(h.referrer || '') + '</td></tr>';
+    }).join('');
+    el.innerHTML = '<div class="table-container"><table class="data-table"><thead><tr>'
+      + '<th>When</th><th>Canary</th><th>IP</th><th>User agent</th><th>Referrer</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function renderTrafficTimeline(d) {
+    var el = byId('trafficTimeline');
+    if (!el) return;
+    var items = (d && d.items) || [];
+    if (!items.length) {
+      el.innerHTML = '<div style="font-size:12px;opacity:.65">No leak signals yet — findings, dark-web alerts and DRP alerts appear here as real events occur.</div>';
+      return;
+    }
+    var rows = items.map(function (it) {
+      var kind = it.kind === 'finding' ? 'FINDING' : it.kind === 'dark_web' ? 'DARK WEB' : 'DRP';
+      return '<tr><td>' + escapeHtml(fmtDate(it.ts)) + '</td><td>' + escapeHtml(kind) + '</td>'
+        + '<td>' + escapeHtml(it.severity || '—') + '</td>'
+        + '<td style="font-size:12px">' + escapeHtml(it.title) + '</td></tr>';
+    }).join('');
+    el.innerHTML = '<div class="table-container"><table class="data-table"><thead><tr>'
+      + '<th>When</th><th>Source</th><th>Severity</th><th>Event</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function loadTraffic() {
+    apiGet('/api/traffic/overview')
+      .then(renderTrafficOverview)
+      .catch(function (e) {
+        var el = byId('trafficStats');
+        if (el) el.innerHTML = '<div style="font-size:12px">Could not load usage overview: '
+          + escapeHtml((e && e.message) || e) + '</div>';
+      });
+    apiGet('/api/traffic/leak-timeline?limit=30')
+      .then(renderTrafficTimeline)
+      .catch(function (e) {
+        var el = byId('trafficTimeline');
+        if (el) el.textContent = 'Timeline unavailable: ' + ((e && e.message) || e);
+      });
+    apiGet('/api/traffic/canary-hits?limit=20')
+      .then(renderTrafficCanary)
+      .catch(function (e) {
+        var el = byId('trafficCanary');
+        if (el) el.textContent = (e && e.status === 403)
+          ? 'Canary hits require the analyst role or above.'
+          : 'Canary hits unavailable: ' + ((e && e.message) || e);
+      });
+  }
+
+  function refreshTraffic() {
+    var btn = byId('trafficFetchBtn');
+    var banner = byId('trafficBanner');
+    if (btn) { btn.disabled = true; btn.textContent = 'Fetching from GitHub…'; }
+    function done(msg, ok) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Fetch latest traffic'; }
+      if (banner) {
+        banner.innerHTML = '<div class="card" style="border-left:3px solid '
+          + (ok ? '#3dc884' : '#ff5c5c') + ';margin:0 0 12px"><div class="card-body" '
+          + 'style="padding:10px 14px;font-size:13px">' + escapeHtml(msg) + '</div></div>';
+      }
+    }
+    apiPost('/api/traffic/refresh', {})
+      .then(function (d) {
+        var msg = 'Traffic fetch complete: ' + (d.ok || 0) + ' ok, ' + (d.error || 0)
+          + ' error, ' + (d.skipped_no_token || 0) + ' skipped (no token), of '
+          + (d.repos || 0) + ' repos.' + (d.note ? ' ' + d.note : '');
+        var firstErr = (d.items || []).filter(function (i) { return i.status === 'error'; })[0];
+        if (firstErr) msg += ' First error: ' + firstErr.repo + ' — ' + firstErr.error;
+        done(msg, (d.error || 0) === 0);
+        loadTraffic();
+      })
+      .catch(function (e) {
+        done((e && e.status === 403)
+          ? 'Fetching traffic requires the analyst role or above.'
+          : 'Refresh failed: ' + ((e && e.message) || e), false);
+      });
+  }
+
+  window.loadTraffic = loadTraffic;
+  window.refreshTraffic = refreshTraffic;
 
   // Initialize on DOM ready
   registerActions();

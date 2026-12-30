@@ -132,6 +132,19 @@ class GitHubClient:
             page += 1
         return repos
 
+    def get_traffic(self, full_name: str, kind: str = "clones",
+                    per_page: int = 14) -> Any:
+        """GitHub Traffic API (aggregate, anonymous usage; 14-day window).
+
+        kind: clones | views | popular/referrers | popular/paths.
+        Requires a token with repo access. Raises on HTTP errors so callers
+        can record an honest per-repo status - nothing is ever simulated.
+        """
+        return self._get(
+            f"https://api.github.com/repos/{full_name}/traffic/{kind}",
+            params={"per_page": per_page},
+        )
+
     def get_default_branch_sha(self, full_name: str, branch: str) -> str | None:
         data = self._get(f"https://api.github.com/repos/{full_name}/branches/{branch}")
         return data.get("commit", {}).get("sha")

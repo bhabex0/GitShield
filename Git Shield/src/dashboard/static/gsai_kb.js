@@ -382,6 +382,12 @@
       title: 'Automation daemons & self-healing scans',
       keywords: ['automation', 'daemon', 'scheduler', 'auto scan', 'scan interval', 'scheduled', 'phantom', 'self heal', 'worker pid', 'duplicate scan'],
       answer: 'Two in-process daemons run the platform unattended: (1) SCAN SCHEDULER - every monitoring.scan_interval_hours from src/config.yaml (default 6; SCAN_INTERVAL_HOURS overrides; SCAN_SCHEDULER_DISABLED=1 turns it off) starts a real scan, never stacking (a live scan blocks it); (2) FEED SYNC - every THREAT_FEED_SYNC_HOURS (default 6) + ~20s after boot. Self-healing: each scan records its worker PID (scans.worker_pid); if a worker dies (crash/restart), the next trigger or scheduler detects the dead PID, closes the phantom row with an honest error, and starts fresh - no manual cleanup, no lockout. The duplicate-scan guard also refuses overlapping scans (409) so button-mashing can\u2019t stack workers or double-consume the GitHub API rate limit.'
+    },
+    {
+      id: 'usage-tracking',
+      title: 'Anonymous usage & leak tracking',
+      keywords: ['traffic', 'anonymous tracking', 'clones', 'downloads', 'who downloaded', 'usage stats', 'referrers', 'canary hits', 'leak timeline', 'github traffic', 'incremental scan'],
+      answer: 'GitHub\u2019s Traffic API is the only REAL signal for non-logged-in usage: aggregate clone/view counts, unique (anonymized) counts, referrers and popular paths over a rolling 14-day window - per repo, snapshotted daily in repo_traffic_snapshots. GitHub NEVER exposes identities and GitShield never invents them (honesty contract). Endpoints: GET /api/traffic/overview (viewer+), /api/traffic/history, /api/traffic/canary-hits (analyst+ - honeytoken download events with IP/UA; IPs are personal data), /api/traffic/leak-timeline (findings + dark-web + DRP merged), POST /api/traffic/refresh (analyst+, audited; without a token it honestly reports skipped_no_token). UI: dashboard "Usage & Leaks" panel + monitor-map Usage button. What is NOT possible for anyone: identifying anonymous individuals, or tracking on unmonitored surfaces (private channels/encrypted pastes) - only approved-provider feeds. Related: incremental scans skip repos whose HEAD sha is unchanged (partial walks never advance the sha), so quiet inventories scan in minutes.'
     }
   ];
 

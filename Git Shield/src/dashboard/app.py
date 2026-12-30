@@ -7875,6 +7875,14 @@ from .update_api import router as update_router  # noqa: E402
 
 app.include_router(update_router)
 
+# Anonymous usage & leak tracking (2026-12-30): GitHub Traffic analytics
+# (aggregate, identity-free - GitHub never exposes identities and nothing
+# here invents them) + canary hits + "where our content appeared" timeline.
+# REAL DATA ONLY: repos without a configured token report skipped_no_token.
+from .traffic_intel import router as traffic_router  # noqa: E402
+
+app.include_router(traffic_router)
+
 _THREAT_SYNC_INTERVAL_HOURS = float(os.getenv("THREAT_FEED_SYNC_HOURS", "6"))
 
 

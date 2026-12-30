@@ -407,6 +407,7 @@
       <li><a href="#response">Response Workflows</a></li>
       <li><a href="#nhi">NHI Governance</a></li>
       <li><a href="#automation">Automation &amp; Scheduling</a></li>
+      <li><a href="#usage-tracking">Anonymous Usage &amp; Tracking</a></li>
       <li><a href="#gsai">gsAI Assistant</a></li>
       <li><a href="#deployment-safety">Deployment &amp; Update Safety</a></li>
       <li><a href="#api-reference">API Reference</a></li>
@@ -449,6 +450,7 @@
         <li><strong>SocRadar Console:</strong> attack surface management, digital risk protection (typosquats), vulnerability intel (CISA KEV/NVD), threat hunting</li>
         <li><strong>Integration Layer:</strong> MISP/STIX/CSV/JSON/Elastic exports, SIEM/SOAR webhook push, enrichment + hunt APIs for SOAR playbooks</li>
         <li><strong>Automation Daemons:</strong> self-healing scan scheduler + feed sync (6h cadence, liveness-guarded, phantom-safe)</li>
+        <li><strong>Anonymous Usage &amp; Leak Tracking:</strong> GitHub Traffic aggregates (clones/views/unique actors/referrers/popular paths — identities never exposed or invented), canary-hit forensics, and a "where our content appeared" timeline</li>
       </ul>
     </section>
 
@@ -1063,6 +1065,37 @@
         <li>Live answers come from your database via the same permissions as your role (a Viewer sees only Viewer data)</li>
         <li>gsAI informs and points you to the right workflow — it never silently executes actions (no unattended ticket creation, credential rotation, or report generation)</li>
       </ul>
+    </section>
+
+    <section id="usage-tracking" class="guide-section">
+      <h2>Anonymous Usage &amp; Leak Tracking</h2>
+      <p>GitHub's Traffic API is the only real signal that exists for non-logged-in usage: <strong>aggregate</strong> clone/view counts, unique (anonymized) counts, referrers and popular paths over a rolling 14-day window. GitHub never exposes identities — and GitShield never invents them (honesty contract).</p>
+
+      <h3>What you can track</h3>
+      <ul>
+        <li><strong>Repo usage (aggregate)</strong> — clones, views, unique actors, top referrers, most-used content, per repo: dashboard → <em>Usage &amp; Leaks</em>, or the monitor map's 📊 Usage button</li>
+        <li><strong>Canary hits</strong> — honeytoken download events (time, IP, user agent, referrer) recorded by Download Tracking (analyst+; IPs are personal data — mind your retention policy)</li>
+        <li><strong>Leak timeline</strong> — "where our content appeared": findings + dark-web alerts + DRP typosquat alerts merged newest-first</li>
+      </ul>
+
+      <h3>What is NOT possible (for anyone)</h3>
+      <ul>
+        <li>Identifying anonymous individuals — GitHub exposes no identity data, and no legal system can obtain it</li>
+        <li>Tracking on unmonitored surfaces (private channels, encrypted pastes) — only approved-provider feeds, which you already have</li>
+      </ul>
+
+      <h3>API</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/api/traffic/overview</td><td>Aggregates + latest per-repo snapshots (viewer+)</td></tr>
+          <tr><td>GET</td><td>/api/traffic/history</td><td>Snapshot time series (repo filter, days)</td></tr>
+          <tr><td>GET</td><td>/api/traffic/canary-hits</td><td>Recent honeytoken hits (analyst+)</td></tr>
+          <tr><td>GET</td><td>/api/traffic/leak-timeline</td><td>Findings + dark-web + DRP merged</td></tr>
+          <tr><td>POST</td><td>/api/traffic/refresh</td><td>Fetch fresh Traffic data (analyst+, audited)</td></tr>
+        </tbody>
+      </table>
+      <p>Snapshots are stored daily in <code>repo_traffic_snapshots</code> (self-created, additive-only). Without a configured token the refresh honestly reports <code>skipped_no_token</code> per repo — nothing is fetched, nothing is simulated.</p>
     </section>
 
     <section id="deployment-safety" class="guide-section">

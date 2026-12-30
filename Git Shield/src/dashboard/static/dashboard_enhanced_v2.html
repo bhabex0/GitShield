@@ -157,6 +157,9 @@
           <a href="#section-scans" class="nav-item" onclick="showSection('scans', this)" data-section="scans">
             <svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg><span>Scan History</span>
           </a>
+          <a href="#section-traffic" class="nav-item" onclick="showSection('traffic', this)" data-section="traffic">
+            <svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-radar"/></svg><span>Usage &amp; Leaks</span>
+          </a>
           <div class="nav-sub-group-title">Operations</div>
           <a href="#section-incidents" class="nav-item" onclick="showSection('incidents', this)" data-section="incidents">
             <svg class="icon nav-icon" width="14" height="14" aria-hidden="true"><use href="#i-flag"/></svg><span>Incident Campaigns</span>
@@ -1592,6 +1595,51 @@
                 </div>
             </section>
             
+            <section id="section-traffic" class="section-content hidden" aria-labelledby="trafficTitle">
+                <header class="section-header">
+                    <div>
+                        <h2 class="section-title" id="trafficTitle"><span class="section-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg></span> Anonymous Usage &amp; Leak Tracking</h2>
+                        <p class="section-subtitle">Aggregate repo usage from GitHub's real Traffic API (identities are never exposed or invented) + canary hits + where our content appeared</p>
+                    </div>
+                    <div class="section-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="loadTraffic()">Refresh view</button>
+                        <button class="btn btn-primary btn-sm" id="trafficFetchBtn" onclick="refreshTraffic()">Fetch latest traffic</button>
+                    </div>
+                </header>
+                <div id="trafficBanner"></div>
+                <div class="card">
+                    <div class="card-body">
+                        <h3 style="margin:0 0 10px">Usage — last 14 days (aggregate, anonymized)</h3>
+                        <div id="trafficStats" style="display:flex;gap:12px;flex-wrap:wrap">Loading…</div>
+                        <p id="trafficNote" style="margin:10px 0 0;font-size:12px;opacity:.75"></p>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-body">
+                        <h3 style="margin:0 0 10px">Top referrers &amp; most-used content</h3>
+                        <div id="trafficTop" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">Loading…</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-body">
+                        <h3 style="margin:0 0 10px">Per-repo snapshots</h3>
+                        <div id="trafficRepos"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-body">
+                        <h3 style="margin:0 0 10px">Canary hits (honeytoken downloads — analyst+)</h3>
+                        <div id="trafficCanary">Loading…</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-body">
+                        <h3 style="margin:0 0 10px">Where our content appeared (leak timeline)</h3>
+                        <div id="trafficTimeline">Loading…</div>
+                    </div>
+                </div>
+            </section>
+
             <section id="section-incidents" class="section-content hidden" aria-labelledby="incidentsTitle">
                 <header class="section-header">
                     <div>
