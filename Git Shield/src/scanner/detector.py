@@ -107,6 +107,58 @@ def _is_allowlisted(rule: dict[str, Any], file_path: str,
     return is_allowlisted(str(rule.get("id", "UNKNOWN")), file_path, evidence, allowlist)
 
 
+def is_repo_allowlisted(
+    repo_full_name: str,
+    allowlist: list[dict[str, Any]] | None,
+    *,
+    now: datetime | None = None,
+) -> bool:
+    """Repo-level allowlist (2026-12-30): entries carrying a ``repo`` key
+    suppress the WHOLE repository from scanning - used for known-good noise
+    sources (e.g. the operator's own repo, whose test fixtures trip the
+    customer-data rules).
+
+    Matching: exact ``owner/name`` or wildcard ``owner/*`` (prefix), both
+    case-insensitive. ``expires_at`` is honoured exactly like the other
+    allowlist entries; a malformed expiry invalidates only that entry, so a
+    typo fails toward SCANNING the repo (never toward silently hiding it).
+    Non-dict entries and entries without ``repo`` are ignored here (they
+    belong to the detection-level :func:`is_allowlisted`).
+    """
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    else:
+        current_time = current_time.astimezone(timezone.utc)
+
+    repo = str(repo_full_name or "").strip().casefold()
+    if not repo:
+        return False
+
+    for entry in allowlist or []:
+        if not isinstance(entry, dict):
+            continue
+        pattern = entry.get("repo")
+        if pattern in (None, ""):
+            continue
+        pat = str(pattern).strip().casefold()
+        if pat.endswith("/*"):
+            matched = repo.startswith(pat[:-1])  # 'owner/' prefix match
+        else:
+            matched = repo == pat
+        if not matched:
+            continue
+        expires_at = entry.get("expires_at")
+        if expires_at not in (None, ""):
+            try:
+                if _is_expired(expires_at, current_time):
+                    continue
+            except (TypeError, ValueError, OverflowError):
+                continue
+        return True
+    return False
+
+
 def detect_text(text: str,
                 file_path: str,
                 rules: list[dict[str,

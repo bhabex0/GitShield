@@ -45,7 +45,7 @@ from .scanner.db import (
     upsert_user,
     utc_now,
 )
-from .scanner.detector import detect_text, severity_gte
+from .scanner.detector import detect_text, is_repo_allowlisted, severity_gte
 from .scanner.entropy import detect_high_entropy_strings
 from .scanner.github_app import GitHubAppClient, load_private_key
 from .scanner.github_client import GitHubClient
@@ -573,7 +573,14 @@ def _rules_fingerprint(config: dict[str, Any]) -> str:
         (str(r.get("id", "")), str(r.get("pattern", "")),
          str(r.get("severity", "")), str(r.get("category", "")))
         for r in (det.get("rules") or []) if isinstance(r, dict))
-    allowlist = sorted(str(a) for a in (det.get("allowlist") or []))
+    # Repo-level allowlist entries ('repo' key) do NOT change detection
+    # outcomes for other repos (allowlisted repos are skipped whole before
+    # any walk), so they are excluded from the fingerprint: adding one must
+    # not trigger a costly full re-walk of every repo. Detection-level
+    # entries (rule/path/evidence) still fingerprint as before.
+    allowlist = sorted(
+        str(a) for a in (det.get("allowlist") or [])
+        if not (isinstance(a, dict) and str(a.get("repo") or "").strip()))
     flags = {k: det.get(k) for k in (
         "enable_ml_detection", "enable_advanced_detection", "enable_entropy",
         "entropy_threshold", "enable_push_protection",
@@ -796,6 +803,16 @@ def run_scan(config_path: str) -> int:
                     # 2026-12-30: VAPT-report-studio 404'd on 9 consecutive
                     # scans while sitting in the inventory).
                     logger.info("Skipping empty repo (no commits): %s", repo["full_name"])
+                    continue
+                # Repo-level allowlist (2026-12-30): known-good noise sources
+                # (e.g. the operator's own repo, whose test fixtures trip the
+                # customer-data rules) are skipped WHOLE, before any GitHub
+                # API call - no findings, no quota, honest log line.
+                if is_repo_allowlisted(repo["full_name"], allowlist):
+                    totals["repos_allowlisted"] = totals.get("repos_allowlisted", 0) + 1
+                    logger.info(
+                        "Skipping allowlisted repo %s (repo-level allowlist)",
+                        repo["full_name"])
                     continue
                 branch = repo.get("default_branch") or "main"
                 try:
