@@ -379,6 +379,7 @@
     <h3 style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-dim); margin: 0 0 12px; padding: 0 12px;">Contents</h3>
     <ul class="guide-toc" id="toc">
       <li><a href="#overview">Overview</a></li>
+      <li><a href="#daily-workflow">Daily Operating Workflow</a></li>
       <li><a href="#accounts">1. Accounts to Monitor</a></li>
       <li><a href="#patterns">2. Data Leak Patterns</a></li>
       <li><a href="#alerting">3. Alerting Channels</a></li>
@@ -401,6 +402,11 @@
       </li>
       <li><a href="#darkweb-features">Dark Web Intelligence</a></li>
       <li><a href="#threat-map">Global Threat Map</a></li>
+      <li><a href="#socradar">SocRadar Console</a></li>
+      <li><a href="#intel-integration">Threat-Intel Integration</a></li>
+      <li><a href="#response">Response Workflows</a></li>
+      <li><a href="#nhi">NHI Governance</a></li>
+      <li><a href="#automation">Automation &amp; Scheduling</a></li>
       <li><a href="#gsai">gsAI Assistant</a></li>
       <li><a href="#deployment-safety">Deployment &amp; Update Safety</a></li>
       <li><a href="#api-reference">API Reference</a></li>
@@ -438,7 +444,27 @@
         <li><strong>Download Tracking:</strong> Honeytoken-based anonymous download detection</li>
         <li><strong>Leak Attribution:</strong> Git blame integration with content hashing</li>
         <li><strong>ML-Enhanced Detection:</strong> Isolation Forest, Random Forest, Gradient Boosting models</li>
+        <li><strong>Automatic Threat-Feed Sync:</strong> 5 real public feeds (Spamhaus DROP, blocklist.de, Feodo C2, ThreatFox, URLhaus) into a unified indicator store with city-level geolocation — honest per-feed status, never simulated</li>
+        <li><strong>Global Threat Map:</strong> zoom/pan operations center — indicator/actor/findings layers, hunt pivots, browsers, MISP/STIX/Elastic exports, real-map links</li>
+        <li><strong>SocRadar Console:</strong> attack surface management, digital risk protection (typosquats), vulnerability intel (CISA KEV/NVD), threat hunting</li>
+        <li><strong>Integration Layer:</strong> MISP/STIX/CSV/JSON/Elastic exports, SIEM/SOAR webhook push, enrichment + hunt APIs for SOAR playbooks</li>
+        <li><strong>Automation Daemons:</strong> self-healing scan scheduler + feed sync (6h cadence, liveness-guarded, phantom-safe)</li>
       </ul>
+    </section>
+
+    <section id="daily-workflow" class="guide-section">
+      <h2>Daily Operating Workflow</h2>
+      <p>The typical IRM loop, step by step. Every step has a dashboard UI path and an API equivalent (full tables in the <a href="#api-reference">API Reference</a>):</p>
+      <ol>
+        <li><strong>Sign in</strong> — <code>/login</code> with your role token (Viewer / Analyst / Admin / Super Admin); <code>GET /api/auth/me</code> confirms who you are.</li>
+        <li><strong>Review &amp; triage findings</strong> — the dashboard lists findings (severity, rule, file/repo, status). Open one, set its status (new → investigating → resolved / false-positive): <code>POST /api/findings/{finding_id}/triage</code>; bulk actions: <code>POST /api/findings/bulk</code>; exports: <code>GET /api/findings/export/csv|json</code>.</li>
+        <li><strong>Run or schedule scans</strong> — manual trigger: <code>POST /api/scan/trigger</code> (or the dashboard button; overlapping scans are refused with 409 by the liveness guard); automatic runs come from the built-in scheduler (<a href="#automation">Automation</a>). Progress: <code>GET /api/scans</code>.</li>
+        <li><strong>Manage the inventory</strong> — monitored users: <code>GET/POST /api/monitored-users</code>, CSV import: <code>POST /api/monitored-users/import-csv</code>; offboard leavers promptly: <code>POST /api/users/{user_id}/offboard</code>.</li>
+        <li><strong>Work the map</strong> — <code>/threat-map</code>: indicator pins with full records, hunt pivots, browsers, exports (<a href="#threat-map">Global Threat Map</a>).</li>
+        <li><strong>Respond</strong> — escalate, open rotation cases, draft takedowns, run remediation (<a href="#response">Response Workflows</a>).</li>
+        <li><strong>Check alerting health</strong> — the alert log shows sent / suppressed / failed honestly; suppression stats: <code>GET /api/alert-suppression/stats</code>; test a notification: <code>POST /api/integrations/test-notification</code>.</li>
+        <li><strong>Report &amp; prove</strong> — compliance reports (GDPR/SOC2/HIPAA): <code>GET /api/reports/generate/{framework}</code>; evidence ledger: <code>GET /api/evidence/summary</code>, tamper-check: <code>GET /api/evidence/ledger/verify</code>.</li>
+      </ol>
     </section>
 
     <section id="accounts" class="guide-section">
@@ -787,7 +813,35 @@
 
     <section id="darkweb-features" class="guide-section">
       <h2>Dark Web Intelligence Features</h2>
-      
+
+      <h3>Automatic Threat-Feed Sync (built-in, 2026-12-29)</h3>
+      <p>A server daemon syncs <strong>5 real public feeds</strong> at startup and every 6 hours
+      (<code>THREAT_FEED_SYNC_HOURS</code>) into the unified indicator store (<code>iocs</code>):</p>
+      <table>
+        <thead><tr><th>Feed</th><th>Key needed</th><th>Content</th></tr></thead>
+        <tbody>
+          <tr><td>Spamhaus DROP</td><td>no</td><td>malicious CIDR blocks (daily)</td></tr>
+          <tr><td>blocklist.de</td><td>no</td><td>live brute-force attack-source IPs</td></tr>
+          <tr><td>abuse.ch Feodo C2</td><td>no</td><td>botnet C2 IPs + malware family + status</td></tr>
+          <tr><td>abuse.ch ThreatFox</td><td>free <code>ABUSE_CH_API_KEY</code></td><td>ip:port, domains, URLs, hashes + malware families</td></tr>
+          <tr><td>abuse.ch URLhaus</td><td>free <code>ABUSE_CH_API_KEY</code></td><td>malicious URLs + threat labels</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><strong>Dedup-upsert</strong> (<code>value_hash</code>): first_seen kept, last_seen advanced, tags merged</li>
+        <li><strong>Honest per-feed registry</strong> — <code>GET /api/threat-feed/status</code> reports ok / error / skipped_no_key per feed; feeds without a configured key are skipped honestly and never faked</li>
+        <li><strong>Manual sync</strong>: the map's Threat Feeds card button or <code>POST /api/threat-feed/sync</code> (analyst+)</li>
+        <li><strong>Your imports dual-write</strong> into the same store: MISP / STIX 2.1 / CSV (<code>POST /api/dark-web/import</code>) appear beside synced feeds in every consumer</li>
+      </ul>
+
+      <h3>City-Level Geolocation (no license key needed)</h3>
+      <ul>
+        <li><strong>Self-hosted DB</strong> built from the GeoLite2 CSVs in <code>data/</code> — millions of IPv4/IPv6 network blocks → city, country, lat/lon</li>
+        <li><strong>GeoLite2-ASN</strong> adds the owning network (AS number + organisation); MaxMind <code>.mmdb</code> files work too (<code>GEOLITE2_ACCOUNT_ID</code>/<code>GEOLITE2_LICENSE_KEY</code> enable auto-download)</li>
+        <li>Every stored geo records its source (<code>geo_source</code>); coordinates are <strong>never estimated</strong> — no database means an honest "geolocation not configured"</li>
+        <li>Status / lookup / rebuild: <code>GET /api/threat-feed/geolocation/status</code>, <code>POST/GET /api/threat-feed/geolocation/lookup</code>, <code>POST /api/threat-feed/geolocation/build</code></li>
+      </ul>
+
       <h3>IOC Import/Export</h3>
       <ul>
         <li><strong>Import:</strong> CSV, STIX 2.1, MISP JSON, YARA rules</li>
@@ -817,7 +871,7 @@
 
       <h3>Feed Management</h3>
       <ul>
-        <li>Source configuration (RSS, API, STIX, MISP)</li>
+        <li>Built-in auto-sync engine (5 feeds, above) plus user-configured sources and MISP/STIX/CSV imports</li>
         <li>Item parsing and enrichment</li>
         <li>Custom alert scripts (Python/JS)</li>
         <li>Hunting queries and playbooks</li>
@@ -828,6 +882,19 @@
     <section id="threat-map" class="guide-section">
       <h2>Global Threat Map</h2>
       <p>Real-intelligence-only operations center at <code>/threat-map</code> — also served at the monitor host root (<code>monitor.localhost:8080</code>). <strong>Nothing on this page is ever simulated:</strong> the map plots real tracked actor origins (hover a node for the full actor dossier), a telemetry panel shows real internal monitoring (severity distribution, average risk-score gauge, latest-scan card, monitoring footprint, live online-C2 list), and when intel is absent the page shows honest import guidance (MISP/STIX/CSV) instead of invented events.</p>
+
+      <h3>Layers &amp; Tools (2026-12-29/30)</h3>
+      <ul>
+        <li><strong>Zoom &amp; pan</strong> — scroll wheel, drag, +/− buttons; real coordinates, real geography</li>
+        <li><strong>Indicator layer</strong> — synced feeds at city-level precision: C2 servers pulse red, malicious IPs amber, netblocks blue. Click any pin → the full real record (value, source feed, malware family, tags, city/ASN, finding correlations) plus a <strong>"Real map" row</strong> linking OpenStreetMap and Google Maps pinned at the exact stored coordinates</li>
+        <li><strong>Actor layer</strong> — tracked actor origins (diamonds); click → full dossier (TTPs, infrastructure, victimology, attribution)</li>
+        <li><strong>Findings layer</strong> — your monitored accounts as teal pins at their self-declared GitHub profile location (geocoded, cached); click → that account's findings + location map links. No profile location → no pin (never invented)</li>
+        <li><strong>⌕ Hunt</strong> — one query across indicators, findings, actors and campaigns (<code>GET /api/threat-feed/hunt?q=</code>)</li>
+        <li><strong>⛨ Indicators / ⚑ Findings browsers</strong> — searchable, paginated tables of everything in the store</li>
+        <li><strong>⇩ Export</strong> — MISP / STIX 2.1 / CSV / Elasticsearch bulk / JSON (see <a href="#intel-integration">Threat-Intel Integration</a>)</li>
+        <li><strong>◈ SocRadar</strong> — opens the console (see <a href="#socradar">SocRadar Console</a>)</li>
+        <li><strong>Threat Feeds status card</strong> — live per-feed state (ok / error / NO KEY) rendered every 30s; it renders the live registry and can never misreport setup</li>
+      </ul>
 
       <h3>Live Attack &amp; Incident Feed</h3>
       <ul>
@@ -842,6 +909,112 @@
       <h3>API</h3>
       <ul>
         <li><code>GET /api/threat-feed/external</code> — external intel (KEV + Feodo) with honest <code>ok / stale / unavailable</code> statuses and TTL-cached fetches</li>
+        <li><code>GET /api/threat-feed/status</code> · <code>POST /api/threat-feed/sync</code> — feed registry + manual sync</li>
+        <li><code>GET /api/threat-feed/indicators</code> · <code>GET /api/threat-feed/indicators/{id}</code> — the indicator store + full records</li>
+        <li><code>GET /api/threat-feed/map-nodes</code> — map layers (indicators + actors) in one call</li>
+        <li><code>GET /api/monitor/overview</code> — monitored accounts, profile locations, geocodes, finding counts (findings layer)</li>
+      </ul>
+    </section>
+
+    <section id="socradar" class="guide-section">
+      <h2>SocRadar Console</h2>
+      <p>Four security-operations modules over their APIs — reachable from the monitor map's <strong>◈ SocRadar</strong> button and the Super Admin console. Reads work for every role; mutations need analyst+. All data is real module data — <strong>honest empty states</strong> until you add domains/brands/rules (nothing is pre-populated or simulated).</p>
+
+      <h3>Attack Surface Management (ASM)</h3>
+      <ol>
+        <li>Add your company domains: <code>POST /api/asm/domains</code> (or the console form); list: <code>GET /api/asm/domains</code></li>
+        <li>Run discovery: <code>POST /api/asm/discover</code> — finds real assets/subdomains for the monitored domains</li>
+        <li>Browse what was found: <code>GET /api/asm/assets</code></li>
+      </ol>
+
+      <h3>Digital Risk Protection (DRP)</h3>
+      <ol>
+        <li>Add brands to monitor: <code>POST /api/drp/brands</code> (name, domain, keywords); list: <code>GET /api/drp/brands</code></li>
+        <li>Detect typosquats: <code>POST /api/drp/detect/typosquatting</code> — real DNS/GitHub checks, rate-limited terms reported honestly</li>
+        <li>Review findings: <code>GET /api/drp/alerts</code></li>
+      </ol>
+
+      <h3>Vulnerability Intel</h3>
+      <ol>
+        <li>Sync the CISA KEV catalog (real, actively-exploited CVEs): <code>POST /api/vuln/sync/kev</code></li>
+        <li>Enrich a specific CVE from NVD: <code>GET /api/vuln/enrich/{cve_id}</code></li>
+        <li>Browse risk-scored records: <code>GET /api/vuln/records</code></li>
+      </ol>
+
+      <h3>Threat Hunting</h3>
+      <ol>
+        <li>Create a hunt rule: <code>POST /api/hunt/rules</code> — kinds: <code>ioc</code> (match synced indicators), <code>keyword</code>, <code>correlation</code>; list: <code>GET /api/hunt/rules</code>, remove: <code>DELETE /api/hunt/rules/{rule_id}</code></li>
+        <li>Run a rule against your real findings + synced intel: <code>POST /api/hunt/run/{rule_id}</code></li>
+        <li>Review the results table: <code>GET /api/hunt/results</code></li>
+      </ol>
+    </section>
+
+    <section id="intel-integration" class="guide-section">
+      <h2>Threat-Intel Integration Layer</h2>
+      <p>The unified indicator store (synced feeds + your MISP/STIX/CSV imports) has its own SIEM/SOAR surface — <code>src/dashboard/intel_exports.py</code>:</p>
+
+      <h3>Exports</h3>
+      <p><code>GET /api/threat-feed/export?format=misp|stix|csv|json|elastic</code></p>
+      <table>
+        <thead><tr><th>Format</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td><code>misp</code></td><td>MISP event JSON (importable into MISP)</td></tr>
+          <tr><td><code>stix</code></td><td>STIX 2.1 bundle — deterministic UUIDs; generic hashes are honestly skipped (no proper indicator pattern)</td></tr>
+          <tr><td><code>csv</code></td><td>Round-trip CSV — re-importable via <code>POST /api/dark-web/import</code></td></tr>
+          <tr><td><code>json</code></td><td>Full-fidelity JSON (every stored field)</td></tr>
+          <tr><td><code>elastic</code></td><td>Elasticsearch <code>_bulk</code> NDJSON — monthly index <code>gitshield-indicators-YYYY.MM</code>, ECS-ish fields (<code>ip</code>, <code>domain</code>, <code>url</code>, <code>file.hash.*</code>, <code>as.number</code>, <code>geo.location</code>, <code>labels</code>)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>SIEM/SOAR push</h3>
+      <p><code>POST /api/threat-feed/export/push</code> (analyst+) delivers indicator batches to <code>SIEM_WEBHOOK_URL</code> / <code>SOAR_WEBHOOK_URL</code>. Audited. Unconfigured target → honest 400 with setup guidance; delivery failures report the real HTTP status — never a fake success.</p>
+
+      <h3>Enrichment &amp; hunt (SOAR playbook primitives)</h3>
+      <ul>
+        <li><code>GET /api/threat-feed/enrich?value=</code> — reputation + live city/country + ASN + related findings/actors for any indicator</li>
+        <li><code>GET /api/threat-feed/hunt?q=</code> — one pivot across indicators, findings, actors and campaigns</li>
+      </ul>
+    </section>
+
+    <section id="response" class="guide-section">
+      <h2>Response Workflows</h2>
+      <p>From finding to action — the response surfaces (added 2026-12-28; policy details on <code>/security</code>):</p>
+      <ul>
+        <li><strong>Escalation &amp; remediation</strong> — <code>POST /api/findings/{finding_id}/escalate</code>, <code>GET /api/remediation/actions</code>, <code>POST /api/findings/{finding_id}/remediate</code>, <code>POST /api/remediation/execute</code></li>
+        <li><strong>Credential rotation cases</strong> — open from a finding: <code>POST /api/rotation/cases/from-finding/{finding_id}</code>; track: <code>GET /api/rotation/cases</code>, <code>GET /api/rotation/cases/{case_id}</code>, status/notes: <code>POST /api/rotation/cases/{case_id}/status</code> / <code>/note</code>, fleet stats: <code>GET /api/rotation/stats</code>; verify exposure: <code>POST /api/verify-credentials</code></li>
+        <li><strong>Takedown drafts</strong> — templates: <code>GET /api/remediation/takedown-templates</code>; draft: <code>POST /api/remediation/takedown-draft</code>. Execution stays human-confirmed by design — the platform drafts, you send</li>
+        <li><strong>Brand/vendor exposure</strong> — <code>GET /api/brand/tokens</code>, <code>GET /api/brand/exposure</code> (real GitHub search checks for <code>BRAND_TOKENS</code>; rate-limited terms reported honestly)</li>
+        <li><strong>Incidents &amp; campaigns</strong> — <code>GET/POST /api/incidents</code>, per-finding status inside a campaign, <code>GET /api/campaigns/{campaign_id}/progress</code></li>
+      </ul>
+    </section>
+
+    <section id="nhi" class="guide-section">
+      <h2>NHI Governance (Non-Human Identity)</h2>
+      <p>Governance for machine credentials (API keys, tokens, service accounts) with ownership and rotation context — the accounts humans share less but leak more:</p>
+      <ul>
+        <li><code>GET /api/nhi/summary</code> — fleet overview (counts, posture)</li>
+        <li><code>GET /api/nhi/inventory</code> — the full machine-credential inventory with ownership</li>
+        <li><code>GET /api/nhi/governance-report</code> — rotation/ownership posture report for review</li>
+      </ul>
+    </section>
+
+    <section id="automation" class="guide-section">
+      <h2>Automation &amp; Scheduling</h2>
+      <p>Two in-process daemons run the platform unattended (added 2026-12-29/30):</p>
+      <ul>
+        <li><strong>Scan scheduler</strong> — starts a real scan every <code>monitoring.scan_interval_hours</code> from <code>src/config.yaml</code> (default 6; <code>SCAN_INTERVAL_HOURS</code> env overrides; <code>SCAN_SCHEDULER_DISABLED=1</code> turns it off — tests/CI use this)</li>
+        <li><strong>Feed sync</strong> — every <code>THREAT_FEED_SYNC_HOURS</code> (default 6) plus ~20s after boot (<code>THREAT_FEED_SYNC_DISABLED=1</code> off)</li>
+      </ul>
+
+      <h3>Self-healing (phantom-safe)</h3>
+      <p>Each scan records its worker PID (<code>scans.worker_pid</code>). If a worker dies (crash/restart), the next trigger or the scheduler detects the dead PID, closes the phantom row with an honest error, and starts fresh — no manual cleanup, no lockout. The duplicate-scan guard refuses overlapping scans (HTTP 409) so button-mashing can't stack workers or double-consume the GitHub API rate limit.</p>
+
+      <h3>Operations surfaces</h3>
+      <ul>
+        <li>Schedules: <code>POST/GET /api/scans/schedule</code>, <code>DELETE /api/scans/schedule/{schedule_id}</code>; scan detail: <code>GET /api/scans/{scan_id}</code></li>
+        <li>Devops/workspace status: <code>GET /api/devops/status</code>, <code>GET /api/workspace/status</code></li>
+        <li>Activity &amp; analytics: <code>GET /api/activity</code>, <code>GET /api/activity/events</code>, <code>GET /api/activity/analytics</code>, <code>GET /api/access-logs</code></li>
+        <li>Integrations health: <code>GET /api/integrations/status</code>, <code>POST /api/integrations/test</code>, GitHub webhooks: <code>POST /api/webhooks/github</code></li>
       </ul>
     </section>
 
@@ -1069,6 +1242,118 @@
           <tr><td>GET</td><td>/dark-web/actors</td><td>List threat actors</td></tr>
         </tbody>
       </table>
+
+      <h3>Findings, Scans &amp; Inventory</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/findings</td><td>List findings (filters, pagination)</td></tr>
+          <tr><td>GET</td><td>/findings/stats</td><td>Severity/status counts</td></tr>
+          <tr><td>GET</td><td>/findings/{id}</td><td>Full finding record</td></tr>
+          <tr><td>POST</td><td>/findings/{id}/triage</td><td>Set triage status</td></tr>
+          <tr><td>POST</td><td>/findings/bulk</td><td>Bulk actions</td></tr>
+          <tr><td>GET</td><td>/findings/export/csv · /json</td><td>Findings exports</td></tr>
+          <tr><td>POST</td><td>/scan/trigger</td><td>Start a scan (409 if one is live — liveness guard)</td></tr>
+          <tr><td>GET</td><td>/scans · /scans/{scan_id}</td><td>Scan history / detail</td></tr>
+          <tr><td>GET/POST/DELETE</td><td>/scans/schedule[/{id}]</td><td>Schedule management</td></tr>
+          <tr><td>GET/POST</td><td>/monitored-users · /import-csv</td><td>Inventory + CSV import</td></tr>
+          <tr><td>POST</td><td>/users/{id}/offboard</td><td>Offboard a leaver</td></tr>
+          <tr><td>GET</td><td>/repositories</td><td>Repo inventory</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Auth, Users &amp; Access</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td>/auth/login · /auth/logout</td><td>Token sessions</td></tr>
+          <tr><td>GET</td><td>/auth/me</td><td>Current identity + role</td></tr>
+          <tr><td>GET</td><td>/users · POST /users/register</td><td>User management</td></tr>
+          <tr><td>GET/POST/DELETE</td><td>/rbac/users[/{id}]</td><td>RBAC users</td></tr>
+          <tr><td>GET</td><td>/rbac/roles · /rbac/features</td><td>Roles + feature grants</td></tr>
+          <tr><td>POST</td><td>/rbac/users/{id}/token</td><td>Issue a user token</td></tr>
+          <tr><td>GET/POST/DELETE</td><td>/security/ip-rules[/{rule_id}]</td><td>IP allow/blocklist</td></tr>
+          <tr><td>POST/GET</td><td>/security/ip-mode · /security/ip-blocks</td><td>IP enforcement mode + blocks</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Threat-Feed &amp; Intel Store</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/threat-feed/status</td><td>Honest per-feed registry (ok / error / skipped_no_key)</td></tr>
+          <tr><td>POST</td><td>/threat-feed/sync</td><td>Manual feed sync (analyst+)</td></tr>
+          <tr><td>GET</td><td>/threat-feed/indicators[/{id}]</td><td>Indicator store + full records</td></tr>
+          <tr><td>GET</td><td>/threat-feed/map-nodes</td><td>Map layers (indicators + actors)</td></tr>
+          <tr><td>GET</td><td>/threat-feed/external</td><td>KEV + Feodo live panel (TTL-cached, honest statuses)</td></tr>
+          <tr><td>GET</td><td>/threat-feed/export?format=</td><td>misp / stix / csv / json / elastic</td></tr>
+          <tr><td>POST</td><td>/threat-feed/export/push</td><td>SIEM/SOAR webhook push (analyst+, audited)</td></tr>
+          <tr><td>GET</td><td>/threat-feed/enrich?value=</td><td>Reputation + geo/ASN + relations</td></tr>
+          <tr><td>GET</td><td>/threat-feed/hunt?q=</td><td>Pivot across indicators/findings/actors/campaigns</td></tr>
+          <tr><td>GET/POST</td><td>/threat-feed/geolocation/*</td><td>Geo status / lookup / build</td></tr>
+          <tr><td>GET</td><td>/monitor/overview</td><td>Account pins: locations, geocodes, finding counts</td></tr>
+        </tbody>
+      </table>
+
+      <h3>SocRadar (ASM · DRP · Vuln · Hunt)</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET/POST</td><td>/asm/domains</td><td>Monitored domains</td></tr>
+          <tr><td>GET</td><td>/asm/assets</td><td>Discovered assets</td></tr>
+          <tr><td>POST</td><td>/asm/discover</td><td>Run asset discovery</td></tr>
+          <tr><td>GET/POST</td><td>/drp/brands</td><td>Monitored brands</td></tr>
+          <tr><td>GET</td><td>/drp/alerts</td><td>DRP alerts</td></tr>
+          <tr><td>POST</td><td>/drp/detect/typosquatting</td><td>Typosquat detection (real checks)</td></tr>
+          <tr><td>GET</td><td>/vuln/records</td><td>Risk-scored vuln records</td></tr>
+          <tr><td>POST</td><td>/vuln/sync/kev</td><td>Sync CISA KEV catalog</td></tr>
+          <tr><td>GET</td><td>/vuln/enrich/{cve_id}</td><td>NVD enrichment for one CVE</td></tr>
+          <tr><td>GET/POST</td><td>/hunt/rules</td><td>Hunt rules (ioc / keyword / correlation)</td></tr>
+          <tr><td>POST</td><td>/hunt/run/{rule_id}</td><td>Run a hunt rule</td></tr>
+          <tr><td>GET</td><td>/hunt/results</td><td>Hunt results</td></tr>
+          <tr><td>DELETE</td><td>/hunt/rules/{id}</td><td>Remove a rule</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Response, Evidence &amp; Operations</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>POST</td><td>/findings/{id}/escalate</td><td>Escalate a finding</td></tr>
+          <tr><td>GET/POST</td><td>/remediation/actions · /remediation/execute</td><td>Remediation workflow</td></tr>
+          <tr><td>GET</td><td>/rotation/cases · /rotation/stats</td><td>Credential-rotation cases</td></tr>
+          <tr><td>POST</td><td>/rotation/cases/from-finding/{id}</td><td>Open a rotation case</td></tr>
+          <tr><td>GET/POST</td><td>/remediation/takedown-templates · /takedown-draft</td><td>Takedown drafts (human-confirmed)</td></tr>
+          <tr><td>GET</td><td>/brand/tokens · /brand/exposure</td><td>Brand exposure checks</td></tr>
+          <tr><td>GET/POST</td><td>/incidents · /campaigns</td><td>Incident campaigns</td></tr>
+          <tr><td>GET</td><td>/sla/report · /sla/breaches · /on-call</td><td>SLA + on-call</td></tr>
+          <tr><td>GET</td><td>/nhi/summary · /inventory · /governance-report</td><td>NHI governance</td></tr>
+          <tr><td>GET</td><td>/evidence/summary · /ledger · /ledger/verify</td><td>Hash-chained evidence ledger</td></tr>
+          <tr><td>GET/POST</td><td>/alert-suppression/stats · /events · /test</td><td>Alert suppression pipeline</td></tr>
+          <tr><td>GET</td><td>/stats · /stats/summary</td><td>Dashboard statistics</td></tr>
+        </tbody>
+      </table>
+
+      <h3>System Updates (Super Admin)</h3>
+      <table>
+        <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/system/update/status</td><td>State, staged updates, backups</td></tr>
+          <tr><td>POST</td><td>/system/update/upload</td><td>Stage a repo zip (file-by-file diff preview)</td></tr>
+          <tr><td>POST</td><td>/system/update/apply</td><td>Apply (requires confirm == "APPLY"; backups first)</td></tr>
+          <tr><td>POST</td><td>/system/update/install-deps</td><td>pip install (separate explicit action)</td></tr>
+          <tr><td>POST</td><td>/system/update/rollback</td><td>Restore the pre-update state</td></tr>
+          <tr><td>POST</td><td>/system/update/restart</td><td>Validated restart (refuses dead states)</td></tr>
+        </tbody>
+      </table>
+      <div class="guide-callout callout-info">
+        <div class="callout-title">Authoritative inventory</div>
+        <p>The full route inventory lives in the source: <code>src/dashboard/app.py</code>,
+        <code>operations.py</code>, <code>rbac_api.py</code>, <code>ip_access.py</code>,
+        <code>threat_intel_api.py</code>, <code>intel_exports.py</code>, <code>update_api.py</code>,
+        <code>enterprise_api.py</code> (211+ endpoints). This reference lists the surfaces users
+        and integrations touch day to day.</p>
+      </div>
 
       <h3>Demo Tokens</h3>
       <table>
