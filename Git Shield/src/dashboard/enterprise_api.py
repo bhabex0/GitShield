@@ -36,6 +36,28 @@ try:
 except ImportError as e:
     logging.warning(f"Detection engine not fully available: {e}")
     DETECTION_AVAILABLE = False
+    # Audit 2026-12-30: the detection names below are referenced by
+    # module-level annotations that Python <=3.13 evaluates EAGERLY.
+    # Leaving them undefined turned a missing optional dependency into a
+    # NameError that killed the entire dashboard import (28 test errors on
+    # the first Linux CI run). Stub them so the app degrades honestly
+    # instead: DETECTION_AVAILABLE=False -> endpoints answer 503.
+    CustomRuleEngine = None
+    CustomRule = None
+    RuleStatus = None
+    RuleSeverity = None
+    TriggerType = None
+    RuleAction = None
+    RULE_TEMPLATES = None
+    BUILTIN_PATTERNS = None
+    SecretPattern = None
+    PatternCategory = None
+    PatternSeverity = None
+    PatternManager = None
+    EnhancedDetectionEngine = None
+    GitHistoryAnalyzer = None
+    StagedFileAnalyzer = None
+    MLDetector = None
 
 from .auth import require_admin, require_analyst, require_viewer
 

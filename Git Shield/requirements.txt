@@ -7,14 +7,23 @@
 # CI and Docker were therefore testing a dependency set that existed
 # nowhere. Exact pins below = the versions the suite passes against.
 #
-# Removed: watchdog (zero imports/references anywhere), pytest-asyncio
-# (zero async tests; the old 0.21.1 pin conflicts with pytest 9).
+# ADDED (audit-found drift: installed in the venv AND imported by repo code,
+# but never declared anywhere - first Linux CI run proved it):
+#   cryptography - vault AESGCM/Scrypt (ft_vault), PQC (ft_pqc), sprint3
+#   croniter     - cron scheduling (sprint2_enterprise, compliance_automation,
+#                  ha_dr)
+# REMOVED: watchdog (zero imports/references anywhere), pytest-asyncio
+# (zero async tests exist; the old 0.21.1 pin conflicts with pytest 9).
+#
+# pyproject.toml reads THIS file as its dependency source of truth
+# ([tool.setuptools.dynamic]) - keep comments on their OWN lines.
 # ============================================================================
 
 # Core runtime (exact pins = tested versions; all pure-Python or with
-# cp311 wheels, so CI's Python 3.11 and Docker's python:3.11-slim install
-# exactly these)
+# cp311/cp312 wheels, so CI's Python 3.12 and Docker's python:3.12-slim
+# install exactly these)
 fastapi==0.165.0
+jinja2==3.1.6
 uvicorn[standard]==0.54.0
 sqlalchemy==2.0.59
 alembic==1.20.1
@@ -25,15 +34,26 @@ python-multipart==0.0.34
 requests==2.34.2
 boto3==1.44.11
 
-# Numeric/ML stack: ranges - CI (3.11) and Docker (3.11-slim) resolve the
-# newest 3.11-compatible builds; tested locally against numpy 2.5.5 /
+# Crypto + scheduling (runtime imports found by the 2026-12-30 audit)
+cryptography==51.0.1
+croniter==8.0.0
+
+# Numeric/ML stack: ranges - CI (3.12) and Docker (3.12-slim) resolve the
+# newest 3.12-compatible builds; tested locally against numpy 2.5.5 /
 # scikit-learn 1.10.0 / maxminddb 3.3.0 on Python 3.15.
-numpy>=1.26          # UEBA stream processor (src/scanner/stream_processor.py)
-PyYAML>=6.0          # YAML config handling (src/dashboard/operations.py)
-scikit-learn>=1.3    # ML detector + cli train-ml (Dockerfile installs libgomp1 for this)
-joblib>=1.3          # ML model persistence
-maxminddb>=2.6       # GeoLite2 MMDB reader (threat-feed geo enrichment)
-geoip2>=4.8          # city/country lookups (src/scanner/geoip.py)
+
+# UEBA stream processor (src/scanner/stream_processor.py)
+numpy>=1.26
+# YAML config handling (src/dashboard/operations.py)
+PyYAML>=6.0
+# ML detector + cli train-ml (Dockerfile installs libgomp1 for this)
+scikit-learn>=1.3
+# ML model persistence
+joblib>=1.3
+# GeoLite2 MMDB reader (threat-feed geo enrichment)
+maxminddb>=2.6
+# city/country lookups (src/scanner/geoip.py)
+geoip2>=4.8
 
 # Test + HTTP client (fastapi TestClient requires httpx)
 pytest==9.2.0
