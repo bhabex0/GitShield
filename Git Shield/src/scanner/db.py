@@ -275,6 +275,33 @@ def upsert_repo(conn: sqlite3.Connection, monitored_user_id: int, repo: dict[str
     return int(row["id"])
 
 
+def set_repo_scan_state(conn: sqlite3.Connection, repo_id: int,
+                        commit_sha: str | None, complete: bool) -> None:
+    """Record incremental-scan state for a repo (audit 2026-12-30).
+
+    complete=True  -> advance last_commit_sha: the tree walk finished
+                      cleanly, so the NEXT scan may skip this repo when
+                      GitHub reports the same HEAD sha.
+    complete=False -> keep the old sha (a partial walk - blob fetch
+                      failures etc. - must be rescanned next cycle) while
+                      still advancing last_scanned_at.
+    """
+    now = utc_now()
+    if complete and commit_sha:
+        conn.execute(
+            "UPDATE repositories SET last_commit_sha=?, last_scanned_at=?, "
+            "updated_at=? WHERE id=?",
+            (commit_sha, now, now, repo_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE repositories SET last_scanned_at=?, updated_at=? "
+            "WHERE id=?",
+            (now, now, repo_id),
+        )
+    conn.commit()
+
+
 def create_scan(conn: sqlite3.Connection, scan_uuid: str,
                 worker_pid: int | None = None) -> int:
     conn.execute(

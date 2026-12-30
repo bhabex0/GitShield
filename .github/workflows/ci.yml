@@ -82,6 +82,20 @@ jobs:
         with:
           args: --results=verified --fail --only-verified .
 
+  dependency-audit:
+    # Added 2026-12-30 audit: pip-audit against the DECLARED dependency set
+    # (requirements.txt), not the runner environment - the container repro
+    # showed every declared dep clean (the only findings were the base
+    # image's own pip). A future advisory on any pin turns this job red.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: pip-audit (declared deps + transitive)
+        working-directory: 'Git Shield'
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
+
   build-and-push:
     needs: secret-scan
     runs-on: ubuntu-latest

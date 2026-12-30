@@ -36,6 +36,7 @@ from .scanner.db import (
     list_findings,
     log_event,
     record_repository_snapshots,
+    set_repo_scan_state,
     upsert_dark_web_alert,
     upsert_finding,
     upsert_repo,
@@ -477,6 +478,17 @@ def _run_external_scanners(
     return totals
 
 
+def _repo_unchanged(prev_sha: str | None, branch_sha: str | None) -> bool:
+    """Incremental-scan guard (audit 2026-12-30).
+
+    True ONLY when both shas exist and match: the repo HEAD is identical
+    to the sha stored from the last COMPLETE walk, so the (expensive)
+    blob-by-blob re-read cannot yield anything new. Any missing sha means
+    "scan it" - never skip blindly.
+    """
+    return bool(prev_sha) and bool(branch_sha) and prev_sha == branch_sha
+
+
 def run_scan(config_path: str) -> int:
     load_dotenv()
     config = load_config(config_path)
@@ -603,7 +615,7 @@ def run_scan(config_path: str) -> int:
     push_protector = PushProtection(ml_detector or MLSecretDetector(
         entropy_threshold=entropy_threshold), rules, allowlist) if enable_push_protection else None
 
-    totals: dict[str, Any] = {"users": 0, "repos": 0, "files": 0, "findings": 0,
+    totals: dict[str, Any] = {"users": 0, "repos": 0, "repos_unchanged": 0, "files": 0, "findings": 0,
                               "external_findings": 0, "verified_findings": 0, "ml_findings": 0,
                               "risk_scores": 0, "campaign": {}, "sla_metrics": {},
                               "dspm_assets": 0, "critical_assets": 0, "escalations": 0,
@@ -650,6 +662,21 @@ def run_scan(config_path: str) -> int:
                             "error": str(e)})
                     continue
                 if not branch_sha:
+                    continue
+                # Incremental scan (audit 2026-12-30): the blob walk is the
+                # expensive part (thousands of API calls per large repo). HEAD
+                # sha unchanged since the last COMPLETE walk -> nothing can
+                # have changed -> skip. Partial walks never advance the stored
+                # sha, so failed scans are retried next cycle.
+                prev_row = conn.execute(
+                    "SELECT last_commit_sha FROM repositories WHERE id=?",
+                    (repo_id,)).fetchone()
+                prev_sha = prev_row["last_commit_sha"] if prev_row else None
+                if _repo_unchanged(prev_sha, branch_sha):
+                    totals["repos_unchanged"] += 1
+                    logger.info(
+                        "Skipping unchanged repo %s (HEAD %s matches the last "
+                        "complete scan)", repo["full_name"], branch_sha[:10])
                     continue
                 try:
                     tree = gh.list_tree(repo["full_name"], branch_sha)
@@ -1176,10 +1203,16 @@ def run_scan(config_path: str) -> int:
                         scan_id=scan_id,
                         details=change_summary,
                     )
+                    # Incremental scan (audit 2026-12-30): COMPLETE walk ->
+                    # advance the stored HEAD sha so the next scan can skip
+                    # this repo when unchanged.
+                    set_repo_scan_state(conn, repo_id, branch_sha, complete=True)
                 else:
                     logger.warning(
                         "Skipping deletion/rename classification for %s: incomplete tree walk",
                         repo["full_name"])
+                    # Partial walk: keep the old sha (rescan next cycle).
+                    set_repo_scan_state(conn, repo_id, None, complete=False)
 
         # ===== PHASE 5: Post-Scan Processing ====
         # Risk Scoring, Campaign Management, Dark Web Correlation

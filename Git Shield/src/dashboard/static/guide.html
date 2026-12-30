@@ -1006,6 +1006,12 @@
         <li><strong>Feed sync</strong> — every <code>THREAT_FEED_SYNC_HOURS</code> (default 6) plus ~20s after boot (<code>THREAT_FEED_SYNC_DISABLED=1</code> off)</li>
       </ul>
 
+      <h3>Incremental scans (2026-12-30)</h3>
+      <p>Every <em>complete</em> repo walk stores the repo's HEAD commit sha. The next scan <strong>skips repos whose HEAD is unchanged</strong> — the blob walk is the expensive part, so quiet inventories go from hours to minutes. Partial walks (blob-fetch failures) never advance the stored sha, so failed scans are retried; the summary counts <code>repos_unchanged</code>. The first scan after the change is a full walk (it seeds the shas).</p>
+
+      <h3>Keep-alive watchdog &amp; nightly backups</h3>
+      <p><code>scripts/watchdog.py</code> (registered at logon by <code>scripts/install_autostart.ps1</code>) health-polls <code>/api/health</code> and restarts the server after crashes/reboots, emailing an alert if it cannot; <code>scripts/nightly_backup.py</code> (daily 03:30) takes a verified online backup of the database — keeping 14 nightlies and archiving older ones (rotation moves, never deletes). Logs: <code>data/logs/watchdog.log</code>, <code>data/logs/backup.log</code>.</p>
+
       <h3>Self-healing (phantom-safe)</h3>
       <p>Each scan records its worker PID (<code>scans.worker_pid</code>). If a worker dies (crash/restart), the next trigger or the scheduler detects the dead PID, closes the phantom row with an honest error, and starts fresh — no manual cleanup, no lockout. The duplicate-scan guard refuses overlapping scans (HTTP 409) so button-mashing can't stack workers or double-consume the GitHub API rate limit.</p>
 

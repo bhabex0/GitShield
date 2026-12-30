@@ -74,3 +74,37 @@ runs) — reads for all roles, mutations analyst+ (role-gated buttons).
 (`min_severity` in dashboard settings); dedup + rate limiting (50/10 min)
 + circuit breaker. Intentional-repo floods (CTF/pentest collections) are
 a known triage topic: findings stay visible on the dashboard regardless.
+
+## Resilience & Self-Healing (2026-12-30 audit package)
+
+**Incremental scans** — after every COMPLETE repo walk the scan stores the
+repo's HEAD commit sha (`repositories.last_commit_sha`). The next scan
+**skips repos whose HEAD is unchanged** (the blob walk is the expensive
+part), so quiet inventories go from hours to minutes. Partial walks
+(blob-fetch failures) never advance the sha — failed scans are retried.
+The scan summary counts `repos_unchanged`. The FIRST scan after this
+change is a full walk (it seeds the shas); every scan afterwards is
+incremental.
+
+**Watchdog (auto-restart)** — `scripts/watchdog.py` health-polls
+`/api/health` every 30s and restarts uvicorn when it dies (crash or
+reboot); if it cannot start the server twice in a row it emails an alert
+(hourly cooldown). It never kills a process it did not start; a "zombie"
+server (port open, health failing) is logged + emailed for human
+follow-up. Log: `data/logs/watchdog.log`. `--check` mode prints a single
+health verdict (safe for monitoring/tests).
+
+**Nightly backup** — `scripts/nightly_backup.py` takes an online-backup-API
+copy of `data/gitshield.db` (safe while the server runs), verifies it
+(`PRAGMA quick_check`), keeps the newest 14 nightlies in `data/backups/`
+and MOVES older ones to `data/backups/archive/` (rotation never deletes —
+project rule). Log: `data/logs/backup.log`.
+
+**Scheduled tasks** — `scripts/install_autostart.ps1` registers (idempotent;
+current user; watchdog at logon, backup daily 03:30):
+`GitShield-Watchdog` + `GitShield-NightlyBackup`. Verify:
+`Get-ScheduledTask -TaskName GitShield-*`; remove: `Unregister-ScheduledTask`.
+Limitation (honest): the tasks run only when the user is logged on — after
+a reboot with no logon the platform stays down until logon (the watchdog
+then starts it). Unattended boot coverage needs auto-logon or a
+stored-credential task (admin decision).
