@@ -180,6 +180,23 @@ class GitHubClient:
                 full_name, branch_sha)
         return data.get("tree", [])
 
+    def list_tree_full(self, full_name: str, branch_sha: str) -> tuple[list[dict[str, Any]], bool]:
+        """Like list_tree but ALSO returns GitHub's truncation flag, so
+        callers can report partial coverage honestly (profile audit path,
+        2026-12-31). A truncated tree (>100k entries) means the audit
+        coverage for that repo is incomplete - never silently presented as
+        complete."""
+        data = self._get(
+            f"https://api.github.com/repos/{full_name}/git/trees/{branch_sha}",
+            params={"recursive": "1"})
+        truncated = bool(data.get("truncated"))
+        if truncated:
+            _logger.warning(
+                "Git tree for %s@%s is TRUNCATED by GitHub (>100k entries); "
+                "coverage for this operation is incomplete",
+                full_name, branch_sha)
+        return data.get("tree", []), truncated
+
     def get_blob_text(self, full_name: str, blob_sha: str) -> str | None:
         data = self._get(f"https://api.github.com/repos/{full_name}/git/blobs/{blob_sha}")
         if data.get("encoding") != "base64":

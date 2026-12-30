@@ -1,9 +1,10 @@
 # 13 · Client Monitoring Profiles — proactive leak discovery for a client's watchlist
 
-> Status: **built + unit-proven (21 hermetic tests incl. the phase-2 alert
-> path) + live-proven against the real GitHub API, 2026-12-30.** Engine
+> Status: **built + unit-proven (55 hermetic tests: discovery, alerts,
+> scheduled runs, audit) + live-proven against the real GitHub API.** Engine
 > `src/scanner/profile_discovery.py`, API `src/dashboard/profile_api.py`,
-> schema in `sql/schema.sql`. Companion to
+> scheduler in `src/dashboard/app.py`, pilot runner
+> `scripts/run_client_pilot.py`, schema in `sql/schema.sql`. Companion to
 > [12 · Customer-data visibility](12-customer-data-visibility.md).
 
 ## What this is
@@ -137,11 +138,14 @@ real notification → audited delivery log.*
 | `DELETE /api/profiles/{key}/identifiers/{id}` | admin | soft-remove identifier |
 | `POST /api/profiles/{key}/roster/import` | admin | import roster (JSON or CSV) |
 | `GET /api/profiles/{key}/roster` | **admin** | list roster (contains personal data) |
-| `POST /api/profiles/{key}/discover` | analyst+ | run discovery (audited; auto-alerts verified true positives) |
+| `POST /api/profiles/{key}/discover` | analyst+ | run discovery (audited; auto-alerts verified true positives; includes the audit pass) |
 | `GET /api/profiles/{key}/discoveries` | viewer | list discoveries (filter by status/confidence) |
 | `POST /api/profiles/{key}/discoveries/{id}/triage` | analyst+ | confirm / false_positive / ignore (audited; confirm fires the alert) |
 | `GET /api/profiles/{key}/alerts` | viewer | alert-delivery log for this profile's discoveries |
 | `POST /api/profiles/{key}/settings` | admin | toggle `auto_alert_verified` |
+| `GET /api/profiles/{key}/audit-repos` | viewer | list client-pointed audit repos |
+| `POST /api/profiles/{key}/audit-repos` | admin | add audit repos (`owner/name`, audited) |
+| `DELETE /api/profiles/{key}/audit-repos/{id}` | admin | soft-remove an audit repo |
 
 ## Honesty contract
 
@@ -196,12 +200,44 @@ existing `alerting` config, no parallel alert system):
   the alert carries their `company_user_id` — "whose data leaked" is in the
   notification itself.
 
+## Phase 2.5 — always-on + direct audit (BUILT 2026-12-31)
+
+**Scheduled delta discovery** — a background loop (daemon thread, same
+pattern as the threat-feed sync) runs discovery for every ACTIVE profile with
+a watchlist or audit repos every `PROFILE_DISCOVERY_INTERVAL_HOURS` (default
+6). Each run tracks its delta on the profile (`last_discovery_at`,
+`last_discovery_new`, `last_discovery_status`) and auto-alerts hash-verified
+true positives through the same shared path as manual runs
+(`auto_alert_verified` — one code path, identical behaviour). Honest no-op
+without a token (`skipped_no_token` recorded per profile); kill switch
+`PROFILE_DISCOVERY_DISABLED=1`.
+
+**Direct-repo audit** — the client points a profile at specific repositories
+(`POST /{key}/audit-repos`, admin). Every discovery run fetches each audit
+repo's default-branch tree and SHA-256-compares file contents against the
+profile's `file_hash` identifiers — the strongest true-positive path, with
+**no keyword candidate source needed**. Boundaries and honesty:
+
+* blobs are **content-address-deduped** (same git blob sha = same content;
+  fetched once per run) but **every repo still gets its own discovery
+  record** — a file leaked in two repos is two findings;
+* oversize files (`PROFILE_AUDIT_MAX_FILE_KB`, default 1024) are skipped and
+  counted; runs are capped (`PROFILE_AUDIT_MAX_BLOBS`, default 1500) and a
+  capped run is reported **partial**, never silently complete;
+* GitHub-truncated trees (>100k entries) are reported per repo;
+* binary/unreadable blobs are skipped and counted (comparison is over
+  UTF-8-decoded content);
+* per-repo errors don't stop the loop (honest `error` status per repo).
+
+**Client pilot runner** — `scripts/run_client_pilot.py` provisions a client's
+profile through the public API (identifiers CSV/JSON + roster CSV + audit
+repos), runs discovery, and writes a client-ready markdown report built only
+from real API responses. See the script's `--help`; the report includes the
+honest-limitations section by design.
+
 Remaining roadmap (not yet built):
 
-* **Direct repo audit** — point a profile at specific repos to hash-check
-  files without needing a keyword candidate source.
 * **`data_pattern` via the rules engine** over scanned repos.
-* **Scheduled discovery** + delta reporting ("what appeared since last run").
 * **Distributed workers** for full 10k-identifier scale (sharding + per-worker
   budgets).
 

@@ -90,6 +90,10 @@ class ProfileSettings(BaseModel):
     auto_alert_verified: Optional[bool] = None
 
 
+class AuditReposBody(BaseModel):
+    repos: List[str]
+
+
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
@@ -121,6 +125,10 @@ def _build_notifier() -> Any:
     config = load_config(os.getenv("GITSHIELD_CONFIG",
                                    str(BASE_DIR / "src" / "config.example.yaml")))
     return Notifier(config)
+
+
+# Public alias for the scheduled-discovery loop (app.py) - same builder.
+build_notifier = _build_notifier
 
 
 def _audit(conn: sqlite3.Connection, actor: str, event_type: str,
@@ -159,6 +167,8 @@ def _counts(conn: sqlite3.Connection, profile_id: int) -> Dict[str, Any]:
         "identifiers_by_type": id_by_type,
         "roster_users": one(
             "SELECT COUNT(*) FROM profile_user_roster WHERE profile_id=? AND active=1"),
+        "audit_repos": one(
+            "SELECT COUNT(*) FROM profile_audit_repos WHERE profile_id=? AND active=1"),
         "discoveries_total": one(
             "SELECT COUNT(*) FROM profile_discoveries WHERE profile_id=?"),
         "discoveries_by_status": disc_by_status,
@@ -408,6 +418,71 @@ def list_roster(key: str, current_user: dict = Depends(require_admin),
 
 
 # --------------------------------------------------------------------------
+# Audit repos (phase 2): client-pointed repos for direct SHA-256 content
+# comparison - the strongest true-positive path, no candidate source needed.
+# --------------------------------------------------------------------------
+
+@router.get("/{key}/audit-repos")
+def list_audit_repos(key: str,
+                     current_user: dict = Depends(require_viewer)) -> Dict[str, Any]:
+    conn = _conn()
+    prof = _get_profile(conn, key)
+    rows = conn.execute(
+        """SELECT * FROM profile_audit_repos WHERE profile_id=?
+           ORDER BY id""", (int(prof["id"]),)).fetchall()
+    return {"profile_key": key, "audit_repos": [dict(r) for r in rows],
+            "total": len(rows),
+            "note": ("Each active repo is SHA-256 content-compared against "
+                     "the profile's file_hash identifiers on every discovery "
+                     "run (bounded by PROFILE_AUDIT_MAX_BLOBS).") }
+
+
+@router.post("/{key}/audit-repos", status_code=201)
+def add_audit_repos(key: str, body: AuditReposBody,
+                    current_user: dict = Depends(require_admin)) -> Dict[str, Any]:
+    conn = _conn()
+    prof = _get_profile(conn, key)
+    added = 0
+    skipped: List[str] = []
+    for repo in body.repos or []:
+        repo = str(repo or "").strip()
+        if "/" not in repo:
+            skipped.append(repo or "(empty)")
+            continue  # honest skip: must be 'owner/name'
+        conn.execute(
+            """INSERT INTO profile_audit_repos
+                   (profile_id, repo_full_name, active, created_at)
+               VALUES (?,?,1,?)
+               ON CONFLICT(profile_id, repo_full_name)
+               DO UPDATE SET active=1""",
+            (int(prof["id"]), repo, _utcnow()))
+        added += 1
+    conn.commit()
+    _audit(conn, str(current_user.get("id") or "api"), "audit_repos_added", key,
+           {"added": added, "skipped": skipped[:10]})
+    return {"profile_key": key, "added": added, "skipped": skipped,
+            "audit_repos_total": _counts(conn, int(prof["id"]))["audit_repos"]}
+
+
+@router.delete("/{key}/audit-repos/{audit_id}")
+def remove_audit_repo(key: str, audit_id: int,
+                      current_user: dict = Depends(require_admin)) -> Dict[str, Any]:
+    conn = _conn()
+    prof = _get_profile(conn, key)
+    row = conn.execute(
+        "SELECT * FROM profile_audit_repos WHERE id=? AND profile_id=?",
+        (audit_id, int(prof["id"]))).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="audit repo not found")
+    conn.execute("UPDATE profile_audit_repos SET active=0 WHERE id=?",
+                 (audit_id,))
+    conn.commit()
+    _audit(conn, str(current_user.get("id") or "api"), "audit_repo_removed", key,
+           {"id": audit_id, "repo": row["repo_full_name"]})
+    return {"removed": True, "id": audit_id}
+
+
+# --------------------------------------------------------------------------
 # Discovery
 # --------------------------------------------------------------------------
 
@@ -437,15 +512,11 @@ def run_discovery(key: str, current_user: dict = Depends(require_analyst)) -> Di
         if "auto_alert_verified" in prof.keys() else True
     if auto_on:
         try:
-            from ..scanner.profile_discovery import (
-                pending_auto_alerts, send_discovery_alert)
-            notifier = None
-            for disc in pending_auto_alerts(conn, int(prof["id"]), limit=20):
-                if notifier is None:
-                    notifier = _build_notifier()
-                results = send_discovery_alert(conn, prof, disc, notifier)
-                if any(r.get("status") == "sent" for r in results):
-                    summary["auto_alerted"] += 1
+            # Shared with the scheduled loop (engine) so manual and scheduled
+            # runs behave identically.
+            from ..scanner.profile_discovery import auto_alert_verified
+            summary["auto_alerted"] = auto_alert_verified(
+                conn, prof, _build_notifier)
         except Exception as exc:  # never fail the discovery run over alerts
             summary["auto_alert_error"] = str(exc)[:200]
 

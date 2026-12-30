@@ -7931,3 +7931,58 @@ async def _start_threat_feed_sync() -> None:
         return
     threading.Thread(target=_threat_feed_sync_loop, name="threat-feed-sync",
                      daemon=True).start()
+
+
+# ============================================================================
+# Scheduled monitoring-profile discovery (2026-12-31, phase 2).
+# Turns the monitoring-profiles capability into an always-on service: every
+# PROFILE_DISCOVERY_INTERVAL_HOURS (default 6) each ACTIVE profile with a
+# watchlist or audit repos gets discovery + auto-alert + delta tracking.
+# Honest no-op without a GITHUB_TOKEN (skipped_no_token recorded per profile,
+# nothing fetched, nothing simulated). Kill switch: PROFILE_DISCOVERY_DISABLED=1
+# ============================================================================
+_PROFILE_DISCOVERY_INTERVAL_HOURS = float(
+    os.getenv("PROFILE_DISCOVERY_INTERVAL_HOURS", "6"))
+
+
+def _profile_discovery_loop() -> None:
+    _log = logging.getLogger(__name__)
+    time.sleep(45)  # let the server finish booting and serve first requests
+    while True:
+        if os.getenv("PROFILE_DISCOVERY_DISABLED") == "1":
+            time.sleep(3600)
+            continue
+        try:
+            from ..scanner.github_client import GitHubClient
+            from ..scanner.profile_discovery import run_scheduled_discovery
+            from .profile_api import build_notifier
+            token = (os.getenv("GITHUB_TOKEN") or "").strip() or None
+            gh = GitHubClient(token=token) if token else None
+            conn = get_db_connection()
+            try:
+                results = run_scheduled_discovery(
+                    conn, gh, token=token,
+                    notifier_factory=build_notifier if token else None)
+            finally:
+                conn.close()
+            if results:
+                new_total = sum(int(r.get("new_discoveries") or 0)
+                                for r in results)
+                alerts_total = sum(int(r.get("auto_alerted") or 0)
+                                   for r in results)
+                _log.info(
+                    "profile discovery cycle: %d profile(s) run, %d new "
+                    "discovery(ies), %d auto-alert(s)",
+                    len(results), new_total, alerts_total)
+        except Exception as exc:
+            _log.warning("profile discovery cycle failed: %s: %s",
+                         type(exc).__name__, exc)
+        time.sleep(_PROFILE_DISCOVERY_INTERVAL_HOURS * 3600)
+
+
+@app.on_event("startup")
+async def _start_profile_discovery() -> None:
+    if os.getenv("PYTEST_CURRENT_TEST") or os.getenv("PROFILE_DISCOVERY_DISABLED") == "1":
+        return
+    threading.Thread(target=_profile_discovery_loop, name="profile-discovery",
+                     daemon=True).start()

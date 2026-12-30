@@ -49,13 +49,15 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sqlite3
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .hasher import finding_fingerprint, raw_evidence_digest, redact_evidence
+from .hasher import (finding_fingerprint, raw_evidence_digest, redact_evidence,
+                     sha256_text)
 
 _logger = logging.getLogger("gitshield.scanner.profile_discovery")
 
@@ -114,6 +116,9 @@ PROFILE_TABLES_DDL: Tuple[str, ...] = (
         description TEXT,
         status TEXT NOT NULL DEFAULT 'active',
         auto_alert_verified INTEGER NOT NULL DEFAULT 1,
+        last_discovery_at TEXT,
+        last_discovery_new INTEGER DEFAULT 0,
+        last_discovery_status TEXT,
         created_by TEXT,
         approved_by TEXT,
         approved_at TEXT,
@@ -203,6 +208,21 @@ PROFILE_TABLES_DDL: Tuple[str, ...] = (
     )""",
     """CREATE INDEX IF NOT EXISTS idx_profile_discovery_alerts_discovery
         ON profile_discovery_alerts(discovery_id)""",
+    # Phase 2 (2026-12-31): direct-repo audit - repos the client points the
+    # profile at for SHA-256 content comparison (the strongest true-positive
+    # path; no keyword candidate source needed).
+    """CREATE TABLE IF NOT EXISTS profile_audit_repos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL,
+        repo_full_name TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        last_audited_at TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(profile_id, repo_full_name),
+        FOREIGN KEY (profile_id) REFERENCES monitoring_profiles(id)
+    )""",
+    """CREATE INDEX IF NOT EXISTS idx_profile_audit_repos_profile
+        ON profile_audit_repos(profile_id)""",
 )
 
 
@@ -228,6 +248,17 @@ def ensure_profile_tables(conn: sqlite3.Connection) -> None:
         conn, "monitoring_profiles", "auto_alert_verified",
         "ALTER TABLE monitoring_profiles ADD COLUMN auto_alert_verified "
         "INTEGER NOT NULL DEFAULT 1")
+    # Phase-2 delta tracking (scheduled discovery) - additive on deployed DBs.
+    _ensure_column(
+        conn, "monitoring_profiles", "last_discovery_at",
+        "ALTER TABLE monitoring_profiles ADD COLUMN last_discovery_at TEXT")
+    _ensure_column(
+        conn, "monitoring_profiles", "last_discovery_new",
+        "ALTER TABLE monitoring_profiles ADD COLUMN last_discovery_new "
+        "INTEGER DEFAULT 0")
+    _ensure_column(
+        conn, "monitoring_profiles", "last_discovery_status",
+        "ALTER TABLE monitoring_profiles ADD COLUMN last_discovery_status TEXT")
     conn.commit()
 
 
@@ -598,8 +629,7 @@ def verify_candidate_hashes(conn: sqlite3.Connection, gh: Any, profile_id: int,
                 content = None
             if content is None:
                 continue
-            from .hasher import sha256_text
-            digest = sha256_text(content)
+            digest = sha256_text(content)  # top-level import (hasher)
             if digest in hash_set:
                 hit = {
                     "source_repo": repo,
@@ -671,7 +701,10 @@ def run_profile_discovery(conn: sqlite3.Connection, gh: Any, profile_id: int,
            ORDER BY id_type, id""", (profile_id,),
     ).fetchall()
     summary["identifiers_total"] = len(id_rows)
-    if not id_rows:
+    n_audit_repos = int(conn.execute(
+        "SELECT COUNT(*) FROM profile_audit_repos "
+        "WHERE profile_id=? AND active=1", (profile_id,)).fetchone()[0])
+    if not id_rows and n_audit_repos == 0:
         summary["notes"].append(
             "no active identifiers on this profile - nothing to hunt for")
         return summary
@@ -769,6 +802,18 @@ def run_profile_discovery(conn: sqlite3.Connection, gh: Any, profile_id: int,
             summary["by_type"]["file_hash"]["candidates"] += 1
     except Exception as exc:  # honest
         summary["notes"].append(f"hash-verification pass failed: {str(exc)[:160]}")
+
+    # Phase 2 (2026-12-31): direct-repo audit - repos the client pointed this
+    # profile at get a full SHA-256 content comparison (no candidate source
+    # needed). Honest per-repo status; bounded by PROFILE_AUDIT_MAX_BLOBS.
+    try:
+        audit_summary = audit_profile_repos(conn, gh, profile_id)
+        if audit_summary.get("audit_repos"):
+            summary["audit"] = audit_summary
+            summary["new_discoveries"] += int(audit_summary.get("new_matches", 0))
+            summary["by_confidence"]["high"] += int(audit_summary.get("matches", 0))
+    except Exception as exc:  # honest
+        summary["notes"].append(f"audit pass failed: {str(exc)[:160]}")
 
     summary["queries_executed"] = max_queries - budget["queries"]
     return summary
@@ -917,4 +962,246 @@ def send_discovery_alert(conn: sqlite3.Connection, profile: Dict[str, Any],
         _log(str(r.get("channel") or "-"), str(r.get("target") or "-"),
              status, (r.get("error") and str(r.get("error"))[:300]) or None,
              now if status == "sent" else None)
+    return results
+
+
+# --------------------------------------------------------------------------
+# Phase 2 (2026-12-31): scheduled delta discovery + direct-repo audit
+# --------------------------------------------------------------------------
+
+def auto_alert_verified(conn: sqlite3.Connection, profile: Dict[str, Any],
+                        notifier_factory: Any, limit: int = 20) -> int:
+    """Auto-alert untriaged hash-verified high-confidence discoveries - the
+    strongest true positives - without waiting for human triage. Returns the
+    number of discoveries that received a SENT alert. The notifier is built
+    lazily (only when there is something to alert). Shared by the API
+    discovery endpoint and the scheduled loop so both behave identically."""
+    pid = int(profile["id"])
+    count = 0
+    notifier = None
+    for disc in pending_auto_alerts(conn, pid, limit=limit):
+        if notifier is None:
+            notifier = notifier_factory()
+        results = send_discovery_alert(conn, profile, disc, notifier)
+        if any(r.get("status") == "sent" for r in results):
+            count += 1
+    return count
+
+
+def audit_profile_repos(conn: sqlite3.Connection, gh: Any, profile_id: int,
+                        max_blobs: Optional[int] = None,
+                        max_file_kb: Optional[int] = None) -> Dict[str, Any]:
+    """Direct-repo audit: for every repo the client pointed this profile at,
+    fetch the default-branch tree and SHA-256-compare file contents against
+    the profile's known sensitive-file hashes. This is the strongest
+    true-positive path and needs no keyword candidate source.
+
+    Boundaries and honesty:
+      * blobs are deduped by git blob sha within a run (content-addressed -
+        identical files are fetched once);
+      * files over PROFILE_AUDIT_MAX_FILE_KB (default 1024) are skipped and
+        counted; the whole run is capped at PROFILE_AUDIT_MAX_BLOBS
+        (default 1500) - a capped run is reported 'partial', never silently
+        complete;
+      * binary/unreadable blobs are skipped and counted (hash comparison is
+        over UTF-8-decoded content);
+      * GitHub-truncated trees are reported per repo.
+    """
+    ensure_profile_tables(conn)
+    max_blobs = max_blobs or max(1, int(os.getenv("PROFILE_AUDIT_MAX_BLOBS", "1500")))
+    max_file_kb = max_file_kb or max(1, int(os.getenv("PROFILE_AUDIT_MAX_FILE_KB", "1024")))
+    summary: Dict[str, Any] = {
+        "status": "ok", "audit_repos": 0, "repos": [], "blobs_scanned": 0,
+        "blobs_deduped": 0, "blobs_skipped_oversize": 0,
+        "blobs_skipped_binary_or_unreadable": 0, "matches": 0,
+        "new_matches": 0, "truncated_repos": 0, "blob_cap": max_blobs,
+        "notes": []}
+
+    audit_rows = conn.execute(
+        """SELECT * FROM profile_audit_repos WHERE profile_id=? AND active=1
+           ORDER BY id""", (profile_id,)).fetchall()
+    summary["audit_repos"] = len(audit_rows)
+    if not audit_rows:
+        summary["status"] = "no_audit_repos"
+        return summary
+
+    hashes = [r["normalized_value"] for r in conn.execute(
+        """SELECT normalized_value FROM profile_identifiers
+           WHERE profile_id=? AND id_type='file_hash' AND active=1""",
+        (profile_id,)).fetchall()]
+    if not hashes:
+        summary["status"] = "no_file_hashes"
+        summary["notes"].append(
+            "audit repos configured but no active file_hash identifiers - "
+            "nothing to compare against")
+        return summary
+
+    hash_set = set(hashes)
+    roster_index = _build_roster_index(conn, profile_id)
+    # blob sha -> sha256 of content (or None when the fetch failed). Git blobs
+    # are content-addressed: the same sha in another repo IS the same content,
+    # so the digest is cached and the blob fetched once per run - but EVERY
+    # repo still gets its own discovery record (a shared file leaked in two
+    # repos is two findings, not one).
+    digest_cache: Dict[str, Optional[str]] = {}
+    budget = max_blobs
+
+    for arepo in audit_rows:
+        repo = str(arepo["repo_full_name"])
+        entry: Dict[str, Any] = {"repo": repo, "status": "ok", "blobs": 0,
+                                 "truncated": False, "error": None}
+        summary["repos"].append(entry)
+        try:
+            details = gh.get_repo_details(repo)
+            branch = details.get("default_branch") or "main"
+            head_sha = gh.get_default_branch_sha(repo, branch)
+            if not head_sha:
+                entry["status"] = "error"
+                entry["error"] = "no default-branch sha (empty or private repo?)"
+                continue
+            tree, truncated = _list_tree_full(gh, repo, head_sha)
+            if truncated:
+                entry["truncated"] = True
+                summary["truncated_repos"] += 1
+                summary["notes"].append(
+                    f"{repo}: GitHub truncated the tree (>100k entries) - "
+                    f"audit coverage for this repo is incomplete")
+            for blob in tree:
+                if blob.get("type") != "blob":
+                    continue
+                if budget <= 0:
+                    entry["status"] = "partial"
+                    summary["notes"].append(
+                        f"{repo}: blob cap ({max_blobs}) reached - coverage "
+                        f"incomplete for this run")
+                    break
+                bsha = blob.get("sha")
+                if not bsha:
+                    continue
+                try:
+                    size = int(blob.get("size") or 0)
+                except (TypeError, ValueError):
+                    size = 0
+                if size > max_file_kb * 1024:
+                    summary["blobs_skipped_oversize"] += 1
+                    continue
+                if bsha in digest_cache:
+                    summary["blobs_deduped"] += 1
+                    digest = digest_cache[bsha]
+                    entry["blobs"] += 1
+                else:
+                    digest_cache[bsha] = None  # pessimistic; replaced on success
+                    budget -= 1
+                    try:
+                        content = gh.get_blob_text(repo, bsha)
+                    except Exception:
+                        content = None
+                    if content is None:
+                        summary["blobs_skipped_binary_or_unreadable"] += 1
+                        continue
+                    digest = sha256_text(content)
+                    digest_cache[bsha] = digest
+                    summary["blobs_scanned"] += 1
+                    entry["blobs"] += 1
+                if digest and digest in hash_set:
+                    hit = {
+                        "source_repo": repo,
+                        "source_commit": None,
+                        "source_file": blob.get("path"),
+                        "source_url": (f"https://github.com/{repo}/blob/"
+                                       f"{branch}/{blob.get('path')}"),
+                        "author_email": None,
+                        "author_login": (repo or "/").split("/")[0],
+                        "evidence": (f"exact SHA-256 match of a known "
+                                     f"sensitive file ({blob.get('path')}) "
+                                     f"in audited repo"),
+                    }
+                    rec = _make_record(profile_id, "file_hash", digest, hit,
+                                       _BASE_CONFIDENCE["file_hash"],
+                                       "hash_verified", roster_index)
+                    _id, is_new = _upsert_discovery(conn, rec)
+                    summary["matches"] += 1
+                    if is_new:
+                        summary["new_matches"] += 1
+            conn.execute(
+                "UPDATE profile_audit_repos SET last_audited_at=? WHERE id=?",
+                (utc_now(), int(arepo["id"])))
+            conn.commit()
+        except Exception as exc:  # honest per-repo error, keep going
+            entry["status"] = "error"
+            entry["error"] = str(exc)[:200]
+            _logger.warning("audit repo %s failed: %s", repo, exc)
+    return summary
+
+
+def _list_tree_full(gh: Any, repo: str, sha: str) -> Tuple[List[dict], bool]:
+    """Tree + truncation flag. Uses the client's list_tree_full when present
+    (returns the flag); otherwise falls back to list_tree and reports
+    truncation as unknown (False) - honest degradation for test doubles."""
+    if hasattr(gh, "list_tree_full"):
+        return gh.list_tree_full(repo, sha)
+    return gh.list_tree(repo, sha), False
+
+
+def _record_run(conn: sqlite3.Connection, profile_id: int, new_count: int,
+                status: str) -> None:
+    now = utc_now()
+    conn.execute(
+        """UPDATE monitoring_profiles SET last_discovery_at=?,
+               last_discovery_new=?, last_discovery_status=?, updated_at=?
+           WHERE id=?""",
+        (now, int(new_count), status, now, profile_id))
+    conn.commit()
+
+
+def run_scheduled_discovery(conn: sqlite3.Connection, gh: Any,
+                            token: Optional[str] = None,
+                            notifier_factory: Any = None
+                            ) -> List[Dict[str, Any]]:
+    """One scheduled discovery cycle (2026-12-31): for every ACTIVE profile
+    with a watchlist or audit repos, run discovery + auto-alert + delta
+    tracking. Returns per-profile results. Honest no-op without a token
+    (skipped_no_token recorded per profile, nothing fetched). Profiles with
+    nothing to hunt are skipped silently (honest idle). Used by the
+    dashboard background loop."""
+    ensure_profile_tables(conn)
+    results: List[Dict[str, Any]] = []
+    profiles = conn.execute(
+        "SELECT * FROM monitoring_profiles WHERE status='active' ORDER BY id"
+    ).fetchall()
+    for prof in profiles:
+        pid = int(prof["id"])
+        n_ids = int(conn.execute(
+            "SELECT COUNT(*) FROM profile_identifiers "
+            "WHERE profile_id=? AND active=1", (pid,)).fetchone()[0])
+        n_audit = int(conn.execute(
+            "SELECT COUNT(*) FROM profile_audit_repos "
+            "WHERE profile_id=? AND active=1", (pid,)).fetchone()[0])
+        if n_ids == 0 and n_audit == 0:
+            continue  # nothing to hunt - honest idle
+        entry: Dict[str, Any] = {
+            "profile_key": prof["profile_key"], "profile_id": pid,
+            "new_discoveries": 0, "auto_alerted": 0,
+            "status": "ok", "error": None}
+        if not token or gh is None:
+            entry["status"] = "skipped_no_token"
+            _record_run(conn, pid, 0, "skipped_no_token")
+            results.append(entry)
+            continue
+        try:
+            summary = run_profile_discovery(conn, gh, pid, token=token)
+            entry["new_discoveries"] = int(summary.get("new_discoveries") or 0)
+            auto_on = (bool(prof["auto_alert_verified"])
+                       if "auto_alert_verified" in prof.keys() else True)
+            if auto_on and notifier_factory is not None:
+                entry["auto_alerted"] = auto_alert_verified(
+                    conn, dict(prof), notifier_factory)
+            _record_run(conn, pid, entry["new_discoveries"], "ok")
+        except Exception as exc:  # honest per-profile error, keep going
+            entry["status"] = "error"
+            entry["error"] = str(exc)[:200]
+            _record_run(conn, pid, 0, "error")
+            _logger.warning("scheduled discovery failed for profile %s: %s",
+                            prof["profile_key"], exc)
+        results.append(entry)
     return results
