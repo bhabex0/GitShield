@@ -110,10 +110,12 @@ def register_monitor_actions(app) -> None:
 
         return create_ha_dr_orchestrator({})
 
-    def _execute_history_scan(conn, body, actor, repo_full_name):
+    def _execute_history_scan(conn, body, actor, repo_full_name,
+                              apply_quota: bool = True):
         from .operations import _execute_history_scan as run_history_scan
 
-        return run_history_scan(conn, body, actor, repo_full_name)
+        return run_history_scan(conn, body, actor, repo_full_name,
+                                apply_quota=apply_quota)
 
     # ======================================================================
     # Monitored users
@@ -248,9 +250,16 @@ def register_monitor_actions(app) -> None:
     # Scans
     # ======================================================================
     @app.post("/api/scans/trigger")
-    async def trigger_scan(body: dict | None = None,
-                           current_user: dict = Depends(require_feature("scans.manage"))):
-        """Start a history scan for one repository or for every monitored repo."""
+    def trigger_scan(body: dict | None = None,
+                     current_user: dict = Depends(require_feature("scans.manage"))):
+        """Start a history scan for one repository or for every monitored repo.
+
+        Sync def on purpose: FastAPI runs it on the worker-thread pool so the
+        multi-repo walk never blocks the event loop (2026-12-30 zombie
+        hardening). The full-inventory form is an explicit admin bulk action:
+        it skips the per-actor hourly quota (apply_quota=False) but still
+        holds a concurrency slot. A single-repo request is quota-checked.
+        """
         body = body or {}
         connection = _db_connection()
         if connection is None:
@@ -278,7 +287,9 @@ def register_monitor_actions(app) -> None:
             findings = 0
             for repo_full_name in repos:
                 try:
-                    out = _execute_history_scan(connection, body, actor, repo_full_name)
+                    out = _execute_history_scan(connection, body, actor,
+                                                repo_full_name,
+                                                apply_quota=bool(requested))
                     scans.append({
                         "repository": repo_full_name,
                         "scan_id": out.get("scan_id"),
@@ -358,8 +369,12 @@ def register_monitor_actions(app) -> None:
                 pass
 
     @app.post("/api/scans/{scan_id}/retry")
-    async def retry_scan(scan_id: str, current_user: dict = Depends(require_feature("scans.manage"))):
-        """Re-run the repositories covered by a previous scan."""
+    def retry_scan(scan_id: str, current_user: dict = Depends(require_feature("scans.manage"))):
+        """Re-run the repositories covered by a previous scan.
+
+        Sync def on purpose (thread-pool execution - 2026-12-30 zombie
+        hardening); per-repo scans are quota-checked via scan_throttle.
+        """
         connection = _db_connection()
         if connection is None:
             raise HTTPException(status_code=503, detail="Database is unavailable")
@@ -474,9 +489,13 @@ def register_monitor_actions(app) -> None:
     # Repositories
     # ======================================================================
     @app.post("/api/repositories/{repo_id}/scan")
-    async def scan_repository(repo_id: int, body: dict | None = None,
-                              current_user: dict = Depends(require_feature("repositories.manage"))):
-        """Run a history scan for one monitored repository."""
+    def scan_repository(repo_id: int, body: dict | None = None,
+                        current_user: dict = Depends(require_feature("repositories.manage"))):
+        """Run a history scan for one monitored repository.
+
+        Sync def on purpose (thread-pool execution - 2026-12-30 zombie
+        hardening); throttled via scan_throttle (429 at cap/quota).
+        """
         body = body or {}
         connection = _db_connection()
         if connection is None:

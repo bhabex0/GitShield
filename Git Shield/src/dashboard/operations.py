@@ -341,15 +341,24 @@ def _execute_history_scan(
         conn,
         body: dict,
         actor: str,
-        repo_full_name: str) -> dict[str, Any]:
+        repo_full_name: str,
+        apply_quota: bool = True) -> dict[str, Any]:
     """Run a real GitHub history scan for one monitored public repository.
 
     Shared by ``POST /api/history/scan`` and the monitor page actions
     (``POST /api/scans/trigger``, ``POST /api/scans/{id}/retry`` and
     ``POST /api/repositories/{id}/scan``) so every entry point uses the same
     scope checks, persistence and audit trail.
+
+    Throttled since 2026-12-30 (zombie-server hardening): a global
+    concurrency cap + per-actor hourly quota (see scan_throttle). At cap or
+    quota the call raises HTTP 429 with Retry-After instead of piling work
+    onto the server. ``apply_quota=False`` skips ONLY the per-actor quota
+    (full-inventory admin triggers); the concurrency cap always applies.
     """
     from ..scanner.db import complete_scan, create_scan
+    from .scan_throttle import (HistoryScanThrottled, acquire_scan_slot,
+                                release_scan_slot)
 
     body = body or {}
     repo_full_name = str(repo_full_name or "").strip()
@@ -357,6 +366,7 @@ def _execute_history_scan(
         raise HTTPException(status_code=400, detail="repository must be 'owner/name'")
 
     scan_id = None
+    slot_held = False
     try:
         scope = conn.execute(
             """SELECT r.id AS repository_id, r.visibility, u.id AS user_id,
@@ -372,6 +382,16 @@ def _execute_history_scan(
             raise HTTPException(status_code=403, detail="History scanning is restricted to public repositories")
         if scope["status"] != "active" or not scope["approved_by"] or not scope["approved_at"]:
             raise HTTPException(status_code=403, detail="Repository owner is not active and approved")
+
+        # Throttle (2026-12-30 zombie-server hardening). Acquire AFTER scope
+        # validation so 404/403 rejections never consume quota. Honest 429
+        # with Retry-After at the concurrency cap or the actor's hourly quota.
+        try:
+            acquire_scan_slot(actor=actor, apply_quota=apply_quota)
+            slot_held = True
+        except HistoryScanThrottled as exc:
+            raise HTTPException(status_code=429, detail=exc.message,
+                                headers={"Retry-After": str(exc.retry_after)})
 
         scan_id = create_scan(conn, str(uuid.uuid4()))
         scanner = HistoryScanner(
@@ -416,6 +436,9 @@ def _execute_history_scan(
         if scan_id is not None:
             complete_scan(conn, scan_id, status="failed", totals={}, error=str(exc)[:500])
         raise
+    finally:
+        if slot_held:
+            release_scan_slot()
 
 
 def register_operations(app, get_db_connection) -> None:
@@ -2400,8 +2423,13 @@ def register_operations(app, get_db_connection) -> None:
     # ==================================================================
 
     @app.post("/api/history/scan")
-    async def history_scan(body: dict, current_user: dict = Depends(require_analyst)):
-        """Scan and persist history only for an approved, active public repo."""
+    def history_scan(body: dict, current_user: dict = Depends(require_analyst)):
+        """Scan and persist history only for an approved, active public repo.
+
+        Sync def on purpose: FastAPI runs it on the worker-thread pool, so a
+        multi-minute walk never blocks the event loop (2026-12-30 zombie
+        hardening). Throttled via scan_throttle (429 at cap/quota).
+        """
         body = body or {}
         repo_full_name = str(body.get("repository", "")).strip()
         conn = conn_ops()
