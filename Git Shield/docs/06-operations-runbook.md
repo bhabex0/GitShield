@@ -108,3 +108,37 @@ Limitation (honest): the tasks run only when the user is logged on — after
 a reboot with no logon the platform stays down until logon (the watchdog
 then starts it). Unattended boot coverage needs auto-logon or a
 stored-credential task (admin decision).
+
+## Hardening batch (2026-12-30/31) — knobs & endpoints
+
+**History-scan throttle** — the zombie-server class (35 queued history
+scans starving the event loop, 2026-12-30) is closed two ways: the scan
+endpoints run on the worker-thread pool (never block the loop), and
+`scan_throttle` caps load. Knobs: `HISTORY_SCAN_MAX_CONCURRENT` (default 3
+global simultaneous scans), `HISTORY_SCAN_HOURLY_QUOTA` (default 30 repo
+scans per actor per hour). At cap/quota the API answers **429 +
+Retry-After** — a wave becomes honest throttling, not a dead server. The
+full-inventory trigger (`POST /api/scans/trigger`, no repository) is an
+explicit admin bulk action: no per-actor quota, still capped + threaded.
+
+**Repo-level allowlist** — `data/allowlist.json` entries with a `repo` key
+(`owner/name` or `owner/*`, optional `expires_at`) skip that whole
+repository in scans, before any API call (known-good noise: test fixtures).
+Adding one does NOT invalidate incremental-scan state (other repos'
+outcomes are unchanged). Detection-level entries (rule/path/evidence) still
+fingerprint as before.
+
+**Email daily-quota guard** — protects the Gmail ~500/day cap. Knobs:
+`EMAIL_DAILY_SOFT_LIMIT` (default 400 — warning logged, sending continues),
+`EMAIL_DAILY_HARD_LIMIT` (default 450 — non-critical alerts QUEUE to a
+digest; **critical alerts are never queued**). State:
+`data/email_usage.json` (per-UTC-day, shared by scanner + dashboard). The
+queue flushes as ONE digest email at day rollover; a failed flush keeps the
+queue (never dropped). Status: `GET /api/alerting/email-usage` (viewer).
+
+**Canary IP retention (policy: 30 days)** — canary download records hold
+visitor IPs (personal data). `CANARY_RETENTION_DAYS` (default 30). Purge is
+lazy (before every `/api/traffic/canary-hits` read, summary in the
+response), periodic (background loop, ~6h) and manual (`POST
+/api/traffic/canary-purge`, analyst+, audited). Records with unparseable
+timestamps are kept + reported — never destroyed on a guess.
