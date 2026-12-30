@@ -1,0 +1,4 @@
+company_user_id,github_username,email,department,status,approved_by,approved_at,review_date
+EMP-0001,jane-example,jane.doe@example.com,Engineering,active,Security Manager,2026-01-15T00:00:00Z,2027-01-15T00:00:00Z
+EMP-0002,john-example,john.smith@example.com,Finance,active,Security Manager,2026-01-15T00:00:00Z,2027-01-15T00:00:00Z
+EMP-0003,offboarded-example,former.employee@example.com,Engineering,offboarded,Security Manager,2025-06-01T00:00:00Z,2026-06-01T00:00:00Z

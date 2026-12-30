@@ -1,7 +1,9 @@
 import argparse
 import csv
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import time
 import uuid
@@ -71,6 +73,84 @@ logger = setup_logging(level=os.getenv("LOG_LEVEL", "INFO"),
                        json_logs=os.getenv("JSON_LOGS", "false").lower() == "true")
 
 
+# ---------------------------------------------------------------------------
+# Custom-rule adapter (2026-12-30, BKD customer-data-visibility engagement)
+#
+# data/custom_rules.json is written by the CustomRuleEngine (security_audit
+# subproject) in its OWN schema: {"rules": [...], "updated_at": ...} with
+# status/severity/tags/trigger_type fields. The scanner consumes the simple
+# shape {id, name, category, severity, pattern}. The old merge only accepted
+# a plain LIST, so engine-created rules NEVER reached scans - the exact
+# "feature exists but silently does nothing" class this codebase fights.
+# This adapter bridges the two schemas, honestly and predictably:
+#   * only ENABLED rules with a pattern_match trigger and a compiling regex
+#   * severity maps info->low; unknown -> medium
+#   * category comes from the first known-category tag, else "custom"
+#   * a legacy plain list of scanner-shaped dicts still passes through
+# ---------------------------------------------------------------------------
+_KNOWN_RULE_CATEGORIES = {
+    "pii", "financial", "customer_data", "healthcare",
+    "secret", "company_confidential",
+}
+_RULE_SEVERITY_MAP = {
+    "info": "low", "low": "low", "medium": "medium",
+    "high": "high", "critical": "critical",
+}
+
+
+def _normalize_custom_rules(raw: Any) -> list[dict[str, Any]]:
+    """Convert custom-rules storage into scanner rule dicts (see above)."""
+    items: list[Any] = []
+    if isinstance(raw, dict):
+        inner = raw.get("rules")
+        if isinstance(inner, list):
+            items = inner
+    elif isinstance(raw, list):
+        items = raw
+    out: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        pattern = str(item.get("pattern") or "").strip()
+        if not pattern:
+            continue
+        status = str(item.get("status") or "enabled").lower()
+        if status != "enabled":
+            continue
+        if item.get("is_enabled") is False:
+            continue
+        trigger = str(item.get("trigger_type") or "pattern_match").lower()
+        if trigger not in ("pattern_match", "custom", ""):
+            # threshold/anomaly rules need the engine's evaluation loop,
+            # not the regex scanner - skipped honestly here.
+            continue
+        if "category" in item and "tags" not in item and "status" not in item:
+            rule = dict(item)  # already scanner-shaped (legacy list)
+        else:
+            tags = item.get("tags") or []
+            category = next(
+                (str(t).lower() for t in tags
+                 if str(t).lower() in _KNOWN_RULE_CATEGORIES),
+                "custom")
+            rule = {
+                "id": str(item.get("id") or item.get("name") or "CUSTOM"),
+                "name": str(item.get("name") or item.get("id")
+                            or "Custom rule"),
+                "category": category,
+                "severity": _RULE_SEVERITY_MAP.get(
+                    str(item.get("severity") or "medium").lower(), "medium"),
+                "pattern": pattern,
+            }
+        try:
+            re.compile(rule["pattern"], re.IGNORECASE | re.MULTILINE)
+        except re.error:
+            logger.warning("Custom rule %r skipped: pattern does not compile",
+                           rule.get("name"))
+            continue
+        out.append(rule)
+    return out
+
+
 def load_config(path: str | Path) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
@@ -79,8 +159,11 @@ def load_config(path: str | Path) -> dict[str, Any]:
     if custom_path.exists():
         try:
             custom_rules = json.loads(custom_path.read_text(encoding="utf-8"))
-            if isinstance(custom_rules, list):
-                config.setdefault("detection", {}).setdefault("rules", []).extend(custom_rules)
+            normalized = _normalize_custom_rules(custom_rules)
+            if normalized:
+                config.setdefault("detection", {}).setdefault("rules", []).extend(normalized)
+                logger.info("Loaded %d custom detection rule(s) from %s",
+                            len(normalized), custom_path)
         except (OSError, json.JSONDecodeError):
             logger.warning("Unable to load custom detection rules from %s", custom_path)
     allowlist_path = data_dir / "allowlist.json"
@@ -478,6 +561,69 @@ def _run_external_scanners(
     return totals
 
 
+_DETECTION_STATE_PATH = Path(os.getenv("DATA_DIR", "./data")) / "detection_state.json"
+
+
+def _rules_fingerprint(config: dict[str, Any]) -> str:
+    """Stable fingerprint of the EFFECTIVE detection configuration (rules +
+    allowlist + detection flags). Any change invalidates the incremental-scan
+    state: repos seeded under old rules were never scanned with new ones."""
+    det = config.get("detection", {}) or {}
+    rules = sorted(
+        (str(r.get("id", "")), str(r.get("pattern", "")),
+         str(r.get("severity", "")), str(r.get("category", "")))
+        for r in (det.get("rules") or []) if isinstance(r, dict))
+    allowlist = sorted(str(a) for a in (det.get("allowlist") or []))
+    flags = {k: det.get(k) for k in (
+        "enable_ml_detection", "enable_advanced_detection", "enable_entropy",
+        "entropy_threshold", "enable_push_protection",
+        "enable_external_scanners", "verify_credentials",
+        "max_file_size_kb") if k in det}
+    blob = json.dumps({"rules": rules, "allowlist": allowlist, "flags": flags},
+                      sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _invalidate_stale_shas(conn: sqlite3.Connection, fingerprint: str) -> None:
+    """Incremental-scan invalidation (2026-12-30).
+
+    The incremental guard skips repos whose HEAD sha matches the last
+    COMPLETE walk - valid ONLY for the same detection config. When
+    rules/allowlist/flags change, every seeded sha is stale (those repos
+    never saw the new rules) -> clear them so the next scan is a FULL walk.
+    The first run just records the fingerprint."""
+    state: dict[str, Any] = {}
+    try:
+        if _DETECTION_STATE_PATH.exists():
+            loaded = json.loads(_DETECTION_STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                state = loaded
+    except (OSError, ValueError):
+        state = {}
+    prev = state.get("rules_fingerprint")
+    if prev and prev != fingerprint:
+        try:
+            cur = conn.execute(
+                "SELECT COUNT(*) FROM repositories "
+                "WHERE last_commit_sha IS NOT NULL").fetchone()[0]
+            conn.execute("UPDATE repositories SET last_commit_sha = NULL")
+            conn.commit()
+            logger.warning(
+                "Detection config changed (%s -> %s): cleared %d stale repo "
+                "sha(s); this scan is a FULL walk so new rules apply "
+                "everywhere", str(prev)[:12], fingerprint[:12], cur)
+        except sqlite3.Error as exc:
+            logger.warning("Could not clear stale shas for rule change: %s", exc)
+    state["rules_fingerprint"] = fingerprint
+    state["updated_at"] = datetime.now(timezone.utc).isoformat()
+    try:
+        _DETECTION_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _DETECTION_STATE_PATH.write_text(json.dumps(state, indent=1),
+                                         encoding="utf-8")
+    except OSError as exc:
+        logger.warning("Could not persist detection state: %s", exc)
+
+
 def _repo_unchanged(prev_sha: str | None, branch_sha: str | None) -> bool:
     """Incremental-scan guard (audit 2026-12-30).
 
@@ -614,6 +760,11 @@ def run_scan(config_path: str) -> int:
     enable_push_protection = detection_config.get("enable_push_protection", False)
     push_protector = PushProtection(ml_detector or MLSecretDetector(
         entropy_threshold=entropy_threshold), rules, allowlist) if enable_push_protection else None
+
+    # Rule-change invalidation (2026-12-30): if the effective detection
+    # config changed since the last scan, seeded HEAD shas are stale -
+    # _invalidate_stale_shas clears them so this scan walks everything.
+    _invalidate_stale_shas(conn, _rules_fingerprint(config))
 
     totals: dict[str, Any] = {"users": 0, "repos": 0, "repos_unchanged": 0, "files": 0, "findings": 0,
                               "external_findings": 0, "verified_findings": 0, "ml_findings": 0,
