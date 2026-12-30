@@ -1,3 +1,10 @@
+> ⚠️ **HISTORICAL RECORD — PRE-FIX (labeled 2026-12-31):** this report describes
+> the codebase *before* the 2026-12-29/30 audit-fix cycle (CI hardening,
+> detection-wiring fixes, engine bug fixes, resilience/backup stack, monitoring
+> profiles). Items flagged here may already be fixed — check current `docs/`
+> and CI status before acting on them. The original content below is preserved
+> verbatim.
+
 # GitShield — Deep Code Review Report
 
 **Date:** December 2026
