@@ -55,4 +55,23 @@ paths = [
   # Pre-cleanup path of the webhook handler (patterns moved to
   # security-audit-service/.../patterns.py; the current path is clean).
   '''src/scanner/github_webhook_handler\.py''',
+
+  # --- second full-history sweep (dispatch run 52835697447, 2026-12-31) ---
+  # Deleted 108MB project (removed in the 2026-12-28 cleanup; history only).
+  # Verified fake at ed12445: ApplianceOptions.cs SessionSecret is an
+  # env-var-loading options property (ReadEncoded(...), no literal value);
+  # Security.cs TokenAlphabet is a token-generation alphabet constant.
+  '''company-dmz-appliance/''',
+
+  # security-audit-service detector test fixtures - fake tokens built from
+  # alphabet sequences ("ghp_" + "abcdef...", ghs_abcdef..., api_key =
+  # "abcdef..."). Verified 2026-12-31; both current and pre-cleanup paths.
+  '''Git Shield/security-audit-service/src/security_audit/tests/test_detection\.py''',
+  '''security-audit-service/src/security_audit/tests/test_detection\.py''',
+
+  # Pre-cleanup detector test fixture - fake alphabet-sequence PAT
+  # ("ghp_abcdefghijklmnopqrstuvwxyz..."). Verified at b1e724d. The current
+  # path (Git Shield/tests/unit/test_detector.py) is NOT allowlisted - the
+  # full-history scan shows it clean.
+  '''tests/unit/test_detector\.py''',
 ]
