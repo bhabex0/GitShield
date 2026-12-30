@@ -29,7 +29,7 @@ import json
 import os
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -284,13 +284,93 @@ def traffic_history(repo: Optional[str] = Query(None),
     return {"items": rows, "total": len(rows), "window_days": 14, "note": IDENTITY_NOTE}
 
 
+def canary_retention_days() -> int:
+    """Canary hit retention window (days). IPs/user-agents in hit records are
+    personal data - the platform purges them automatically after this window
+    (policy decision 2026-12-30: 30 days)."""
+    try:
+        return max(1, int(os.getenv("CANARY_RETENTION_DAYS", "30")))
+    except ValueError:
+        return 30
+
+
+def _parse_hit_timestamp(value: Any) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except (ValueError, TypeError):
+        return None
+
+
+def purge_expired_canary_hits(retention_days: Optional[int] = None) -> Dict[str, Any]:
+    """Remove canary download records older than the retention window.
+
+    Each ``data/download_tracking/*.json`` config keeps a ``downloads`` list
+    (timestamp/ip/user_agent/referrer per hit). Records past the window are
+    deleted and the file rewritten ONLY when something was actually removed.
+    Records whose timestamp cannot be parsed are KEPT and reported - data we
+    cannot age is never destroyed on a guess. Honest summary in, out.
+    """
+    days = retention_days if retention_days is not None else canary_retention_days()
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    summary: Dict[str, Any] = {
+        "retention_days": days, "files_scanned": 0, "files_pruned": 0,
+        "records_removed": 0, "records_kept_unparseable": 0, "errors": []}
+    if not TRACKING_DIR.exists():
+        return summary
+    for f in sorted(TRACKING_DIR.glob("*.json")):
+        summary["files_scanned"] += 1
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except Exception as exc:  # honest per-file error
+            summary["errors"].append(f"{f.name}: {str(exc)[:120]}")
+            continue
+        if not isinstance(data, dict) or not isinstance(data.get("downloads"), list):
+            continue
+        kept: List[Any] = []
+        removed = 0
+        unparseable = 0
+        for d in data["downloads"]:
+            if not isinstance(d, dict):
+                kept.append(d)
+                continue
+            ts = _parse_hit_timestamp(d.get("timestamp"))
+            if ts is None:
+                kept.append(d)  # cannot age it -> keep + report
+                unparseable += 1
+            elif ts < cutoff:
+                removed += 1
+            else:
+                kept.append(d)
+        if removed:
+            data["downloads"] = kept
+            try:
+                f.write_text(json.dumps(data, indent=2), encoding="utf-8")
+                summary["files_pruned"] += 1
+                summary["records_removed"] += removed
+            except OSError as exc:
+                summary["errors"].append(
+                    f"{f.name}: rewrite failed {str(exc)[:120]}")
+        summary["records_kept_unparseable"] += unparseable
+    return summary
+
+
 @router.get("/canary-hits")
 def traffic_canary_hits(limit: int = Query(50, ge=1, le=200),
                         current_user: dict = Depends(require_analyst)) -> Dict[str, Any]:
     """Recent honeytoken download hits recorded by the download-tracking
     feature (file-based configs in data/download_tracking/). Analyst+ only:
     hit records contain IPs (personal data). The raw honeytoken value is
-    never served. Empty = no canary has been touched (or none configured)."""
+    never served. Empty = no canary has been touched (or none configured).
+
+    Retention (policy 2026-12-30): a lazy purge runs BEFORE serving - records
+    older than CANARY_RETENTION_DAYS (default 30) are deleted from disk, and
+    the purge summary is returned with the response."""
+    purge = purge_expired_canary_hits()
     hits: List[dict] = []
     errors: List[str] = []
     if TRACKING_DIR.exists():
@@ -314,9 +394,30 @@ def traffic_canary_hits(limit: int = Query(50, ge=1, le=200),
                              "referrer": d.get("referrer")})
     hits.sort(key=lambda h: str(h.get("timestamp") or ""), reverse=True)
     return {"hits": hits[:limit], "total": len(hits), "errors": errors,
-            "note": ("Honeytoken download events recorded by download-tracking "
-                     "(file-based). IPs are personal data - review the retention "
-                     "policy before long-term storage.")}
+            "purge": purge,
+            "note": (f"Honeytoken download events recorded by download-tracking "
+                     f"(file-based). IPs are personal data - retention policy: "
+                     f"records older than {purge['retention_days']} days are "
+                     f"purged automatically (lazy purge on read + periodic "
+                     f"background purge).")}
+
+
+@router.post("/canary-purge")
+def canary_purge_manual(
+        current_user: dict = Depends(require_analyst)) -> Dict[str, Any]:
+    """Manual/on-demand canary retention purge (analyst+, audited). The lazy
+    purge on read + the periodic background purge already bound retention;
+    this exists for operators who want an explicit, logged cleanup."""
+    summary = purge_expired_canary_hits()
+    try:
+        conn = _conn()
+        from .audit import write_audit
+        write_audit(conn, actor=str(current_user.get("id") or "api"),
+                    event_type="canary_purge", entity_type="system",
+                    entity_id="canary-retention", details=summary)
+    except Exception:
+        pass  # audit failure never hides the purge result
+    return summary
 
 
 def _has_table(conn: sqlite3.Connection, name: str) -> bool:

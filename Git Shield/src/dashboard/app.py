@@ -7903,6 +7903,14 @@ def _threat_feed_sync_loop() -> None:
     time.sleep(20)  # let the server finish booting and serve first requests
     while True:
         try:
+            # Canary IP retention (policy 2026-12-30): bound personal data in
+            # download-tracking records even when nobody reads the endpoint.
+            # Must never break the feed sync - honest, bounded, gone.
+            from .traffic_intel import purge_expired_canary_hits
+            purge_expired_canary_hits()
+        except Exception:
+            pass
+        try:
             from ..scanner.threat_feed_sync import sync_all
             result = sync_all()
             totals = result.get("totals", {})
