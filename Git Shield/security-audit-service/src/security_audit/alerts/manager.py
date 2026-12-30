@@ -21,6 +21,8 @@ from typing import Any, Dict, List, Optional, Set
 import aiohttp
 import httpx
 
+from security_audit.core.models import AuditEvent
+
 from security_audit.core.config import get_config, Config
 from security_audit.core.models import (
     Alert, AlertChannel, ThreatSeverity, ThreatDetection,
@@ -69,13 +71,13 @@ class AlertDeduplicator:
         group_by = self.dedup_config.get("group_by", ["event_type", "repository", "actor"])
         
         parts = []
-        for field in group_by:
-            if field == "event_type":
+        for field_name in group_by:
+            if field_name == "event_type":
                 parts.append(alert.event_id.split("_")[0] if "_" in alert.event_id else "unknown")
-            elif field == "repository":
+            elif field_name == "repository":
                 # Extract repo from event_id or metadata
                 parts.append("repo")  # Placeholder
-            elif field == "actor":
+            elif field_name == "actor":
                 parts.append("actor")  # Placeholder
             else:
                 parts.append("default")

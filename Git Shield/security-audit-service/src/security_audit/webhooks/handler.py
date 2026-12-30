@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from security_audit.core.config import get_config, Config
 from security_audit.core.models import (
-    AuditEvent, EventType, EventStatus, AuditEventCreate,
+    AuditEvent, EventType, EventStatus, AuditEventCreate, ThreatType,
     extract_github_event_info, extract_gitlab_event_info,
     hash_ip_address, hash_user_agent, sanitize_metadata,
     PROHIBITED_FIELDS, generate_event_id, generate_request_id
@@ -484,9 +484,10 @@ class WebhookHandler:
             "removed": EventType.MEMBER_REMOVED,
             "edited": EventType.MEMBER_PERMISSION_CHANGED,
             "added": EventType.MEMBER_ADDED,
-            "created": EventType.REPO_CREATED,
-            "deleted": EventType.REPO_DELETED,
-            "push": EventType.PUSH,
+            # dedup (audit 2026-12-30, F601): created/deleted/push were
+            # repeated at the tail of this mapping with identical values -
+            # the earlier entries were effective; removing the tail copies
+            # changes nothing at runtime.
         }
         
         # GitLab event mapping

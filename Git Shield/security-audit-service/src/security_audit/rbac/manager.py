@@ -10,6 +10,7 @@ Implements Role-Based Access Control with:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 import time
@@ -501,7 +502,8 @@ _rbac_manager: Optional[RBACManager] = None
 
 def get_rbac_manager() -> "RBACManager":
     """Get global RBAC manager instance."""
-    global _rbac_manager
+    # F824 cleanup (audit 2026-12-30): the `global` statement here was a
+    # no-op - this function only READS _rbac_manager, never assigns it.
     if _rbac_manager is None:
         # In real app, this would be initialized with config and repository
         raise RuntimeError("RBAC manager not initialized")

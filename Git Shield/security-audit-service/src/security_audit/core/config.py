@@ -445,10 +445,12 @@ def _apply_env_overrides(config: Config) -> Config:
         "APP_LOG_LEVEL": ("app", "log_level"),
         "GITHUB_APP_ID": ("github", "app_id"),
         "GITHUB_PRIVATE_KEY_PATH": ("github", "private_key_path"),
-        "GITHUB_WEBHOOK_SECRET": ("github", "webhook_secret"),
         "GITLAB_APP_ID": ("gitlab", "app_id"),
         "GITLAB_SECRET": ("gitlab", "secret"),
-        "GITLAB_WEBHOOK_SECRET": ("gitlab", "webhook_secret"),
+        # NOTE: GITHUB/GITLAB_WEBHOOK_SECRET are mapped ONCE below, to
+        # webhook_security.webhook_secret. The shadowed earlier duplicate
+        # entries were removed 2026-12-30 (audit, F601) - the later entries
+        # were already the effective ones, so behavior is unchanged.
         "IDP_ISSUER": ("identity_provider", "issuer"),
         "IDP_CLIENT_ID": ("identity_provider", "client_id"),
         "IDP_CLIENT_SECRET": ("identity_provider", "client_secret"),

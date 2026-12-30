@@ -3,10 +3,13 @@ Comprehensive Secret Detection Patterns for GitShield.
 2000+ built-in patterns organized by category.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import List, Dict, Any, Optional
 from enum import Enum
+
+logger = logging.getLogger(__name__)
 
 
 class PatternSeverity(str, Enum):

@@ -223,9 +223,9 @@ class AuditEvent:
             "cookie_enabled", "dnt_header", "battery_status", "memory_info", "cpu_cores"
         }
         
-        for field in prohibited:
-            if field in self.metadata:
-                raise ValueError(f"Prohibited field '{field}' found in metadata")
+        for field_name in prohibited:
+            if field_name in self.metadata:
+                raise ValueError(f"Prohibited field '{field_name}' found in metadata")
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for storage/serialization."""
@@ -462,9 +462,9 @@ class AuditEventCreate(BaseModel):
             "cookie_enabled", "dnt_header", "battery_status", "memory_info", "cpu_cores"
         }
         
-        for field in prohibited:
-            if field in v:
-                raise ValueError(f"Prohibited field '{field}' not allowed in metadata")
+        for field_name in prohibited:
+            if field_name in v:
+                raise ValueError(f"Prohibited field '{field_name}' not allowed in metadata")
         
         return v
 

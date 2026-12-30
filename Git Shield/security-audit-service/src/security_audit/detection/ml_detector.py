@@ -7,11 +7,13 @@ import re
 import json
 import pickle
 import hashlib
+import asyncio
 import logging
+import subprocess
 import time
 import numpy as np
 from dataclasses import dataclass, field
-from typing import Dict, List, Any, Optional, Tuple, List
+from typing import Dict, List, Any, Optional, Tuple, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from collections import defaultdict
@@ -250,9 +252,11 @@ class MLDetector:
         # File extension risk
         ext = Path(context.get('file_path', '')).suffix.lower()
         risk_map = {
-            '.env': 1.0, '.env.local': 1.0, '.env.production': 1.0,
+            '.env': 1.0, '.env.production': 1.0,
             '.pem': 0.9, '.key': 0.9, '.p12': 0.9, '.pfx': 0.9,
-            '.env.production': 1.0, '.env.local': 0.8,
+            '.env.local': 0.8,  # dedup (audit 2026-12-30, F601): the earlier
+            # '.env.local': 1.0 entry was shadowed by this one - 0.8 was and
+            # remains the effective risk value, so behavior is unchanged.
             '.tf': 0.7, '.tfvars': 0.8, '.hcl': 0.7,
             '.yaml': 0.6, '.yml': 0.6, '.json': 0.5,
             '.py': 0.4, '.js': 0.4, '.ts': 0.4,

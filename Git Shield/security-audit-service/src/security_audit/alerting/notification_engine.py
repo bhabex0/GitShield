@@ -11,9 +11,10 @@ import subprocess
 import shlex
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Dict, List, Any, Optional, Callable, List
-from datetime import datetime
+from typing import Dict, List, Any, Optional, Callable
+from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
 import aiohttp
@@ -636,7 +637,10 @@ class NotificationEngine:
             "title": alert.title,
             "message": alert.message,
             "severity": alert.severity.value,
-            "severity_emoji": severity_emojis.get(alert.severity, "⚠️"),
+            # dedup (audit 2026-12-30, F601): an earlier severity_emoji entry
+            # (dict .get lookup) was shadowed by the _get_severity_emoji call
+            # below - that call was already the effective value, so removing
+            # the shadowed entry keeps behavior identical.
             "severity_color": severity_colors.get(alert.severity, "#667eea"),
             "source": alert.source,
             "timestamp": alert.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC"),
