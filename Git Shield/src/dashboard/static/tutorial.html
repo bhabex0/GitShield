@@ -749,7 +749,18 @@ docs/           architecture, roadmap, runbook, dark-web policy</code></pre>
       </ul>
 
       <h3>Updating GitShield from a zip (Super Admin)</h3>
-      <p>Settings → Updates: upload a GitHub repo zip → the platform stages it safely and shows a <strong>file-by-file diff</strong> → you confirm → <strong>automatic backups</strong> (database + every overwritten file) → changed files are written. Your <code>.env</code>, <code>config.yaml</code> and <code>data/</code> are <strong>never touched</strong>; upstream deletions are reported but never applied; <strong>Rollback</strong> restores the previous state anytime. Dependency installs and the server restart are separate, explicit steps.</p>
+      <p>Settings → Updates, step by step:</p>
+      <ol>
+        <li><strong>Download the zip</strong> from GitHub (Code → Download ZIP) — private or public, it's just a file.</li>
+        <li><strong>Upload it</strong> — the platform stages it safely and <strong>decides file by file</strong>:
+          ✅ changed files are updated · ✅ new files are added · ⏭️ identical files are skipped ·
+          🛡️ your own files (<code>.env</code>, <code>config.yaml</code>, <code>data/</code>, <code>git-shield/</code>, <code>AGENTS.md</code>) are <strong>never touched</strong> ·
+          🗑️ files deleted upstream are only reported, never deleted.</li>
+        <li><strong>Review the diff → confirm → Apply.</strong> Automatic backups happen first (database + every overwritten file).</li>
+        <li><strong>Rollback</strong> restores the previous state anytime.</li>
+        <li><strong>Install dependencies</strong> and <strong>Restart</strong> are separate, explicit buttons — on purpose (installing packages executes code).</li>
+      </ol>
+      <p>Not fully automatic? That's the point: you always see exactly what will change — and your settings and data are never in the blast radius.</p>
 
       <h3>Automation that self-heals</h3>
       <ul>

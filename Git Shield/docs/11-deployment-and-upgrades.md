@@ -125,6 +125,14 @@ APIs: `GET /api/system/update/status`, `POST /upload`, `/apply`,
 `/install-deps`, `/rollback`, `/restart`. Tests:
 `tests/integration/test_update_api.py` (round-trip on a throwaway tree).
 
+> **Audit note (2026-12-30):** the codebase now requires **Python 3.12+**
+> (PEP 701 multi-line f-strings) — run `scripts/deploy_check.py` before and
+> after an update; it enforces the floor. `requirements.txt` was realigned
+> the same day (pins matched to tested reality; `jinja2`, `cryptography` and
+> `croniter` newly declared), so any update that crosses it **must** be
+> followed by the **Install dependencies** button — otherwise the new code
+> runs against an environment missing its dependencies.
+
 ## 4. Why nothing breaks: the compatibility guarantees
 
 Every guarantee below is enforced by code + tests, not policy:

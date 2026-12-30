@@ -904,13 +904,38 @@
       </table>
 
       <h3>Self-update from a repo zip (Super Admin)</h3>
-      <p><strong>Super Admin → Settings → Updates tab:</strong> upload a GitHub repo zip
-      (Code → Download ZIP). The platform stages it safely (zip-slip, symlinks, size caps),
-      shows a <strong>file-by-file diff</strong> — changed / new / unchanged / deleted-upstream /
-      protected-skipped — then applies it only after you confirm. Automatic backups are taken
-      first (database + every overwritten file); <strong>Rollback</strong> restores the previous
-      code state; dependency installs are a separate explicit step; a restart button completes
-      the loop. Full runbook: <code>docs/11-deployment-and-upgrades.md</code>.</p>
+      <p><strong>Super Admin → Settings → Updates tab</strong> — the full loop, step by step:</p>
+      <ol>
+        <li><strong>Download the zip</strong> from GitHub (Code → Download ZIP) — works for
+          private or public repos; it is just a file.</li>
+        <li><strong>Upload it</strong> in the Updates tab. The engine stages it safely
+          (zip-slip/path-escape members rejected, symlinks skipped, size caps, non-GitShield
+          zips refused).</li>
+        <li><strong>The platform decides, file by file</strong>, and shows the complete diff
+          before anything is written:
+          <ul>
+            <li>✅ <strong>Changed files</strong> → will be updated (written with the new version)</li>
+            <li>✅ <strong>New files</strong> → will be added</li>
+            <li>⏭️ <strong>Identical files</strong> → skipped, untouched (e.g. “553 unchanged”)</li>
+            <li>🛡️ <strong>Your own files (protected)</strong> → never touched, ever:
+              <code>.env*</code>, <code>src/config.yaml</code>, <code>data/**</code> (database,
+              backups, geo DBs), <code>git-shield/**</code>, <code>AGENTS.md</code></li>
+            <li>🗑️ <strong>Files deleted upstream</strong> → only reported, never deleted
+              from your machine</li>
+          </ul>
+        </li>
+        <li><strong>Review → confirm</strong> (type the confirmation word) → <strong>Apply</strong>.
+          Automatic backups happen first (database + every overwritten file), then only the
+          changed/new files are written.</li>
+        <li><strong>Something goes wrong? Rollback</strong> restores the previous code state
+          anytime.</li>
+        <li><strong>Install dependencies</strong> and <strong>Restart server</strong> stay
+          separate, explicit buttons on purpose — package installs execute code, and a restart
+          must never land in a dead state.</li>
+      </ol>
+      <p>The one nuance: it is not <em>fully</em> automatic — you review the diff and confirm
+      first. That is a deliberate safety design, not a missing feature. Every action is
+      RBAC-gated and audited. Full runbook: <code>docs/11-deployment-and-upgrades.md</code> §3b.</p>
 
       <h3>The four never rules</h3>
       <ul>
