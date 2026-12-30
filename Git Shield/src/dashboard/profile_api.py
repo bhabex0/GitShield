@@ -201,11 +201,14 @@ def create_profile(body: ProfileCreate,
         raise HTTPException(status_code=409,
                             detail=f"profile '{key}' already exists")
     now = _utcnow()
+    # 9 columns: 8 params + the 'active' status literal (a previous 8-value
+    # VALUES clause was a 500 - the API-level regression test below exists
+    # because engine-level tests cannot see this statement).
     conn.execute(
         """INSERT INTO monitoring_profiles
                (profile_key, client_name, description, status, created_by,
                 approved_by, approved_at, created_at, updated_at)
-           VALUES (?,?,?,'active',?,?,?,?)""",
+           VALUES (?,?,?,'active',?,?,?,?,?)""",
         (key, body.client_name.strip(), (body.description or "").strip() or None,
          str(current_user.get("name") or current_user.get("id") or "api"),
          str(current_user.get("name") or current_user.get("id") or "api"),
