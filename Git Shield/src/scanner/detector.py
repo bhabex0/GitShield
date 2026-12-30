@@ -1,9 +1,33 @@
+import logging
+import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from .hasher import raw_evidence_digest, redact_evidence
+
+_logger = logging.getLogger("gitshield.scanner.detector")
+
+# Backtracking-resistant regex engine (2026-12-31 spin-lock incident).
+# The `regex` module is a superset of `re` with the two properties this
+# platform needs: (1) an engine that resists catastrophic backtracking on
+# most patterns (the incident's old email/domain patterns ran 300x+ faster
+# under it), and (2) a hard per-call ``timeout`` for the residual cases - a
+# rule exceeding REGEX_TIMEOUT_SECONDS is skipped honestly (logged, partial
+# matches kept) instead of deadlocking the scan worker. Falls back to stdlib
+# ``re`` (unguarded - logged once at import) when the dependency is absent.
+try:
+    import regex as _rx
+    _HAS_TIMEOUT_ENGINE = True
+except ImportError:  # pragma: no cover - fallback path
+    _rx = None  # type: ignore
+    _HAS_TIMEOUT_ENGINE = False
+    logging.getLogger("gitshield.scanner.detector").warning(
+        "the 'regex' package is not installed - detection falls back to stdlib "
+        "re WITHOUT the per-rule timeout guard (install 'regex' to restore it)")
+
+REGEX_TIMEOUT_SECONDS = float(os.getenv("GITSHIELD_REGEX_TIMEOUT", "2.0"))
 
 
 @dataclass
@@ -191,32 +215,53 @@ def detect_text(text: str,
         if not pattern:
             continue
         try:
-            regex = re.compile(pattern, re.IGNORECASE | re.MULTILINE)
-        except re.error:
+            compiled = (_rx.compile if _HAS_TIMEOUT_ENGINE
+                        else re.compile)(pattern,
+                                         re.IGNORECASE | re.MULTILINE)
+        except (re.error, getattr(_rx, "error", re.error)):
             continue
 
         rule_id = str(rule.get("id", "UNKNOWN"))
         grouped: dict[str, dict[str, Any]] = {}
-        for match in regex.finditer(text):
-            evidence = match.group(0)
-            if is_allowlisted(rule_id, file_path, evidence, allowlist):
-                continue
-            evidence_digest = raw_evidence_digest(evidence)
-            if evidence_digest in grouped:
-                grouped[evidence_digest]["match_count"] += 1
-                continue
-            finding = {
-                "rule_id": rule_id,
-                "rule_name": str(rule.get("name", "Unnamed rule")),
-                "category": str(rule.get("category", "unknown")),
-                "severity": str(rule.get("severity", "medium")).lower(),
-                "file_path": file_path,
-                "evidence_redacted": redact_evidence(evidence),
-                "evidence_sha256": evidence_digest,
-                "match_count": 1,
-            }
-            if include_raw:
-                finding["raw_match"] = evidence
-            grouped[evidence_digest] = finding
+        try:
+            if _HAS_TIMEOUT_ENGINE:
+                matcher = compiled.finditer(
+                    text, timeout=REGEX_TIMEOUT_SECONDS)
+            else:
+                matcher = compiled.finditer(text)
+            for match in matcher:
+                evidence = match.group(0)
+                if is_allowlisted(rule_id, file_path, evidence, allowlist):
+                    continue
+                evidence_digest = raw_evidence_digest(evidence)
+                if evidence_digest in grouped:
+                    grouped[evidence_digest]["match_count"] += 1
+                    continue
+                finding = {
+                    "rule_id": rule_id,
+                    "rule_name": str(rule.get("name", "Unnamed rule")),
+                    "category": str(rule.get("category", "unknown")),
+                    "severity": str(rule.get("severity", "medium")).lower(),
+                    "file_path": file_path,
+                    "evidence_redacted": redact_evidence(evidence),
+                    "evidence_sha256": evidence_digest,
+                    "match_count": 1,
+                }
+                if include_raw:
+                    finding["raw_match"] = evidence
+                grouped[evidence_digest] = finding
+        except Exception as exc:
+            # Hard timeout guard (2026-12-31 incident class): one pathological
+            # pattern - including any future user-added custom rule - can no
+            # longer deadlock a scan worker. Honest skip: the rule is dropped
+            # for THIS file (matches found before the timeout are kept), and
+            # the skip is logged loudly so the pattern gets reviewed.
+            if isinstance(exc, TimeoutError) or type(exc).__name__ == "TimeoutError":
+                _logger.warning(
+                    "rule %s exceeded the %.1fs regex timeout on %s - skipped "
+                    "for this file (backtracking guard); review the pattern",
+                    rule_id, REGEX_TIMEOUT_SECONDS, file_path)
+            else:
+                raise
         findings.extend(grouped.values())
     return findings

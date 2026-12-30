@@ -864,6 +864,22 @@ def run_scan(config_path: str) -> int:
                 blob_count = 0
                 snapshot_files: list[dict[str, Any]] = []
                 snapshot_complete = True
+                # Diagnostic/resume knobs (2026-12-31, both default OFF):
+                #   GITSHIELD_BLOB_START=N     skip the first N filtered blobs
+                #       (resume a huge walk after a stall). The walk is always
+                #       marked INCOMPLETE when set: no snapshot recording, no
+                #       deletion tombstones, no sha advance - the partial-walk
+                #       guarantees below apply unchanged.
+                #   GITSHIELD_VERBOSE_BLOBS=1  log every blob path before
+                #       processing it (pinpointing stalls in huge repos).
+                blob_start = int(os.getenv("GITSHIELD_BLOB_START", "0") or 0)
+                verbose_blobs = os.getenv("GITSHIELD_VERBOSE_BLOBS") == "1"
+                if blob_start > 0:
+                    snapshot_complete = False
+                    logger.info(
+                        "Blob start offset %d: walk will be PARTIAL (no "
+                        "snapshot recording, sha will not advance)", blob_start)
+                _pre_skipped = 0
                 logger.info("Scanning repo %s: %d blobs to process", repo["full_name"], total_blobs)
                 for item in tree:
                     if item.get("type") != "blob":
@@ -872,8 +888,13 @@ def run_scan(config_path: str) -> int:
                     size = int(item.get("size") or 0)
                     if should_ignore(path, config) or size > max_bytes:
                         continue
+                    if _pre_skipped < blob_start:
+                        _pre_skipped += 1
+                        continue
                     blob_sha = item.get("sha")
                     blob_count += 1
+                    if verbose_blobs:
+                        logger.info("  BLOB %d: %s", blob_count, path)
                     if blob_count % 50 == 0:
                         logger.info("  Scanning %s: %d/%d blobs",
                                     repo["full_name"], blob_count, total_blobs)

@@ -59,7 +59,7 @@
       "severity": "medium",
       "severity_score": 50,
       "trigger_type": "pattern_match",
-      "pattern": "(?:driver(?:'s)? licen[cs]e|dl number)\\W{0,5}(?=[A-Z0-9]{5,15}\\b)(?=[A-Z0-9]*\\d)[A-Z0-9]{5,15}",
+      "pattern": "(?:driver(?:'s)? licen[cs]e|dl number)\\W{0,5}(?=[A-Z0-9]{5,15}\\b)(?=[A-Z0-9]{0,14}\\d)[A-Z0-9]{5,15}",
       "pattern_flags": 0,
       "tags": ["pii"],
       "is_enabled": true
@@ -191,7 +191,7 @@
       "severity": "critical",
       "severity_score": 90,
       "trigger_type": "pattern_match",
-      "pattern": "\\b[a-z][a-z0-9+.-]*:\\/\\/[^/\\s:@'\"]{1,64}:[^/\\s:@'\"]{1,128}@[a-z0-9.-]{1,250}",
+      "pattern": "\\b[a-z][a-z0-9+.-]{0,38}:\\/\\/[^/\\s:@'\"]{1,64}:[^/\\s:@'\"]{1,128}@[a-z0-9.-]{1,250}",
       "pattern_flags": 0,
       "tags": ["secret"],
       "is_enabled": true

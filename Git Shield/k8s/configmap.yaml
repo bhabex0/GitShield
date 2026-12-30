@@ -305,7 +305,7 @@ data:
         name: Internal Hostname / Private Service Reference
         category: company_confidential
         severity: medium
-        pattern: (?i)\b(?:[a-z0-9-]+\.)+(?:internal|corp|intra|private|local)\b
+        pattern: '(?i)\b(?:[a-z0-9-]{1,63}\.){1,8}(?:internal|corp|intra|private|local)\b'
       - id: COMP-003
         name: Confidential / Internal Data Label
         category: company_confidential
@@ -320,12 +320,12 @@ data:
         name: Email Address
         category: pii
         severity: medium
-        pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+        pattern: '[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,63}'
       - id: COMP-001
         name: Internal Domain
         category: company_confidential
         severity: medium
-        pattern: ([a-z0-9-]+\.)*internal\.company\.example
+        pattern: '(?:[a-z0-9-]{1,63}\.){0,9}internal\.company\.example'
       allowlist:
       - rule_id: CUS-002
         file_path_contains: test
