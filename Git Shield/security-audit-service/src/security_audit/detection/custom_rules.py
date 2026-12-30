@@ -6,6 +6,7 @@ Allows users to define custom detection rules with custom patterns and logic.
 import re
 import json
 import logging
+import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Any, Optional, Callable, Any
 from datetime import datetime
@@ -213,13 +214,51 @@ class CustomRuleEngine:
             if path.exists():
                 with open(path, 'r') as f:
                     data = json.load(f)
-                    for rule_data in data.get("rules", []):
-                        rule = CustomRule(**rule_data)
+                for rule_data in data.get("rules", []):
+                    if not isinstance(rule_data, dict):
+                        continue
+                    try:
+                        rule = self._rule_from_dict(rule_data)
                         self.rules[rule.id] = rule
+                    except Exception as exc:  # honest per-rule skip
+                        logger.error(
+                            f"Skipping unreadable custom rule "
+                            f"{rule_data.get('id', '?')}: {exc}")
                 logger.info(f"Loaded {len(self.rules)} custom rules")
         except Exception as e:
             logger.error(f"Failed to load custom rules: {e}")
     
+    @staticmethod
+    def _rule_from_dict(rule_data: Dict[str, Any]) -> "CustomRule":
+        """Rebuild a CustomRule from storage, coercing fields that were
+        serialized to strings back to runtime types (enums/datetime).
+
+        The old `CustomRule(**rule_data)` kept status/severity/trigger_type
+        as plain strings and dates as strings after a restart, so every
+        consumer calling .value/.isoformat() crashed. One corrupt rule must
+        never lose the whole file - the caller skips it honestly.
+        """
+        data = dict(rule_data)
+        data["id"] = str(data.get("id") or "rule_unknown")
+        data["name"] = str(data.get("name") or "Untitled Rule")
+        data["description"] = str(data.get("description") or "")
+        data["status"] = RuleStatus(data.get("status", "draft"))
+        data["severity"] = RuleSeverity(data.get("severity", "medium"))
+        data["trigger_type"] = TriggerType(data.get("trigger_type", "pattern_match"))
+        for dt_field in ("created_at", "updated_at"):
+            raw = data.get(dt_field)
+            if isinstance(raw, str):
+                try:
+                    data[dt_field] = datetime.fromisoformat(raw)
+                except ValueError:
+                    data[dt_field] = None
+        allowed = set(CustomRule.__dataclass_fields__)
+        data = {k: v for k, v in data.items() if k in allowed}
+        rule = CustomRule(**data)
+        if not rule.compile_pattern():
+            raise ValueError(f"pattern does not compile: {rule.pattern!r}")
+        return rule
+
     def _save_rules(self):
         """Save rules to storage."""
         try:
@@ -263,7 +302,10 @@ class CustomRuleEngine:
     def create_rule(self, rule_data: Dict[str, Any]) -> CustomRule:
         """Create a new custom rule."""
         rule = CustomRule(
-            id=rule_data.get("id", f"rule_{int(datetime.utcnow().timestamp())}"),
+            # 2026-12-30 fix: second-granularity timestamps collided when
+            # rules were created in a burst (seeding 18 rules left 1) - the
+            # uuid suffix makes ids unique without changing the format.
+            id=rule_data.get("id") or f"rule_{int(datetime.utcnow().timestamp())}_{uuid.uuid4().hex[:8]}",
             name=rule_data.get("name", "Untitled Rule"),
             description=rule_data.get("description", ""),
             status=RuleStatus(rule_data.get("status", "draft")),
