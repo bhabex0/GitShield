@@ -564,6 +564,33 @@ def _run_external_scanners(
 _DETECTION_STATE_PATH = Path(os.getenv("DATA_DIR", "./data")) / "detection_state.json"
 
 
+def _detection_state_path(conn: sqlite3.Connection) -> Path:
+    """Per-database detection state (2026-12-31).
+
+    The state file used to be GLOBAL (DATA_DIR/detection_state.json), so a
+    scan against a DIFFERENT database - e.g. a diagnostic run with its own
+    DATABASE_URL - overwrote the production fingerprint and silently
+    defeated rule-change invalidation for the real DB. That happened for
+    real: a diag run's fingerprint made the next production scan skip the
+    full walk the pattern fixes required. The state file is now derived
+    from each connection's actual DB file (detection_state_<dbstem>.json
+    next to it), so every database isolates its own state. Fallback: the
+    legacy global path (in-memory DBs, unresolvable file paths).
+    """
+    try:
+        row = conn.execute("PRAGMA database_list").fetchone()
+        db_file = str(row[2]) if row is not None and row[2] else ""
+    except sqlite3.Error:
+        db_file = ""
+    if not db_file:
+        return _DETECTION_STATE_PATH
+    try:
+        p = Path(db_file)
+        return p.parent / f"detection_state_{p.stem}.json"
+    except (OSError, ValueError):
+        return _DETECTION_STATE_PATH
+
+
 def _rules_fingerprint(config: dict[str, Any]) -> str:
     """Stable fingerprint of the EFFECTIVE detection configuration (rules +
     allowlist + detection flags). Any change invalidates the incremental-scan
@@ -599,10 +626,11 @@ def _invalidate_stale_shas(conn: sqlite3.Connection, fingerprint: str) -> None:
     rules/allowlist/flags change, every seeded sha is stale (those repos
     never saw the new rules) -> clear them so the next scan is a FULL walk.
     The first run just records the fingerprint."""
+    state_path = _detection_state_path(conn)
     state: dict[str, Any] = {}
     try:
-        if _DETECTION_STATE_PATH.exists():
-            loaded = json.loads(_DETECTION_STATE_PATH.read_text(encoding="utf-8"))
+        if state_path.exists():
+            loaded = json.loads(state_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 state = loaded
     except (OSError, ValueError):
@@ -624,9 +652,9 @@ def _invalidate_stale_shas(conn: sqlite3.Connection, fingerprint: str) -> None:
     state["rules_fingerprint"] = fingerprint
     state["updated_at"] = datetime.now(timezone.utc).isoformat()
     try:
-        _DETECTION_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _DETECTION_STATE_PATH.write_text(json.dumps(state, indent=1),
-                                         encoding="utf-8")
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(json.dumps(state, indent=1),
+                              encoding="utf-8")
     except OSError as exc:
         logger.warning("Could not persist detection state: %s", exc)
 

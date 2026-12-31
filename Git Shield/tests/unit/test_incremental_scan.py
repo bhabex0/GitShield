@@ -67,3 +67,74 @@ def test_first_scan_has_no_sha_so_repo_is_scanned():
         (repo_id,)).fetchone()
     assert row["last_commit_sha"] is None
     assert _repo_unchanged(row["last_commit_sha"], "anything") is False
+
+
+def test_detection_state_is_per_database(tmp_path, monkeypatch):
+    """REGRESSION (2026-12-31): the detection state file used to be GLOBAL
+    (DATA_DIR/detection_state.json) - a scan against a DIFFERENT database (a
+    diagnostic run with its own DATABASE_URL) overwrote the production
+    fingerprint and silently defeated rule-change invalidation for the real
+    DB. State is now derived from each connection's DB file, so databases
+    isolate their own state."""
+    import src.main as m
+
+    # keep the legacy fallback out of the way: if any code path still used
+    # it, the test would fail loudly
+    monkeypatch.setattr(m, "_DETECTION_STATE_PATH",
+                        tmp_path / "global_fallback.json")
+
+    def make_db(name: str):
+        p = tmp_path / name
+        c = sqlite3.connect(str(p))
+        c.execute("CREATE TABLE repositories "
+                  "(id INTEGER PRIMARY KEY, last_commit_sha TEXT)")
+        c.execute("INSERT INTO repositories (id, last_commit_sha) "
+                  "VALUES (1, 'sha-1')")
+        c.commit()
+        return p, c
+
+    pa, ca = make_db("db_a.db")
+    pb, cb = make_db("db_b.db")
+    try:
+        m._invalidate_stale_shas(ca, "fp-A1")   # db A first run: record
+        m._invalidate_stale_shas(cb, "fp-B1")   # db B first run: record
+
+        # separate state files, one per database, next to each DB file
+        assert (tmp_path / "detection_state_db_a.json").exists()
+        assert (tmp_path / "detection_state_db_b.json").exists()
+        assert not (tmp_path / "global_fallback.json").exists()
+
+        # db A's fingerprint changes -> only db A's shas clear
+        m._invalidate_stale_shas(ca, "fp-A2")
+        assert ca.execute("SELECT last_commit_sha FROM repositories "
+                          "WHERE id=1").fetchone()[0] is None
+        # db B is untouched by db A's config change
+        assert cb.execute("SELECT last_commit_sha FROM repositories "
+                          "WHERE id=1").fetchone()[0] == "sha-1"
+
+        # and db B's own change clears only db B
+        m._invalidate_stale_shas(cb, "fp-B2")
+        assert cb.execute("SELECT last_commit_sha FROM repositories "
+                          "WHERE id=1").fetchone()[0] is None
+    finally:
+        ca.close()
+        cb.close()
+
+
+def test_detection_state_in_memory_falls_back(tmp_path, monkeypatch):
+    """In-memory DBs have no file path - the legacy global path (or whatever
+    it is monkeypatched to) remains the fallback, so existing callers/tests
+    that patch _DETECTION_STATE_PATH keep working."""
+    import src.main as m
+
+    sentinel = tmp_path / "patched_state.json"
+    monkeypatch.setattr(m, "_DETECTION_STATE_PATH", sentinel)
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.execute("CREATE TABLE repositories "
+                     "(id INTEGER PRIMARY KEY, last_commit_sha TEXT)")
+        m._invalidate_stale_shas(conn, "fp-mem")
+        assert sentinel.exists()
+        assert m._detection_state_path(conn) == sentinel
+    finally:
+        conn.close()
