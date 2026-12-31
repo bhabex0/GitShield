@@ -6997,8 +6997,16 @@ def _schedule_worker() -> None:
                 continue
             if next_run <= now:
                 try:
+                    # 2026-12-31 fix: was HARDCODED to src/config.example.yaml
+                    # (min_severity "low" = an inbox storm). Scheduled scans
+                    # must honor the operator's live config exactly like the
+                    # manual/auto trigger path (_trigger_scan): live config
+                    # when present, example only as the documented fallback.
+                    _sched_cfg = BASE_DIR / "src" / "config.yaml"
+                    if not _sched_cfg.exists():
+                        _sched_cfg = BASE_DIR / "src" / "config.example.yaml"
                     subprocess.Popen(
-                        [sys.executable, "-m", "src.main", "--config", "src/config.example.yaml"],
+                        [sys.executable, "-m", "src.main", "--config", str(_sched_cfg)],
                         cwd=str(BASE_DIR),
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
