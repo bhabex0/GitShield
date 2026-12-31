@@ -76,3 +76,10 @@ policy_data/
 /s9_now.png
 github-leak-demo-main/
 *.failover_*
+
+# Bundled SEPARATE project (moved inside Git Shield/ 2026-12-31 to satisfy
+# the workspace rule "root = Git Shield/ + repo infrastructure only"). It is
+# NOT part of the GitShield codebase: own pyproject/README/DBs, relative
+# paths only. Untracked on purpose; move it back out with:
+#   Move-Item "Git Shield\ThreatIntel" "..\ThreatIntel"
+/ThreatIntel/
