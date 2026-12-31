@@ -147,6 +147,11 @@ CREATE TABLE IF NOT EXISTS monitoring_profiles (
     description TEXT,
     status TEXT NOT NULL DEFAULT 'active', -- active/paused
     auto_alert_verified INTEGER NOT NULL DEFAULT 1, -- alert hash-verified true positives without manual triage
+    last_discovery_at TEXT,          -- scheduled delta discovery (phase 2.5)
+    last_discovery_new INTEGER DEFAULT 0,
+    last_discovery_status TEXT,      -- ok / skipped_no_token / error
+    discovery_cursor_a INTEGER DEFAULT 0, -- tier-1 (email/username) rotation cursor
+    discovery_cursor_b INTEGER DEFAULT 0, -- tier-2 rotation cursor (10k+ scale)
     created_by TEXT,
     approved_by TEXT,
     approved_at TEXT,

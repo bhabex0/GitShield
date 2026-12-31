@@ -173,6 +173,23 @@ def _counts(conn: sqlite3.Connection, profile_id: int) -> Dict[str, Any]:
             "SELECT COUNT(*) FROM profile_discoveries WHERE profile_id=?"),
         "discoveries_by_status": disc_by_status,
         "discoveries_by_confidence": disc_by_band,
+        # Scale visibility (10k+ requirement): pool sizes for the tiered
+        # rotation - tier 1 scans every run, tier 2 rotates via cursors.
+        "watchlist_tiers": {
+            "tier1_email_username": one(
+                "SELECT COUNT(*) FROM profile_identifiers WHERE profile_id=? "
+                "AND active=1 AND id_type IN ('email','username')"),
+            "tier2_searchable": one(
+                "SELECT COUNT(*) FROM profile_identifiers WHERE profile_id=? "
+                "AND active=1 AND id_type IN ('email_domain','keyword','acronym',"
+                "'repo_name','name','file_path')"),
+            "file_hash_audit": one(
+                "SELECT COUNT(*) FROM profile_identifiers WHERE profile_id=? "
+                "AND active=1 AND id_type='file_hash'"),
+            "data_pattern_deferred": one(
+                "SELECT COUNT(*) FROM profile_identifiers WHERE profile_id=? "
+                "AND active=1 AND id_type='data_pattern'"),
+        },
     }
 
 

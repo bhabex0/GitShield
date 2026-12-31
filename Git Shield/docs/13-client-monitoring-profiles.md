@@ -235,11 +235,45 @@ repos), runs discovery, and writes a client-ready markdown report built only
 from real API responses. See the script's `--help`; the report includes the
 honest-limitations section by design.
 
+## Phase 3 — 10k+ identifier scale (BUILT 2026-12-31)
+
+The original requirement: *"secure more than 10k+ client users' data."* A
+single-run query budget (default 40) cannot cover a 10k-identifier watchlist,
+so discovery now processes **tiered pools with persisted cursor rotation**:
+
+* **Tier 1** (`email`, `username` — high-precision signals: exact-email
+  commit attribution, account existence): scanned **every run**, up to half
+  the query budget.
+* **Tier 2** (`email_domain`, `keyword`, `acronym`, `repo_name`, `name`,
+  `file_path`): **rotated via a persisted cursor** (`discovery_cursor_b`)
+  with the remaining budget — a large watchlist gets full coverage over
+  successive runs instead of the same head-of-list identifiers starving the
+  tail forever. (`discovery_cursor_a` rotates tier 1 when it exceeds the
+  half-share.)
+* **`file_hash`** rides the verification + audit passes (not the search
+  pools); **`data_pattern`** stays deferred to the rules engine.
+* **Small watchlists (< budget) are fully scanned every run** — the pools
+  only bite at scale; existing behavior is locked by regression tests.
+* **Coverage visibility**: every run summary carries a `coverage` block
+  (pool sizes, scanned-this-run, cursor positions, budget); `GET
+  /api/profiles/{key}/summary` exposes `watchlist_tiers` (pool sizes) and
+  the profile row exposes the cursors.
+
+Example: 30 tier-1 + 10 tier-2 identifiers with budget 20 → tier 1 takes its
+10-share, tier 2 gets the remaining 10 (dynamic split — unused tier-1 share
+is never wasted). 50 tier-2 identifiers with budget 20 → runs cover
+kw[0:20], kw[20:40], kw[40:50]+wrap — full coverage in 3 runs.
+
+Honest boundary: rotation is **coverage**, not **priority-by-value** within
+tier 2 (all tier-2 types are equal); if a client needs keyword-priority
+tiers, that is a config conversation, not a code change.
+
 Remaining roadmap (not yet built):
 
 * **`data_pattern` via the rules engine** over scanned repos.
-* **Distributed workers** for full 10k-identifier scale (sharding + per-worker
-  budgets).
+* **Distributed workers** (sharding profiles/identifiers across worker
+  processes) — cursor rotation makes single-worker scale viable; sharding
+  is the next step if many large profiles run concurrently.
 
 ## Quick start (operator)
 

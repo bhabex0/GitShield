@@ -90,6 +90,15 @@ _BASE_CONFIDENCE: Dict[str, float] = {
 _BAND_HIGH = 0.80
 _BAND_MEDIUM = 0.50
 
+# Tiered pools for large watchlists (2026-12-31, the 10k+ scale requirement):
+# TIER 1 = high-precision signals (exact-email commit attribution, account
+# existence) - scanned EVERY run, up to half the query budget. TIER 2 = the
+# other searchable types - rotated via persisted cursors with the remaining
+# budget, so a 10k-identifier watchlist gets full coverage over successive
+# runs instead of the same head-of-list identifiers starving the tail.
+# file_hash is in neither pool: it rides the verification + audit passes.
+_TIER1_TYPES = ("email", "username")
+
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 # Politeness / rate-limit budget for a single discovery run. GitHub's search
@@ -119,6 +128,8 @@ PROFILE_TABLES_DDL: Tuple[str, ...] = (
         last_discovery_at TEXT,
         last_discovery_new INTEGER DEFAULT 0,
         last_discovery_status TEXT,
+        discovery_cursor_a INTEGER DEFAULT 0,
+        discovery_cursor_b INTEGER DEFAULT 0,
         created_by TEXT,
         approved_by TEXT,
         approved_at TEXT,
@@ -259,6 +270,15 @@ def ensure_profile_tables(conn: sqlite3.Connection) -> None:
     _ensure_column(
         conn, "monitoring_profiles", "last_discovery_status",
         "ALTER TABLE monitoring_profiles ADD COLUMN last_discovery_status TEXT")
+    # Phase-3 scale (2026-12-31): tiered-pool cursors for large watchlists.
+    _ensure_column(
+        conn, "monitoring_profiles", "discovery_cursor_a",
+        "ALTER TABLE monitoring_profiles ADD COLUMN discovery_cursor_a "
+        "INTEGER DEFAULT 0")
+    _ensure_column(
+        conn, "monitoring_profiles", "discovery_cursor_b",
+        "ALTER TABLE monitoring_profiles ADD COLUMN discovery_cursor_b "
+        "INTEGER DEFAULT 0")
     conn.commit()
 
 
@@ -728,65 +748,121 @@ def run_profile_discovery(conn: sqlite3.Connection, gh: Any, profile_id: int,
             "simulated. Configure a token to run discovery.")
         return summary
 
-    for id_type, rows in by_type.items():
+    # Per-type honest statuses first (deferred / unsupported), then the
+    # searchable types are processed through the tiered pools below.
+    for id_type in by_type:
         type_summary: Dict[str, Any] = {"candidates": 0, "status": "ok", "error": None}
         summary["by_type"][id_type] = type_summary
-
         if id_type == "data_pattern":
             type_summary["status"] = "deferred"
             type_summary["error"] = (
                 "data_pattern rules belong to the regex rules engine over "
                 "scanned repos, not GitHub search; deferred to phase 2")
-            continue
-        if id_type not in _SEARCHABLE_TYPES:
+        elif id_type not in _SEARCHABLE_TYPES:
             type_summary["status"] = "error"
             type_summary["error"] = f"unsupported identifier type {id_type!r}"
-            continue
 
-        for row in rows:
+    # ---- Tiered pools + cursor rotation (10k+ scale, 2026-12-31) ----
+    # Tier 1 (email/username): high-precision, EVERY run, up to half the
+    # budget. Tier 2 (the other searchable types; file_hash rides the
+    # verification/audit passes instead): rotated via persisted cursors with
+    # the remaining budget. Small watchlists (< budget) are fully scanned
+    # every run exactly as before - the pools only bite at scale.
+    tier1_rows: List[Dict[str, Any]] = []
+    tier2_rows: List[Dict[str, Any]] = []
+    for id_type, rows in by_type.items():
+        if id_type not in _SEARCHABLE_TYPES or id_type == "data_pattern":
+            continue
+        if id_type in _TIER1_TYPES:
+            tier1_rows.extend(rows)
+        elif id_type != "file_hash":
+            tier2_rows.extend(rows)
+
+    def _process_row(row: Dict[str, Any]) -> None:
+        id_type = row["id_type"]
+        type_summary = summary["by_type"].get(
+            id_type) or {"candidates": 0, "status": "ok", "error": None}
+        summary["by_type"][id_type] = type_summary
+        matched = row["normalized_value"]
+        weight = float(row.get("confidence_weight") or 1.0)
+        base = _BASE_CONFIDENCE.get(id_type, 0.5)
+        try:
+            if id_type == "email":
+                gen = _candidates_email(gh, matched, budget)
+            elif id_type == "email_domain":
+                gen = _candidates_code(gh, f'"{matched}"', budget)
+            elif id_type == "username":
+                gen = _candidates_username(gh, matched, budget)
+            elif id_type == "name":
+                gen = _candidates_username(gh, matched, budget)
+            elif id_type in ("keyword", "acronym"):
+                gen = _candidates_code(gh, f'"{matched}"', budget)
+            elif id_type == "repo_name":
+                gen = _candidates_repo_name(gh, matched, budget)
+            elif id_type == "file_path":
+                gen = _candidates_code(gh, f"path:{matched}", budget)
+            else:  # pragma: no cover - guarded above
+                return
+            for hit in gen:
+                if budget["queries"] < 0:
+                    break
+                rec = _make_record(profile_id, id_type, matched, hit,
+                                   base * weight, "search_candidate",
+                                   roster_index)
+                _id, is_new = _upsert_discovery(conn, rec)
+                type_summary["candidates"] += 1
+                summary["new_discoveries" if is_new else "refreshed_discoveries"] += 1
+                summary["by_confidence"][rec["confidence_band"]] += 1
+                if rec["matched_roster_user_id"] is not None:
+                    summary["roster_matched"] += 1
+                time.sleep(_SEARCH_SLEEP_SECONDS)
+        except Exception as exc:  # honest per-identifier error, keep going
+            type_summary["status"] = "error"
+            type_summary["error"] = str(exc)[:200]
+            _logger.warning("discovery %s=%s failed: %s", id_type, matched, exc)
+
+    def _run_pool(rows: List[Dict[str, Any]], cursor: int, cap: int
+                  ) -> Tuple[int, int]:
+        """Process up to `cap` rows starting at `cursor` (wrapping), bounded
+        by the shared query budget. Returns (processed, new_cursor)."""
+        if not rows:
+            return 0, 0
+        n = len(rows)
+        idx = int(cursor or 0) % n
+        processed = 0
+        for _ in range(min(cap, n)):
             if budget["queries"] <= 0:
-                type_summary["status"] = "budget_exhausted"
-                summary["notes"].append(
-                    "query budget exhausted - remaining identifiers were not "
-                    "scanned this run")
                 break
-            matched = row["normalized_value"]
-            weight = float(row.get("confidence_weight") or 1.0)
-            base = _BASE_CONFIDENCE.get(id_type, 0.5)
-            try:
-                if id_type == "email":
-                    gen = _candidates_email(gh, matched, budget)
-                elif id_type == "email_domain":
-                    gen = _candidates_code(gh, f'"{matched}"', budget)
-                elif id_type == "username":
-                    gen = _candidates_username(gh, matched, budget)
-                elif id_type == "name":
-                    gen = _candidates_username(gh, matched, budget)
-                elif id_type in ("keyword", "acronym"):
-                    gen = _candidates_code(gh, f'"{matched}"', budget)
-                elif id_type == "repo_name":
-                    gen = _candidates_repo_name(gh, matched, budget)
-                elif id_type == "file_path":
-                    gen = _candidates_code(gh, f"path:{matched}", budget)
-                else:  # pragma: no cover - guarded above
-                    continue
-                for hit in gen:
-                    if budget["queries"] < 0:
-                        break
-                    rec = _make_record(profile_id, id_type, matched, hit,
-                                       base * weight, "search_candidate",
-                                       roster_index)
-                    _id, is_new = _upsert_discovery(conn, rec)
-                    type_summary["candidates"] += 1
-                    summary["new_discoveries" if is_new else "refreshed_discoveries"] += 1
-                    summary["by_confidence"][rec["confidence_band"]] += 1
-                    if rec["matched_roster_user_id"] is not None:
-                        summary["roster_matched"] += 1
-                    time.sleep(_SEARCH_SLEEP_SECONDS)
-            except Exception as exc:  # honest per-identifier error, keep going
-                type_summary["status"] = "error"
-                type_summary["error"] = str(exc)[:200]
-                _logger.warning("discovery %s=%s failed: %s", id_type, matched, exc)
+            _process_row(rows[idx])
+            idx = (idx + 1) % n
+            processed += 1
+        return processed, idx
+
+    a_cap = min(len(tier1_rows), max(1, max_queries // 2)) if tier1_rows else 0
+    a_processed, new_cursor_a = _run_pool(
+        tier1_rows, profile["discovery_cursor_a"], a_cap)
+    b_processed, new_cursor_b = _run_pool(
+        tier2_rows, profile["discovery_cursor_b"], len(tier2_rows))
+    conn.execute(
+        """UPDATE monitoring_profiles SET discovery_cursor_a=?,
+               discovery_cursor_b=?, updated_at=? WHERE id=?""",
+        (new_cursor_a, new_cursor_b, utc_now(), profile_id))
+    conn.commit()
+    if budget["queries"] <= 0 and (a_processed + b_processed) < \
+            (len(tier1_rows) + len(tier2_rows)):
+        summary["notes"].append(
+            "query budget exhausted mid-run - the remaining identifiers keep "
+            "their place in the rotation and are picked up next run")
+    summary["coverage"] = {
+        "tier1_total": len(tier1_rows),
+        "tier1_scanned": a_processed,
+        "tier1_cursor": new_cursor_a,
+        "tier2_total": len(tier2_rows),
+        "tier2_scanned": b_processed,
+        "tier2_cursor": new_cursor_b,
+        "budget": max_queries,
+        "queries_left": budget["queries"],
+    }
 
     # Hash verification pass (strongest true-positive signal).
     try:
