@@ -33,7 +33,7 @@ class _StubSMTP:
         pass
 
 
-def _run_port(monkeypatch, port):
+def _run_port(monkeypatch, port, tmp_path):
     created = []
 
     def factory(name):
@@ -44,6 +44,11 @@ def _run_port(monkeypatch, port):
             return stub
         return _make
 
+    # ISOLATE the email-quota state (2026-12-31): without this the guard
+    # reads/writes the REAL data/email_usage.json - once production crossed
+    # the hard limit these tests got 'queued_digest' instead of 'sent' AND
+    # wrote their test payloads into the production digest queue.
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setattr(smtplib, "SMTP", factory("SMTP"))
     monkeypatch.setattr(smtplib, "SMTP_SSL", factory("SMTP_SSL"))
     monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
@@ -59,8 +64,8 @@ def _run_port(monkeypatch, port):
     return result, created
 
 
-def test_port_465_uses_implicit_tls(monkeypatch):
-    result, created = _run_port(monkeypatch, 465)
+def test_port_465_uses_implicit_tls(monkeypatch, tmp_path):
+    result, created = _run_port(monkeypatch, 465, tmp_path)
     assert result["status"] == "sent", result
     assert len(created) == 1
     assert "ctor:SMTP_SSL" in created[0].calls
@@ -69,8 +74,8 @@ def test_port_465_uses_implicit_tls(monkeypatch):
     assert created[0].args[0] == "smtp.example.com" and created[0].args[1] == 465
 
 
-def test_port_587_keeps_starttls(monkeypatch):
-    result, created = _run_port(monkeypatch, 587)
+def test_port_587_keeps_starttls(monkeypatch, tmp_path):
+    result, created = _run_port(monkeypatch, 587, tmp_path)
     assert result["status"] == "sent", result
     assert len(created) == 1
     assert "ctor:SMTP" in created[0].calls
