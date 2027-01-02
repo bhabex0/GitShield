@@ -142,3 +142,38 @@ lazy (before every `/api/traffic/canary-hits` read, summary in the
 response), periodic (background loop, ~6h) and manual (`POST
 /api/traffic/canary-purge`, analyst+, audited). Records with unparseable
 timestamps are kept + reported — never destroyed on a guess.
+
+## DSPM phase fix (2027-01-02) — knobs & behavior
+
+**Problem**: the scan's DSPM phase re-downloaded EVERY file of EVERY repo on
+every scan (no caching). On this inventory (157 repos incl. two 40k+ file
+exploit repos) that was a ~29-hour tail per scan; it found 0 assets; and it
+is exactly where the 56h scan worker died on 2026-12-31 (long run + staled
+DNS resolution = endless grind on a dead connection).
+
+**Fix** (`src/scanner/dspm_discovery.py::discover_assets`, wired into
+`run_scan`):
+
+1. **Incremental + resumable** — `dspm_scanned_files` tracker
+   (repo, path, blob_sha) skips files already scanned with identical
+   content. Repeat scans fetch only new/changed files. Progress commits in
+   batches (every 500 files), so an interrupted run RESUMES where it left
+   off instead of restarting from zero.
+2. **Consecutive-failure breaker** — `DSPM_MAX_CONSECUTIVE_FAILURES`
+   (default 50). Aborts the phase after N straight blob-fetch failures
+   (dead connection) instead of grinding forever. Logged, summarized, the
+   scan continues (SLA/on-call phases still run).
+3. **Wall-clock phase budget** — `DSPM_PHASE_MAX_HOURS` (default 6). Caps
+   the phase per run; also keeps each scan worker process short, avoiding
+   the long-run DNS degradation that killed the 56h worker.
+
+**Honesty**: abort is reported in the summary and the
+`dspm_discovery_complete` audit event (`aborted`, `abort_reason`,
+`skipped_already_scanned`, `scanned_this_run`, `repos_scanned`). Aborting
+DSPM never loses scan results — walk/findings/risk-scoring persist before
+the phase runs, and the next scan resumes DSPM coverage.
+
+**Ops note**: the first scan after deploying the fix is still a full pass
+(the tracker starts empty); every scan after that is incremental. The
+tracker table is additive-only (`schema.sql` + runtime-ensured); it can be
+cleared to force a full re-scan (`DELETE FROM dspm_scanned_files;`).
