@@ -239,6 +239,22 @@ CREATE TABLE IF NOT EXISTS profile_discovery_alerts (
 );
 CREATE INDEX IF NOT EXISTS idx_profile_discovery_alerts_discovery ON profile_discovery_alerts(discovery_id);
 
+-- DSPM incremental discovery tracker (2027-01-02): records which files the
+-- DSPM phase has already scanned (repo, path, blob_sha) so repeat scans skip
+-- identical content instead of re-downloading the whole inventory. Also
+-- ensured at runtime by dspm_discovery._ensure_scanned_table.
+CREATE TABLE IF NOT EXISTS dspm_scanned_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_full_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    blob_sha TEXT NOT NULL,
+    file_hash_sha256 TEXT,
+    assets_found INTEGER NOT NULL DEFAULT 0,
+    scanned_at TEXT NOT NULL,
+    UNIQUE(repo_full_name, file_path, blob_sha)
+);
+CREATE INDEX IF NOT EXISTS idx_dspm_scanned_repo ON dspm_scanned_files(repo_full_name);
+
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     finding_id INTEGER NOT NULL,

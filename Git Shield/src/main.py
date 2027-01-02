@@ -20,7 +20,7 @@ from .scanner.alert_suppressor import suppressor_from_env
 from .scanner.compliance import ComplianceReporter
 from .scanner.config_validation import validate_config, ConfigError
 from .scanner.credential_verifier import verify_finding as verify_single_finding
-from .scanner.dspm_discovery import DSPMDiscovery
+from .scanner.dspm_discovery import DSPMDiscovery, discover_assets
 from .scanner.evidence_ledger import EvidenceLedger
 from .scanner.ml_detector import MLSecretDetector
 from .scanner.on_call import OnCallManager
@@ -1553,64 +1553,34 @@ def run_scan(config_path: str) -> int:
         totals["dark_web_correlations"] = created
         conn.commit()
 
-        # --- DSPM Discovery ---
+        # --- DSPM Discovery (incremental + safety cutoffs, 2027-01-02) ---
+        # Was: re-download EVERY file of EVERY repo on every scan (~29h tail
+        # on this inventory, 0 assets, and the phase where the 56h worker died
+        # on a staled DNS connection). Now: incremental (skip already-scanned
+        # files, resumable), a consecutive-failure breaker, and a wall-clock
+        # phase budget that also keeps each worker process short. See
+        # scanner/dspm_discovery.discover_assets for the full rationale.
         logger.info("Running DSPM data discovery...")
-        dspm = DSPMDiscovery()
-        dspm_findings = []
-        # 2026-12-26 audit: the bare `except Exception: continue` handlers
-        # hid rate-limit/auth failures and silently undercounted DSPM assets.
-        # Errors are now logged and counted into the completion event.
-        dspm_errors = {"repo_list": 0, "tree": 0, "blob_fetch": 0}
-        # Re-scan files for DSPM (in production, we'd cache file content)
-        for user in users:
-            username = user.get("github_username")
-            if not username:
-                continue
-            try:
-                repos = gh.list_public_repos(username)
-            except Exception as exc:
-                dspm_errors["repo_list"] += 1
-                logger.warning("DSPM: repo listing failed for %s: %s", username, exc)
-                continue
-            for repo in repos:
-                branch = repo.get("default_branch") or "main"
-                try:
-                    branch_sha = gh.get_default_branch_sha(repo["full_name"], branch)
-                    tree = gh.list_tree(repo["full_name"], branch_sha or "")
-                except Exception as exc:
-                    dspm_errors["tree"] += 1
-                    logger.warning("DSPM: tree fetch failed for %s: %s",
-                                   repo.get("full_name"), exc)
-                    continue
-                for item in tree:
-                    if item.get("type") != "blob":
-                        continue
-                    path = item.get("path", "")
-                    size = int(item.get("size") or 0)
-                    if should_ignore(path, config) or size > max_bytes:
-                        continue
-                    try:
-                        text = gh.get_blob_text(repo["full_name"], item.get("sha") or "")
-                    except Exception as exc:
-                        dspm_errors["blob_fetch"] += 1
-                        logger.warning("DSPM: blob fetch failed for %s/%s: %s",
-                                       repo.get("full_name"), path, exc)
-                        continue
-                    if text is None:
-                        continue
-                    file_hash = sha256_text(text)
-                    asset = dspm.scan_content(text, path, repo["full_name"], file_hash, utc_now())
-                    if asset:
-                        dspm_findings.append(asset)
-        totals["dspm_assets"] = len(dspm_findings)
-        critical_assets = dspm.get_critical_assets()
-        totals["critical_assets"] = len(critical_assets)
+        dspm_summary = discover_assets(
+            conn, gh, users, config, max_bytes, should_ignore, log=logger)
+        totals["dspm_assets"] = dspm_summary["assets"]
+        totals["critical_assets"] = dspm_summary["critical_assets"]
+        if dspm_summary["aborted"]:
+            logger.warning(
+                "DSPM discovery ABORTED (%s) - resumable: the scan's core "
+                "work is persisted and DSPM coverage resumes next run",
+                dspm_summary["abort_reason"])
         log_event(
             conn, actor="system", event_type="dspm_discovery_complete",
             entity_type="dspm", entity_id=str(scan_id),
-            details={"assets_found": len(dspm_findings),
-                     "critical_assets": len(critical_assets),
-                     "errors": dspm_errors}
+            details={"assets_found": dspm_summary["assets"],
+                     "critical_assets": dspm_summary["critical_assets"],
+                     "errors": dspm_summary["errors"],
+                     "skipped_already_scanned": dspm_summary["skipped_already_scanned"],
+                     "scanned_this_run": dspm_summary["scanned_this_run"],
+                     "repos_scanned": dspm_summary["repos_scanned"],
+                     "aborted": dspm_summary["aborted"],
+                     "abort_reason": dspm_summary["abort_reason"]}
         )
 
         # --- SLA Tracking ---
