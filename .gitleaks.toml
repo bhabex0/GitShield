@@ -2,12 +2,13 @@
 #
 # WHY THIS FILE EXISTS: the scheduled CI run (every 6h) has no push range to
 # diff, so gitleaks scans the FULL git history, while push runs scan only new
-# commits. The full-history scan surfaces 15 known false positives in
+# commits. The full-history scan surfaces 16 known false positives in
 # historical test fixtures, demo-data generators, secret-DETECTION pattern
 # libraries and frozen audit reports. Every path below was verified fake or
-# expected on 2026-12-31 (see the per-path comments). Real secrets are still
-# detected everywhere else. DO NOT add new paths without verifying their
-# content - an allowlisted file is invisible to every rule.
+# expected (2026-12-31 sweeps; 2027-01-02 round 3 - see the per-path
+# comments). Real secrets are still detected everywhere else. DO NOT add new
+# paths without verifying their content - an allowlisted file is invisible to
+# every rule.
 #
 # NOTABLE (flagged to the operator 2026-12-31): the historical
 # vapt_report/report_data.py finding (line ~470) is a documented VAPT
@@ -74,4 +75,19 @@ paths = [
   # path (Git Shield/tests/unit/test_detector.py) is NOT allowlisted - the
   # full-history scan shows it clean.
   '''tests/unit/test_detector\.py''',
+
+  # --- third full-history sweep (2027-01-02) ---
+  # Regex-safety stress test, added by 02979e3 (the spin-lock fix) AFTER the
+  # 2026-12-31 sweeps. Line ~161: the timeout-guard test builds a pathological
+  # input and appends the decoy " secret_key=abc123def456ghi" (sequential
+  # fake) to prove the GOOD rule still detects while the guard cuts the bad
+  # rule loose. Verified fake 2027-01-02: it is the ONLY key-shaped string in
+  # the file (reproduced locally with gitleaks 8.30.1 - full history, 122
+  # commits - this was the single finding).
+  # Why push runs never caught it: 02979e3's own push run failed at the TEST
+  # step (gitignored live config missing in CI; fixed by 7ecf04b), so
+  # secret-scan was SKIPPED that run. Every later push scanned only its own
+  # range (fixture not included), while the 6h scheduled full-history scans
+  # failed on this fixture ever since (5 consecutive red runs on ecf8a59).
+  '''Git Shield/tests/unit/test_regex_safety\.py''',
 ]
